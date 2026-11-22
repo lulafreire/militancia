@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Permite usar o Chrome/Edge já instalado no Windows sem baixar o Chromium:
+//   $env:PLAYWRIGHT_CHANNEL='chrome'; npm run test:e2e
+// No CI, deixe a variável vazia para usar o Chromium do Playwright.
+const channel = process.env.PLAYWRIGHT_CHANNEL
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
@@ -17,5 +22,10 @@ export default defineConfig({
     timeout: 120_000,
     env: { VITE_USE_MOCKS: 'true' },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) },
+    },
+  ],
 })

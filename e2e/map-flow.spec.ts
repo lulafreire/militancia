@@ -22,7 +22,7 @@ test('login, mapa com marcadores e confirmação de presença', async ({ page })
   await page.getByRole('link', { name: 'Eventos' }).first().click()
   await expect(page.getByRole('heading', { name: 'Eventos' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Ver mais' }).first().click()
+  await page.getByRole('link', { name: 'Ver mais' }).first().click()
   await expect(
     page.getByRole('button', { name: 'Confirmar presença' }),
   ).toBeVisible()
