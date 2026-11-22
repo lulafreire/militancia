@@ -1,7 +1,8 @@
 # Militância Conectada
 
-Aplicativo web progressivo (PWA) de mobilização política: feed da militância, eventos com RSVP
-e check-in, diretório, mapa interativo com privacidade de localização e painel administrativo.
+Aplicativo web progressivo (PWA) de mobilização política: feed da militância com fotos, eventos
+com RSVP e check-in, diretório, mapa interativo com privacidade de localização e painel
+administrativo.
 Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar sem backend.
 
 > **Rodar em 1 minuto:** `npm install` e `npm run dev` (com `VITE_USE_MOCKS=true`, já definido em
@@ -181,6 +182,8 @@ Lembre-se de configurar as variáveis de ambiente no provedor e de servir a API 
 - Não há backend neste repositório: os mocks vivem em memória e resetam ao recarregar.
 - Web Push é simulado no modo mock; o fluxo real depende de chave VAPID e endpoint no backend.
 - Painel admin é somente leitura (ranking, gráficos e mapa); CRUD de eventos fica na API.
-- Upload de imagens, moderação de conteúdo e aprovação de cadastros estão fora do escopo.
+- Fotos no feed funcionam no modo mock (até 4 por publicação, com validação e compressão no
+  navegador). O upload real para storage/backend, a moderação de conteúdo e a aprovação de
+  cadastros ainda estão fora do escopo.
 - A busca de endereço usa Nominatim público (limites de uso); em produção, considere um proxy
   ou provedor dedicado.

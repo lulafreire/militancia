@@ -121,11 +121,12 @@ export const mockDb = {
       .map((post) => withViewerLikes(post, viewerId))
   },
 
-  createPost(authorId: string, content: string): Post {
+  createPost(authorId: string, input: { content: string; imageUrls?: string[] }): Post {
     const post: Post = {
       id: `post-${Date.now()}`,
       authorId,
-      content: content.trim(),
+      content: input.content.trim(),
+      ...(input.imageUrls?.length ? { imageUrls: input.imageUrls.slice(0, 4) } : {}),
       likes: 0,
       likedByMe: false,
       comments: [],

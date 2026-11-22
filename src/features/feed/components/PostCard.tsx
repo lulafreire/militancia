@@ -1,11 +1,15 @@
 import { useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import ButtonBase from '@mui/material/ButtonBase'
+import Dialog from '@mui/material/Dialog'
+import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline'
+import CloseIcon from '@mui/icons-material/Close'
 import FavoriteIcon from '@mui/icons-material/Favorite'
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
 import SendIcon from '@mui/icons-material/Send'
@@ -27,6 +31,8 @@ export function PostCard({ post, author, memberNames }: PostCardProps) {
   const addComment = useAddComment()
   const [showComments, setShowComments] = useState(false)
   const [comment, setComment] = useState('')
+  const [preview, setPreview] = useState<{ src: string; index: number } | null>(null)
+  const images = post.imageUrls ?? []
 
   const handleComment = () => {
     const value = comment.trim()
@@ -49,7 +55,46 @@ export function PostCard({ post, author, memberNames }: PostCardProps) {
         </Box>
       </Stack>
 
-      <Typography sx={{ mt: 1.5, whiteSpace: 'pre-wrap' }}>{post.content}</Typography>
+      {post.content ? (
+        <Typography sx={{ mt: 1.5, whiteSpace: 'pre-wrap' }}>{post.content}</Typography>
+      ) : null}
+
+      {images.length > 0 ? (
+        <Box
+          sx={{
+            mt: 1.5,
+            display: 'grid',
+            gridTemplateColumns: images.length === 1 ? '1fr' : 'repeat(2, minmax(0, 1fr))',
+            gap: 1,
+          }}
+        >
+          {images.map((src, index) => (
+            <ButtonBase
+              key={`${post.id}-image-${index}`}
+              onClick={() => setPreview({ src, index })}
+              aria-label={t('feed.openPhoto', { index: index + 1 })}
+              sx={{ display: 'block', width: '100%', borderRadius: 2, overflow: 'hidden' }}
+            >
+              <Box
+                component="img"
+                src={src}
+                alt={t('feed.photoAlt', {
+                  name: author?.name ?? 'Militante',
+                  index: index + 1,
+                })}
+                data-testid="post-image"
+                loading="lazy"
+                sx={{
+                  display: 'block',
+                  width: '100%',
+                  height: images.length === 1 ? { xs: 240, sm: 320 } : 160,
+                  objectFit: 'cover',
+                }}
+              />
+            </ButtonBase>
+          ))}
+        </Box>
+      ) : null}
 
       <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
         <Button
@@ -114,6 +159,42 @@ export function PostCard({ post, author, memberNames }: PostCardProps) {
           </Stack>
         </Box>
       ) : null}
+
+      <Dialog
+        open={Boolean(preview)}
+        onClose={() => setPreview(null)}
+        maxWidth="lg"
+        fullWidth
+        aria-label={t('feed.photoViewer')}
+      >
+        <Box sx={{ position: 'relative', bgcolor: 'black' }}>
+          <IconButton
+            aria-label={t('common.close')}
+            onClick={() => setPreview(null)}
+            sx={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              color: 'common.white',
+              bgcolor: 'rgba(0, 0, 0, 0.55)',
+              '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.75)' },
+            }}
+          >
+            <CloseIcon />
+          </IconButton>
+          {preview ? (
+            <Box
+              component="img"
+              src={preview.src}
+              alt={t('feed.photoAlt', {
+                name: author?.name ?? 'Militante',
+                index: preview.index + 1,
+              })}
+              sx={{ display: 'block', width: '100%', maxHeight: '85vh', objectFit: 'contain' }}
+            />
+          ) : null}
+        </Box>
+      </Dialog>
     </Paper>
   )
 }

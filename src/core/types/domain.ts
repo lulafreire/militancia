@@ -38,7 +38,7 @@ export interface Post {
   id: string
   authorId: string
   content: string
-  imageUrl?: string
+  imageUrls?: string[]
   likes: number
   likedByMe: boolean
   comments: PostComment[]

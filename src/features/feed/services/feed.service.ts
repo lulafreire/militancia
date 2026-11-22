@@ -16,12 +16,19 @@ export async function fetchFeed(memberId: string): Promise<Post[]> {
   return postListSchema.parse(data)
 }
 
-export async function createPost(memberId: string, content: string): Promise<Post> {
+export interface CreatePostInput {
+  content: string
+  imageUrls?: string[]
+}
+
+export async function createPost(memberId: string, input: CreatePostInput): Promise<Post> {
   if (appConfig.useMocks) {
     await delay(220)
-    return mockDb.createPost(memberId, content)
+    return mockDb.createPost(memberId, input)
   }
-  const { data } = await apiClient.post('/posts', { content })
+  // TODO(P0-01): em produção, enviar os arquivos para um endpoint de upload/storage
+  // e persistir apenas as URLs públicas no post.
+  const { data } = await apiClient.post('/posts', input)
   return postSchema.parse(data)
 }
 

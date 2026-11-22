@@ -26,7 +26,8 @@ estão maduros. O que falta é principalmente:
    de “bairro” pode vazar coordenadas exatas para cidades desconhecidas.
 5. **CRUDs e operação** — feed, eventos, admin, perfil e diretório ainda são somente leitura
    ou têm funcionalidades parciais.
-6. **Qualidade contínua** — cobertura de testes limitada, E2E com apenas 2 fluxos e ausência de CI.
+6. **Qualidade contínua** — cobertura de testes limitada; E2E com 3 fluxos e CI mínimo de
+   lint/testes/build, mas ainda sem threshold de cobertura.
 
 **Conclusão:** não é um projeto “quase pronto para produção”; é um excelente MVP de demonstração.
 A prioridade deve ser fechar os itens **P0** antes de ampliar funcionalidades.
@@ -55,7 +56,7 @@ npm run test:e2e
 ## 3. O que já está implementado
 
 - Login com contas demo, sessão persistida e proteção de rotas.
-- Feed com publicação, curtidas e comentários.
+- Feed com publicação, curtidas, comentários e fotos (mock/UI; upload real pendente).
 - Eventos com lista, detalhe, RSVP, check-in e link público de RSVP.
 - Diretório com busca e filtros por cidade/papel.
 - Mapa com MapLibre, supercluster, filtros, geocodificação e precisão de localização.
@@ -271,15 +272,18 @@ npm run test:e2e
 - **Status:** 🟡 Parcialmente implementado
 - **O que falta:**
   - Paginação/infinite scroll (hoje `fetchFeed` retorna tudo).
-  - Upload e exibição de imagens (`Post.imageUrl` existe, mas não é usado).
+  - Upload real das fotos para storage/backend (no mock elas ficam como data URL em memória).
   - Editar/excluir/reportar publicação.
   - Moderação e denúncias.
   - Atualização otimista para curtidas/comentários.
   - Notificações in-app de curtidas/comentários.
-- **Evidências:** `src/features/feed/`, `src/core/types/domain.ts:37-46`.
+- **Evidências:** `src/features/feed/`, `src/features/feed/utils/images.ts`,
+  `src/core/types/domain.ts:37-46`.
 - **Critérios de aceite:**
   - [ ] Feed paginado com `useInfiniteQuery`.
-  - [ ] Upload de imagem funcional com validação de tipo/tamanho.
+  - [x] Fotos no mock/UI com validação de tipo/tamanho, preview e visualização ampliada
+    (até 4 por publicação; compressão no navegador).
+  - [ ] Upload real para storage/backend com persistência entre sessões.
   - [ ] Autor pode editar/excluir; usuários podem reportar.
   - [ ] Likes/comentários atualizam sem recarregar a lista inteira.
 
@@ -469,7 +473,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 7 arquivos de teste; `e2e/map-flow.spec.ts` com 2 fluxos.
+- **Evidências:** 8 arquivos de teste (58 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.

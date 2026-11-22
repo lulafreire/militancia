@@ -37,16 +37,21 @@ export const postCommentSchema = z.object({
   createdAt: z.string(),
 })
 
-export const postSchema = z.object({
-  id: z.string(),
-  authorId: z.string(),
-  content: z.string().min(1).max(1000),
-  imageUrl: z.string().url().optional(),
-  likes: z.number().int().min(0),
-  likedByMe: z.boolean(),
-  comments: z.array(postCommentSchema),
-  createdAt: z.string(),
-})
+export const postSchema = z
+  .object({
+    id: z.string(),
+    authorId: z.string(),
+    content: z.string().max(1000),
+    imageUrls: z.array(z.string().url()).max(4).optional(),
+    likes: z.number().int().min(0),
+    likedByMe: z.boolean(),
+    comments: z.array(postCommentSchema),
+    createdAt: z.string(),
+  })
+  .refine((post) => post.content.trim().length > 0 || (post.imageUrls?.length ?? 0) > 0, {
+    message: 'A publicação precisa de texto ou foto',
+    path: ['content'],
+  })
 
 export const eventSchema = z.object({
   id: z.string(),

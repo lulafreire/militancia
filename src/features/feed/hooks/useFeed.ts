@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { appConfig } from '@/core/config/appConfig'
 import { useAuthStore } from '@/core/stores/auth.store'
 import { addComment, createPost, fetchFeed, toggleLike } from '../services/feed.service'
+import type { CreatePostInput } from '../services/feed.service'
 
 export const feedKeys = {
   all: ['feed'] as const,
@@ -22,7 +23,7 @@ export function useCreatePost() {
   const memberId = useAuthStore((state) => state.member?.id)
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (content: string) => createPost(memberId ?? '', content),
+    mutationFn: (input: CreatePostInput) => createPost(memberId ?? '', input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: feedKeys.all })
     },

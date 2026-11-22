@@ -32,6 +32,47 @@ describe('schemas x dados mockados', () => {
     }
   })
 
+  it('aceita publicação somente com foto', () => {
+    const result = postSchema.safeParse({
+      id: 'post-foto',
+      authorId: 'm1',
+      content: '',
+      imageUrls: ['data:image/png;base64,iVBORw0KGgo='],
+      likes: 0,
+      likedByMe: false,
+      comments: [],
+      createdAt: new Date().toISOString(),
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('rejeita publicação sem texto e sem foto', () => {
+    const result = postSchema.safeParse({
+      id: 'post-vazio',
+      authorId: 'm1',
+      content: '   ',
+      likes: 0,
+      likedByMe: false,
+      comments: [],
+      createdAt: new Date().toISOString(),
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejeita mais de quatro fotos na publicação', () => {
+    const result = postSchema.safeParse({
+      id: 'post-fotos',
+      authorId: 'm1',
+      content: 'Fotos do ato',
+      imageUrls: Array.from({ length: 5 }, (_, index) => `https://example.org/foto-${index}.jpg`),
+      likes: 0,
+      likedByMe: false,
+      comments: [],
+      createdAt: new Date().toISOString(),
+    })
+    expect(result.success).toBe(false)
+  })
+
   it('o histórico de engajamento soma exatamente os pontos iniciais', () => {
     for (const member of membersSeed) {
       const history = buildEngagementHistory(member)
