@@ -1,0 +1,272 @@
+import {
+  computeEngagementPoints,
+  ENGAGEMENT_LEVELS,
+  getEngagementLevel,
+} from '@/core/services/engagementCalculator'
+import type {
+  AdminSummary,
+  EngagementEvent,
+  Event,
+  Member,
+  OnboardingInput,
+  Post,
+  PublicRsvp,
+  Session,
+} from '@/core/types/domain'
+import { eventsSeed } from '@/mocks/data/events'
+import { buildEngagementHistory } from '@/mocks/data/engagement'
+import { membersSeed } from '@/mocks/data/members'
+import { postsSeed } from '@/mocks/data/posts'
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+// Estado em memória dos mocks (reiniciado a cada carregamento da página).
+const members: Member[] = clone(membersSeed)
+const posts: Post[] = clone(postsSeed)
+const events: Event[] = clone(eventsSeed)
+const publicRsvps: PublicRsvp[] = []
+const rsvpKeys = new Set<string>()
+const checkInKeys = new Set<string>()
+const likes = new Set<string>()
+const engagementHistory = new Map<string, EngagementEvent[]>()
+
+for (const member of members) {
+  engagementHistory.set(member.id, buildEngagementHistory(member))
+}
+
+function recordEngagement(memberId: string, type: EngagementEvent['type']): void {
+  const member = members.find((item) => item.id === memberId)
+  if (!member) return
+  const history = engagementHistory.get(memberId) ?? []
+  history.unshift({
+    id: `eng-runtime-${memberId}-${history.length}`,
+    memberId,
+    type,
+    occurredAt: new Date().toISOString(),
+    quantity: 1,
+  })
+  engagementHistory.set(memberId, history)
+  member.engagementPoints = computeEngagementPoints(history)
+}
+
+function rsvpCountFor(event: Event): number {
+  let extra = 0
+  for (const key of rsvpKeys) {
+    if (key.startsWith(`${event.id}:`)) extra += 1
+  }
+  extra += publicRsvps.filter((rsvp) => rsvp.eventId === event.id).length
+  return event.rsvpCount + extra
+}
+
+function withViewerState(event: Event, memberId: string): Event {
+  return {
+    ...clone(event),
+    rsvpCount: rsvpCountFor(event),
+    hasRsvp: rsvpKeys.has(`${event.id}:${memberId}`),
+    checkedIn: checkInKeys.has(`${event.id}:${memberId}`),
+  }
+}
+
+function withViewerLikes(post: Post, memberId: string): Post {
+  return { ...clone(post), likedByMe: likes.has(`${post.id}:${memberId}`) }
+}
+
+function resolveMember(email?: string): Member {
+  if (email) {
+    const found = members.find(
+      (member) => member.email.toLowerCase() === email.trim().toLowerCase(),
+    )
+    if (found) return found
+  }
+  return members[0]
+}
+
+export const mockDb = {
+  login(email: string): Session {
+    const member = resolveMember(email)
+    return { token: `mock-token-${member.id}`, member: clone(member) }
+  },
+
+  getMember(memberId: string): Member | null {
+    const member = members.find((item) => item.id === memberId)
+    return member ? clone(member) : null
+  },
+
+  listMembers(): Member[] {
+    return clone(members)
+  },
+
+  updateProfile(memberId: string, input: OnboardingInput): Member {
+    const member = members.find((item) => item.id === memberId)
+    if (!member) throw new Error('Militante não encontrado')
+    Object.assign(member, {
+      name: input.name,
+      bio: input.bio,
+      avatarUrl: input.avatarUrl ?? member.avatarUrl,
+      city: input.city,
+      state: input.state.toUpperCase(),
+      lat: input.lat,
+      lng: input.lng,
+      mapPrecision: input.mapPrecision,
+      onboardingCompleted: true,
+    })
+    return clone(member)
+  },
+
+  listPosts(viewerId: string): Post[] {
+    return clone(posts)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((post) => withViewerLikes(post, viewerId))
+  },
+
+  createPost(authorId: string, content: string): Post {
+    const post: Post = {
+      id: `post-${Date.now()}`,
+      authorId,
+      content: content.trim(),
+      likes: 0,
+      likedByMe: false,
+      comments: [],
+      createdAt: new Date().toISOString(),
+    }
+    posts.unshift(post)
+    recordEngagement(authorId, 'post')
+    return clone(post)
+  },
+
+  toggleLike(postId: string, memberId: string): Post {
+    const post = posts.find((item) => item.id === postId)
+    if (!post) throw new Error('Publicação não encontrada')
+    const key = `${postId}:${memberId}`
+    if (likes.has(key)) {
+      likes.delete(key)
+      post.likes = Math.max(0, post.likes - 1)
+    } else {
+      likes.add(key)
+      post.likes += 1
+    }
+    return withViewerLikes(post, memberId)
+  },
+
+  addComment(postId: string, authorId: string, content: string): Post {
+    const post = posts.find((item) => item.id === postId)
+    if (!post) throw new Error('Publicação não encontrada')
+    post.comments.push({
+      id: `comment-${Date.now()}`,
+      authorId,
+      content: content.trim(),
+      createdAt: new Date().toISOString(),
+    })
+    return withViewerLikes(post, authorId)
+  },
+
+  listEvents(memberId: string): Event[] {
+    return clone(events)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .map((event) => withViewerState(event, memberId))
+  },
+
+  getEvent(eventId: string, memberId: string): Event | null {
+    const event = events.find((item) => item.id === eventId)
+    return event ? withViewerState(event, memberId) : null
+  },
+
+  getEventByPublicToken(token: string): Event | null {
+    const event = events.find((item) => item.publicToken === token)
+    return event ? clone({ ...event, rsvpCount: rsvpCountFor(event) }) : null
+  },
+
+  toggleRsvp(eventId: string, memberId: string): Event {
+    const event = events.find((item) => item.id === eventId)
+    if (!event) throw new Error('Evento não encontrado')
+    const key = `${eventId}:${memberId}`
+    if (rsvpKeys.has(key)) {
+      rsvpKeys.delete(key)
+    } else {
+      if (rsvpCountFor(event) >= event.capacity) {
+        throw new Error('Vagas esgotadas')
+      }
+      rsvpKeys.add(key)
+      recordEngagement(memberId, 'rsvp')
+    }
+    return withViewerState(event, memberId)
+  },
+
+  checkIn(eventId: string, memberId: string): Event {
+    const event = events.find((item) => item.id === eventId)
+    if (!event) throw new Error('Evento não encontrado')
+    const key = `${eventId}:${memberId}`
+    if (!checkInKeys.has(key)) {
+      checkInKeys.add(key)
+      recordEngagement(memberId, 'check-in')
+    }
+    return withViewerState(event, memberId)
+  },
+
+  addPublicRsvp(
+    eventId: string,
+    input: { name: string; email: string; phone?: string },
+  ): PublicRsvp {
+    const event = events.find((item) => item.id === eventId)
+    if (!event) throw new Error('Evento não encontrado')
+    if (rsvpCountFor(event) >= event.capacity) {
+      throw new Error('Vagas esgotadas')
+    }
+    const rsvp: PublicRsvp = {
+      id: `pub-rsvp-${Date.now()}`,
+      eventId,
+      name: input.name.trim(),
+      email: input.email.trim().toLowerCase(),
+      phone: input.phone,
+      createdAt: new Date().toISOString(),
+    }
+    publicRsvps.push(rsvp)
+    return clone(rsvp)
+  },
+
+  getEngagementHistory(memberId: string): EngagementEvent[] {
+    return clone(engagementHistory.get(memberId) ?? []).sort((a, b) =>
+      b.occurredAt.localeCompare(a.occurredAt),
+    )
+  },
+
+  getAdminSummary(): AdminSummary {
+    const totalRsvps = events.reduce((total, event) => total + rsvpCountFor(event), 0)
+    const topMilitants = [...members]
+      .sort((a, b) => b.engagementPoints - a.engagementPoints)
+      .slice(0, 5)
+      .map((member) => ({
+        member: clone(member),
+        points: member.engagementPoints,
+        level: getEngagementLevel(member.engagementPoints).id,
+      }))
+
+    const postsByAuthor = members
+      .map((member) => ({
+        name: member.name,
+        posts: posts.filter((post) => post.authorId === member.id).length,
+      }))
+      .filter((entry) => entry.posts > 0)
+      .sort((a, b) => b.posts - a.posts)
+      .slice(0, 5)
+
+    const membersByLevel = ENGAGEMENT_LEVELS.map((level) => ({
+      level: level.label,
+      count: members.filter((member) => getEngagementLevel(member.engagementPoints).id === level.id)
+        .length,
+      color: level.color,
+    }))
+
+    return {
+      totalMembers: members.length,
+      totalPosts: posts.length,
+      totalEvents: events.length,
+      totalRsvps,
+      topMilitants,
+      postsByAuthor,
+      membersByLevel,
+    }
+  },
+}

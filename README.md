@@ -1,0 +1,186 @@
+# Militância Conectada
+
+Aplicativo web progressivo (PWA) de mobilização política: feed da militância, eventos com RSVP
+e check-in, diretório, mapa interativo com privacidade de localização e painel administrativo.
+Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar sem backend.
+
+> **Rodar em 1 minuto:** `npm install` e `npm run dev` (com `VITE_USE_MOCKS=true`, já definido em
+> `.env.development`). Abra `http://localhost:5173`, use o chip **Ana (militante)** e clique
+> **Entrar**.
+>
+> 📋 **Backlog e análise de pendências:** [`PENDENCIAS.md`](./PENDENCIAS.md)
+
+---
+
+## Stack
+
+| Camada    | Escolha                                                              |
+| --------- | -------------------------------------------------------------------- |
+| UI        | React 18, Vite 7, TypeScript 5.9, MUI 7 (tema claro/escuro)          |
+| Estado    | Zustand (sessão, tema, filtros) + TanStack Query (dados de servidor) |
+| Validação | Zod (formulários + contratos)                                        |
+| Mapa      | react-map-gl 8 + MapLibre GL + supercluster (OSM, sem API key)       |
+| Gráficos  | Recharts                                                             |
+| i18n      | i18next / react-i18next (pt-BR)                                      |
+| PWA       | vite-plugin-pwa + Workbox                                            |
+| Testes    | Vitest + Testing Library (unidade/componente) e Playwright (E2E)     |
+| Qualidade | ESLint 9 (flat) + Prettier                                           |
+
+## Início rápido
+
+```bash
+# Node >= 20.19
+npm install
+npm run dev          # http://localhost:5173 (mocks ativos via .env.development)
+```
+
+Contas de demonstração (qualquer senha com 6+ caracteres):
+
+| Conta                           | Papel       | Observação                  |
+| ------------------------------- | ----------- | --------------------------- |
+| `ana.souza@militancia.org`      | coordenador | fluxo completo, feed e mapa |
+| `elisa.rocha@militancia.org`    | admin       | libera o painel `/admin`    |
+| `diego.ferreira@militancia.org` | militante   | onboarding incompleto       |
+
+Para usar a API real: copie `.env.example` para `.env.local`, defina
+`VITE_USE_MOCKS=false` e `VITE_API_BASE_URL`.
+
+Build/preview também funciona sem backend: se `VITE_USE_MOCKS` e `VITE_API_BASE_URL`
+não estiverem definidas, o app assume mocks automaticamente
+(`npm run build && npm run preview` → http://localhost:4173).
+
+### Scripts
+
+| Script             | Descrição                                          |
+| ------------------ | -------------------------------------------------- |
+| `npm run dev`      | servidor de desenvolvimento (mocks por padrão)     |
+| `npm run build`    | typecheck (`tsc -b`) + build de produção + SW      |
+| `npm run preview`  | serve o build localmente (teste do PWA)            |
+| `npm run lint`     | ESLint em todo o projeto                           |
+| `npm run format`   | Prettier                                           |
+| `npm test`         | testes de unidade/componente (Vitest)              |
+| `npm run test:e2e` | E2E com Playwright (requer navegadores instalados) |
+| `npm run icons`    | regenera os ícones PNG do PWA                      |
+
+### Variáveis de ambiente
+
+| Variável                | Padrão                        | Descrição                              |
+| ----------------------- | ----------------------------- | -------------------------------------- |
+| `VITE_USE_MOCKS`        | `true` em dev/teste/sem API   | usa serviços em memória, sem backend   |
+| `VITE_API_BASE_URL`     | `http://localhost:8080/api`   | base da API real                       |
+| `VITE_PARTY_NAME`       | Partido da Militância Popular | nome exibido no app                    |
+| `VITE_TILE_PROVIDER`    | `osm`                         | `osm` (sem chave) ou `maptiler`        |
+| `VITE_MAPTILER_KEY`     | —                             | chave pública do MapTiler (opcional)   |
+| `VITE_VAPID_PUBLIC_KEY` | —                             | chave pública para Web Push (API real) |
+
+> **Windows/PowerShell:** para forçar mocks em um build mesmo com API configurada:
+> `$env:VITE_USE_MOCKS='true'; npm run build`. Para desligar: `$env:VITE_USE_MOCKS='false'`.
+> Se o preview mostrar uma versão antiga, faça um hard refresh (Ctrl+Shift+R) para o
+> Service Worker buscar os novos arquivos.
+
+## Arquitetura (feature-first)
+
+```
+src/
+  app/router.tsx            rotas (mapa e admin em lazy loading)
+  core/
+    config/appConfig.ts     configuração central (partido, mapa, API, mocks)
+    theme/theme.ts          tema MUI (claro/escuro, pt-BR)
+    i18n/                   traduções pt-BR
+    types/domain.ts         tipos de domínio
+    schemas/                schemas Zod (contratos e formulários)
+    services/               api.client, auth, share, geocoding, push,
+                            engagementCalculator, locationPrivacy
+    stores/                 auth, ui, mapFilters (Zustand)
+    hooks/                  online status, install prompt, debounce
+    components/             layout, rotas protegidas, PWA banners, states
+    utils/format.ts         datas/números pt-BR
+  features/
+    auth/ onboarding/ profile/
+    feed/        services + hooks + components + página
+    events/      lista, detalhe, RSVP público (/eventos/:token/publico)
+    directory/   diretório com busca
+    map/         serviço, hooks, MapView (supercluster), filtros, MiniMap
+    admin/       painel (ranking, gráficos, mapa)
+    offline/ errors/
+  mocks/
+    data/        20 militantes, 12 posts, 8 eventos, histórico de engajamento
+    db.ts        "banco" em memória (login, posts, eventos, RSVP, admin)
+  test/setup.ts
+e2e/map-flow.spec.ts
+```
+
+Cada feature expõe `services/` (acesso a dados, com branch `useMocks`), `hooks/` (queries e
+mutations) e a página/componentes. Serviços não são importados diretamente pela UI.
+
+## Regras de engajamento
+
+| Ação                        | Pontos                     |
+| --------------------------- | -------------------------- |
+| Check-in em evento          | **+10**                    |
+| RSVP em evento              | **+5**                     |
+| Publicação no feed          | **+3**                     |
+| Interação (curtir/comentar) | **+1**, máximo **+10/dia** |
+| No-show                     | **-5**                     |
+
+Níveis: Bronze (0), Prata (100), Ouro (250), Platina (500), Líder (1000).
+A pontuação é calculada a partir do histórico de eventos
+(`computeEngagementPoints`), nunca é confiada ao cliente no modo real.
+No modo mock, o histórico inicial de cada militante soma exatamente a pontuação exibida
+(validado por teste); cancelar um RSVP não estorna pontos.
+
+## Mapa e privacidade (LGPD)
+
+- Cada militante escolhe a precisão exibida: **exata**, **aproximada** (~1 km de deslocamento
+  determinístico) ou **bairro** (centroide da cidade).
+- **O backend é a fonte da verdade** do mascaramento. O frontend aplica
+  `applyMapPrecision` apenas no modo mock e como defesa em profundidade.
+- O mapa usa tiles públicos do OpenStreetMap (sem chave) ou MapTiler opcional. Nenhum dado
+  pessoal é enviado ao provedor de tiles.
+- Agrupamento com **supercluster**; filtros por cidade, papel e precisão; busca de endereço via
+  Nominatim (OSM) e geolocalização do dispositivo.
+- Para validar performance, há um switch **“Simular 500 pontos (teste de performance)”** na
+  página do mapa (20 reais + 480 sintéticos).
+
+## PWA e offline
+
+- Manifest (pt-BR, standalone) e ícones PNG gerados por `scripts/generate-icons.mjs`
+  (maskable incluído).
+- Service Worker (Workbox) com precache da casca e runtime cache **somente** para tiles do mapa
+  e imagens estáticas.
+- **Respostas autenticadas da API nunca entram no cache do Service Worker** (segurança/LGPD);
+  rotas `/api/*` estão bloqueadas no `navigateFallback`.
+- Banner de instalação (`beforeinstallprompt`), tela `/offline` explicando o que funciona sem
+  rede e banner global de conexão.
+
+## Testes
+
+```bash
+npm test                       # 43 testes (unidade + componente de login)
+npx playwright install chromium # uma vez
+npm run test:e2e               # login → mapa (marcadores) → RSVP + RSVP público
+```
+
+Cobertura: cálculo de engajamento (teto diário, no-show, níveis), compartilhamento com
+fallbacks (Web Share/Clipboard/WhatsApp), schemas × seeds, privacidade do mapa, formatação e
+integração da tela de login.
+
+## Deploy
+
+`npm run build` gera `dist/` com `sw.js` e `manifest.webmanifest`.
+
+- **Vercel:** `vercel.json` incluso (SPA rewrite + `sw.js` sem cache).
+- **Firebase Hosting:** `firebase.json` incluso (rewrite + headers de cache).
+- **Netlify:** `public/_redirects` incluso (`/* /index.html 200`).
+
+Lembre-se de configurar as variáveis de ambiente no provedor e de servir a API em HTTPS
+(obrigatório para Service Worker e push).
+
+## Limitações conhecidas
+
+- Não há backend neste repositório: os mocks vivem em memória e resetam ao recarregar.
+- Web Push é simulado no modo mock; o fluxo real depende de chave VAPID e endpoint no backend.
+- Painel admin é somente leitura (ranking, gráficos e mapa); CRUD de eventos fica na API.
+- Upload de imagens, moderação de conteúdo e aprovação de cadastros estão fora do escopo.
+- A busca de endereço usa Nominatim público (limites de uso); em produção, considere um proxy
+  ou provedor dedicado.
