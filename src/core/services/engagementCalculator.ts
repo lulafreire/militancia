@@ -35,6 +35,22 @@ function dayKey(occurredAt: string): string {
   return parsed.toISOString().slice(0, 10)
 }
 
+// Quantidade de pontos de interação já usados em um dia (para aplicar o teto no registro).
+export function countDailyInteractions(events: EngagementEvent[], occurredAt: string): number {
+  const day = dayKey(occurredAt)
+  if (day === 'invalid') return 0
+
+  return events.reduce((total, event) => {
+    if (event.type !== 'interaction' || dayKey(event.occurredAt) !== day) return total
+    return total + (event.quantity ?? 1)
+  }, 0)
+}
+
+// Indica se ainda cabe uma interação no dia (usado antes de gravar o evento).
+export function hasDailyInteractionQuota(events: EngagementEvent[], occurredAt: string): boolean {
+  return countDailyInteractions(events, occurredAt) < DAILY_INTERACTION_CAP
+}
+
 // Calcula a pontuação total a partir dos eventos, aplicando o teto diário de interações.
 export function computeEngagementPoints(events: EngagementEvent[]): number {
   let total = 0

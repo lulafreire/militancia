@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   computeEngagementPoints,
+  countDailyInteractions,
   DAILY_INTERACTION_CAP,
   getEngagementLevel,
+  hasDailyInteractionQuota,
 } from '@/core/services/engagementCalculator'
 import type { EngagementEvent } from '@/core/types/domain'
 
@@ -58,6 +60,29 @@ describe('computeEngagementPoints', () => {
 
   it('ignora eventos com data inválida', () => {
     expect(computeEngagementPoints([event('check-in', 'data-invalida')])).toBe(0)
+  })
+})
+
+describe('controle diário de interações', () => {
+  it('conta apenas interações do mesmo dia, respeitando quantidade', () => {
+    const events = [
+      event('interaction', '2026-11-01T10:00:00.000Z', 3),
+      event('interaction', '2026-11-01T18:00:00.000Z', 4),
+      event('interaction', '2026-11-02T10:00:00.000Z', 5),
+    ]
+    expect(countDailyInteractions(events, '2026-11-01T20:00:00.000Z')).toBe(7)
+  })
+
+  it('libera quota enquanto a contagem está abaixo do teto', () => {
+    const sameDay = Array.from({ length: DAILY_INTERACTION_CAP }, () =>
+      event('interaction', '2026-11-01T10:00:00.000Z'),
+    )
+    expect(hasDailyInteractionQuota(sameDay.slice(0, -1), '2026-11-01T12:00:00.000Z')).toBe(true)
+    expect(hasDailyInteractionQuota(sameDay, '2026-11-01T12:00:00.000Z')).toBe(false)
+  })
+
+  it('não conta eventos com data inválida na quota diária', () => {
+    expect(countDailyInteractions([event('interaction', 'data-invalida')], '2026-11-01')).toBe(0)
   })
 })
 

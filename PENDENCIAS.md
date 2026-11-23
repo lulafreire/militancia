@@ -21,9 +21,10 @@ estão maduros. O que falta é principalmente:
 1. **Backend real e contrato de API** — hoje os dados vivem em memória e resetam ao recarregar.
 2. **Endurecimento de autenticação e segurança** — token em `localStorage`, sem refresh/401,
    sem revalidação de sessão e sem cabeçalhos de segurança.
-3. **Correção de regras de negócio** — interações não pontuam e no-show nunca é registrado.
-4. **Privacidade do mapa** — a precisão “aproximada” não segue a regra documentada e o fallback
-   de “bairro” pode vazar coordenadas exatas para cidades desconhecidas.
+3. **Regras de engajamento no backend** — no mock, interações, teto diário e no-show já
+   funcionam; falta aplicar as mesmas regras na API real.
+4. **Privacidade do mapa no backend** — o frontend foi corrigido, mas o mascaramento continua
+   sendo responsabilidade da API antes de expor coordenadas.
 5. **CRUDs e operação** — feed, eventos, admin, perfil e diretório ainda são somente leitura
    ou têm funcionalidades parciais.
 6. **Qualidade contínua** — cobertura de testes limitada; E2E com 3 fluxos e CI mínimo de
@@ -142,24 +143,26 @@ npm run test:e2e
 
 ### P0-03 — Regras de engajamento incompletas
 
-- **Status:** 🟡 Parcialmente implementado
-- **Impacto:** a regra documentada não é aplicada na prática; o ranking e os pontos ficam
-  inconsistentes com o README.
+- **Status:** ✅ Implementado
+- **Impacto:** resolvido no mock. Curtir/comentar pontua, o teto diário vale no registro e
+  no-show é aplicado após o fim do evento; o backend real precisa replicar as mesmas regras.
 - **Evidências:**
-  - `src/mocks/db.ts:139-163` — `toggleLike` e `addComment` não chamam
-    `recordEngagement('interaction')`.
-  - `src/mocks/db.ts:135,192,203` — só há registro em post, RSVP e check-in.
-  - `README.md` — “Interação (curtir/comentar): +1, máximo +10/dia” e “No-show: -5”.
-- **O que falta:**
-  - Registrar `interaction` ao curtir e comentar, respeitando o teto diário.
-  - Criar rotina/endpoint de **no-show** após o evento.
-  - Definir se cancelar RSVP estorna pontos (hoje o README diz que não).
-  - Cobrir as regras com testes de integração do mock e do backend.
+  - `src/mocks/db.ts` — `recordInteraction` e `applyNoShowsForEndedEvents`.
+  - `src/core/services/engagementCalculator.ts` — `countDailyInteractions` e
+    `hasDailyInteractionQuota`.
+  - `src/mocks/db.test.ts` — interação, teto, no-show, check-in e cancelamento.
+  - `README.md` — regras de engajamento atualizadas.
+- **O que foi feito:**
+  - Curtir (só ao adicionar) e comentar registram `interaction`; descurtir não estorna.
+  - O teto de +10/dia é verificado antes de gravar o evento (`hasDailyInteractionQuota`).
+  - No-show (-5) é registrado para quem confirmou presença e não fez check-in quando o evento
+    termina; processado nas leituras e via `mockDb.processEndedEvents(now)` para testes.
+  - Cancelar RSVP continua sem estornar pontos (agora coberto por teste).
 - **Critérios de aceite:**
-  - [ ] Curtir/comentar gera evento `interaction` e pontos.
-  - [ ] Teto de +10/dia é aplicado no momento do registro (não só no cálculo).
-  - [ ] No-show é registrado automaticamente após o evento.
-  - [ ] Testes cobrem interação, teto diário, no-show e cancelamento.
+  - [x] Curtir/comentar gera evento `interaction` e pontos.
+  - [x] Teto de +10/dia é aplicado no momento do registro (não só no cálculo).
+  - [x] No-show é registrado automaticamente após o evento.
+  - [x] Testes cobrem interação, teto diário, no-show e cancelamento.
 
 ---
 
@@ -478,7 +481,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 8 arquivos de teste (68 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Evidências:** 9 arquivos de teste (76 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.

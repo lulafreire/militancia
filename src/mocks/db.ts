@@ -2,6 +2,7 @@ import {
   computeEngagementPoints,
   ENGAGEMENT_LEVELS,
   getEngagementLevel,
+  hasDailyInteractionQuota,
 } from '@/core/services/engagementCalculator'
 import type {
   AdminSummary,
@@ -29,6 +30,7 @@ const events: Event[] = clone(eventsSeed)
 const publicRsvps: PublicRsvp[] = []
 const rsvpKeys = new Set<string>()
 const checkInKeys = new Set<string>()
+const noShowKeys = new Set<string>()
 const likes = new Set<string>()
 const engagementHistory = new Map<string, EngagementEvent[]>()
 
@@ -49,6 +51,31 @@ function recordEngagement(memberId: string, type: EngagementEvent['type']): void
   })
   engagementHistory.set(memberId, history)
   member.engagementPoints = computeEngagementPoints(history)
+}
+
+// Registra uma interação (curtir/comentar) só enquanto houver cota diária.
+function recordInteraction(memberId: string): void {
+  const history = engagementHistory.get(memberId) ?? []
+  const now = new Date().toISOString()
+  if (!hasDailyInteractionQuota(history, now)) return
+  recordEngagement(memberId, 'interaction')
+}
+
+// No-show: quem confirmou presença e não fez check-in após o fim do evento perde -5.
+function applyNoShowsForEndedEvents(now: Date): void {
+  const nowMs = now.getTime()
+
+  for (const event of events) {
+    const endsAt = new Date(event.endsAt ?? event.startsAt).getTime()
+    if (Number.isNaN(endsAt) || endsAt > nowMs) continue
+
+    for (const member of members) {
+      const key = `${event.id}:${member.id}`
+      if (!rsvpKeys.has(key) || checkInKeys.has(key) || noShowKeys.has(key)) continue
+      noShowKeys.add(key)
+      recordEngagement(member.id, 'no-show')
+    }
+  }
 }
 
 function rsvpCountFor(event: Event): number {
@@ -147,6 +174,7 @@ export const mockDb = {
     } else {
       likes.add(key)
       post.likes += 1
+      recordInteraction(memberId)
     }
     return withViewerLikes(post, memberId)
   },
@@ -160,23 +188,32 @@ export const mockDb = {
       content: content.trim(),
       createdAt: new Date().toISOString(),
     })
+    recordInteraction(authorId)
     return withViewerLikes(post, authorId)
   },
 
   listEvents(memberId: string): Event[] {
+    applyNoShowsForEndedEvents(new Date())
     return clone(events)
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       .map((event) => withViewerState(event, memberId))
   },
 
   getEvent(eventId: string, memberId: string): Event | null {
+    applyNoShowsForEndedEvents(new Date())
     const event = events.find((item) => item.id === eventId)
     return event ? withViewerState(event, memberId) : null
   },
 
   getEventByPublicToken(token: string): Event | null {
+    applyNoShowsForEndedEvents(new Date())
     const event = events.find((item) => item.publicToken === token)
     return event ? clone({ ...event, rsvpCount: rsvpCountFor(event) }) : null
+  },
+
+  // Exposto para testes/rotinas: processa no-shows de eventos já encerrados.
+  processEndedEvents(now: Date = new Date()): void {
+    applyNoShowsForEndedEvents(now)
   },
 
   toggleRsvp(eventId: string, memberId: string): Event {

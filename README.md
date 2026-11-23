@@ -143,7 +143,9 @@ Níveis: Bronze (0), Prata (100), Ouro (250), Platina (500), Líder (1000).
 A pontuação é calculada a partir do histórico de eventos
 (`computeEngagementPoints`), nunca é confiada ao cliente no modo real.
 No modo mock, o histórico inicial de cada militante soma exatamente a pontuação exibida
-(validado por teste); cancelar um RSVP não estorna pontos.
+(validado por teste). Curtir/comentar registra `interaction` no momento da ação, com o teto de
++10/dia aplicado já no registro; no-show é aplicado automaticamente quando o evento termina e
+quem confirmou presença não fez check-in; cancelar um RSVP não estorna pontos.
 
 ## Mapa e privacidade (LGPD)
 
