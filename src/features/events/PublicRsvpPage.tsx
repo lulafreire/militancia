@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
 import Container from '@mui/material/Container'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import LinearProgress from '@mui/material/LinearProgress'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
@@ -32,6 +34,7 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [consent, setConsent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmedName, setConfirmedName] = useState<string | null>(null)
 
@@ -85,6 +88,7 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
       name,
       email,
       phone: phone.trim() ? phone : undefined,
+      consent,
     })
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? t('common.error'))
@@ -176,6 +180,29 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
                 label="Telefone (opcional)"
                 value={phone}
                 onChange={(inputEvent) => setPhone(inputEvent.target.value)}
+              />
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={consent}
+                    onChange={(inputEvent) => setConsent(inputEvent.target.checked)}
+                    size="small"
+                  />
+                }
+                label={
+                  <Typography variant="body2" color="text.secondary">
+                    {t('events.consent')}{' '}
+                    <Typography
+                      component={RouterLink}
+                      to="/privacidade"
+                      variant="body2"
+                      color="primary"
+                      sx={{ textDecoration: 'none', fontWeight: 700 }}
+                    >
+                      {t('events.privacyPolicy')}
+                    </Typography>
+                  </Typography>
+                }
               />
               {error ? <Alert severity="error">{error}</Alert> : null}
               <Button

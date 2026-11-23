@@ -81,10 +81,34 @@ const resources = {
         cancelled: 'Presença cancelada',
         checkIn: 'Fazer check-in',
         checkedIn: 'Check-in realizado!',
+        checkInOpensAt: 'Check-in disponível a partir de {{date}}',
+        checkInClosed: 'Prazo de check-in encerrado',
+        consent:
+          'Li e aceito a política de privacidade e o uso dos meus dados para confirmar minha presença.',
+        privacyPolicy: 'Política de privacidade',
         full: 'Vagas esgotadas',
         spots: 'vagas',
         details: 'Detalhes do evento',
         publicLink: 'Link público de RSVP',
+      },
+      privacy: {
+        title: 'Política de privacidade',
+        updated: 'Última atualização: 22 de novembro de 2026',
+        whoTitle: 'Quem é o controlador',
+        whoBody:
+          'A {{party}} é responsável pelos dados pessoais enviados neste site, nos termos da Lei Geral de Proteção de Dados (LGPD).',
+        collectTitle: 'Quais dados coletamos',
+        collectBody:
+          'No RSVP de eventos públicos coletamos nome, e-mail e telefone (opcional). Registramos o seu consentimento com data, hora e versão deste termo. No mapa, a localização exibida segue a precisão escolhida por cada militante.',
+        useTitle: 'Para que usamos',
+        useBody:
+          'Usamos esses dados apenas para confirmar sua presença, informar sobre o evento e controlar a capacidade das vagas. Não vendemos nem compartilhamos seus dados com terceiros para fins comerciais.',
+        rightsTitle: 'Seus direitos',
+        rightsBody:
+          'Você pode solicitar acesso, correção, portabilidade ou exclusão dos seus dados a qualquer momento. O cancelamento da presença também pode ser solicitado pelo contato abaixo.',
+        contactTitle: 'Contato',
+        contactBody: 'Dúvidas sobre privacidade: {{email}}',
+        back: 'Voltar',
       },
       directory: {
         title: 'Diretório de militantes',

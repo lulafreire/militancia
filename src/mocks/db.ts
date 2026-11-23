@@ -4,6 +4,7 @@ import {
   getEngagementLevel,
   hasDailyInteractionQuota,
 } from '@/core/services/engagementCalculator'
+import { getCheckInWindow, isCheckInOpen } from '@/core/services/checkInWindow'
 import type {
   AdminSummary,
   EngagementEvent,
@@ -33,6 +34,9 @@ const checkInKeys = new Set<string>()
 const noShowKeys = new Set<string>()
 const likes = new Set<string>()
 const engagementHistory = new Map<string, EngagementEvent[]>()
+
+// Versão do termo de consentimento aceito no RSVP público (LGPD).
+const PUBLIC_RSVP_CONSENT_VERSION = '2026-11-01'
 
 for (const member of members) {
   engagementHistory.set(member.id, buildEngagementHistory(member))
@@ -232,33 +236,51 @@ export const mockDb = {
     return withViewerState(event, memberId)
   },
 
-  checkIn(eventId: string, memberId: string): Event {
+  checkIn(eventId: string, memberId: string, now: Date = new Date()): Event {
     const event = events.find((item) => item.id === eventId)
     if (!event) throw new Error('Evento não encontrado')
     const key = `${eventId}:${memberId}`
-    if (!checkInKeys.has(key)) {
-      checkInKeys.add(key)
-      recordEngagement(memberId, 'check-in')
+    if (!rsvpKeys.has(key)) throw new Error('Confirme sua presença antes do check-in')
+    if (checkInKeys.has(key)) return withViewerState(event, memberId)
+    if (!isCheckInOpen(event, now)) {
+      const { opensAt } = getCheckInWindow(event)
+      throw new Error(
+        now.getTime() < opensAt
+          ? 'O check-in ainda não está disponível'
+          : 'O prazo de check-in terminou',
+      )
     }
+    checkInKeys.add(key)
+    recordEngagement(memberId, 'check-in')
     return withViewerState(event, memberId)
   },
 
   addPublicRsvp(
     eventId: string,
-    input: { name: string; email: string; phone?: string },
+    input: { name: string; email: string; phone?: string; consent?: boolean },
   ): PublicRsvp {
     const event = events.find((item) => item.id === eventId)
     if (!event) throw new Error('Evento não encontrado')
     if (rsvpCountFor(event) >= event.capacity) {
       throw new Error('Vagas esgotadas')
     }
+    if (!input.consent) {
+      throw new Error('É necessário aceitar a política de privacidade')
+    }
+    const email = input.email.trim().toLowerCase()
+    if (publicRsvps.some((rsvp) => rsvp.eventId === eventId && rsvp.email === email)) {
+      throw new Error('Este e-mail já está confirmado para este evento')
+    }
+    const timestamp = new Date().toISOString()
     const rsvp: PublicRsvp = {
-      id: `pub-rsvp-${Date.now()}`,
+      id: `pub-rsvp-${Date.now()}-${publicRsvps.length}`,
       eventId,
       name: input.name.trim(),
-      email: input.email.trim().toLowerCase(),
+      email,
       phone: input.phone,
-      createdAt: new Date().toISOString(),
+      createdAt: timestamp,
+      consentGivenAt: timestamp,
+      consentVersion: PUBLIC_RSVP_CONSENT_VERSION,
     }
     publicRsvps.push(rsvp)
     return clone(rsvp)

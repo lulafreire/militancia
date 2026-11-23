@@ -214,42 +214,55 @@ npm run test:e2e
 
 ### P0-06 — Integridade e LGPD do RSVP público
 
-- **Status:** 🟡 Parcialmente implementado
-- **Impacto:** risco de duplicidade, abuso e falta de consentimento explícito; a capacidade
-  precisa ser garantida de forma atômica no backend.
+- **Status:** 🟠 Mock/UI corrigido, backend pendente
+- **Impacto:** no mock/UI já há consentimento LGPD explícito e bloqueio de e-mail duplicado;
+  rate limit, confirmação por e-mail e capacidade atômica continuam pendentes no backend.
 - **Evidências:**
-  - `src/mocks/db.ts:208-227` — permite e-mails duplicados.
-  - `src/features/events/PublicRsvpPage.tsx` — sem checkbox de consentimento.
-- **O que falta:**
-  - Unicidade de e-mail por evento (ou regra explícita de reenvio).
-  - Checkbox de consentimento LGPD com link para política de privacidade.
+  - `src/mocks/db.ts` — `addPublicRsvp` valida consentimento e unicidade de e-mail por evento.
+  - `src/features/events/PublicRsvpPage.tsx` — checkbox de consentimento com link para `/privacidade`.
+  - `src/features/legal/PrivacyPage.tsx` — política de privacidade pública.
+  - `src/core/schemas/index.ts` — `publicRsvpFormSchema` exige consentimento; `publicRsvpSchema`
+    valida `consentGivenAt`/`consentVersion`.
+  - `src/mocks/db.test.ts` — duplicidade, consentimento e capacidade.
+- **O que foi feito:**
+  - Unicidade de e-mail por evento com mensagem clara; o mesmo e-mail pode confirmar em outro
+    evento.
+  - Consentimento registrado com data/hora e versão do termo (`2026-11-01`).
+  - Página `/privacidade` como destino do link do consentimento.
+- **O que falta (backend):**
   - Rate limit/captcha no endpoint público.
   - Confirmação por e-mail e opção de cancelamento.
-  - Garantia atômica de capacidade no banco.
+  - Garantia atômica de capacidade no banco (transação/lock).
 - **Critérios de aceite:**
-  - [ ] E-mail duplicado é tratado com mensagem clara.
-  - [ ] Consentimento é registrado com data/hora e versão do termo.
-  - [ ] Endpoint tem rate limit e proteção contra abuso.
-  - [ ] Capacidade nunca é ultrapassada em concorrência.
+  - [x] E-mail duplicado é tratado com mensagem clara.
+  - [x] Consentimento é registrado com data/hora e versão do termo.
+  - [ ] Endpoint tem rate limit e proteção contra abuso (backend).
+  - [ ] Capacidade nunca é ultrapassada em concorrência (backend).
 
 ---
 
 ### P0-07 — Autorização e check-in
 
-- **Status:** 🟡 Parcialmente implementado
-- **Impacto:** a autorização admin é apenas client-side e o mock permite check-in sem RSVP.
+- **Status:** 🟠 Mock/UI corrigido, backend pendente
+- **Impacto:** o check-in agora exige RSVP confirmado e respeita a janela do evento; a
+  autorização admin e a auditoria continuam sendo responsabilidade do backend.
 - **Evidências:**
-  - `src/core/components/RequireAdmin.tsx` — checagem apenas no front.
-  - `src/mocks/db.ts:197-206` — `checkIn` não exige RSVP.
-- **O que falta:**
-  - Replicar a checagem de papel em todas as rotas admin do backend.
-  - Exigir RSVP confirmado para check-in.
-  - Definir janela de check-in (ex.: antes/durante o evento).
+  - `src/core/services/checkInWindow.ts` — janela: 1h antes do início até o fim do evento
+    (ou +3h quando não há encerramento informado).
+  - `src/mocks/db.ts` — `checkIn` valida RSVP e janela antes de pontuar.
+  - `src/features/events/EventDetailPage.tsx` — botão desabilitado fora da janela, com aviso.
+  - `src/mocks/db.test.ts` — check-in sem RSVP, antes, durante e depois da janela.
+- **O que foi feito:**
+  - Check-in sem RSVP é rejeitado com mensagem clara.
+  - Janela de check-in definida, validada no mock e refletida na UI.
+  - Erros do check-in aparecem no toast (antes só o erro genérico).
+- **O que falta (backend):**
+  - Replicar a checagem de papel em todas as rotas admin (retornar `403`).
   - Registrar auditoria de ações administrativas.
 - **Critérios de aceite:**
   - [ ] Rota admin retorna `403` para não-admin no backend.
-  - [ ] Check-in sem RSVP é rejeitado.
-  - [ ] Janela de check-in é validada.
+  - [x] Check-in sem RSVP é rejeitado.
+  - [x] Janela de check-in é validada.
   - [ ] Ações administrativas geram log de auditoria.
 
 ---
@@ -481,7 +494,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 9 arquivos de teste (76 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Evidências:** 9 arquivos de teste (79 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.

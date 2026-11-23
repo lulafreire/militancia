@@ -70,6 +70,9 @@ export interface PublicRsvp {
   email: string
   phone?: string
   createdAt: string
+  // LGPD: consentimento explícito registrado com data/hora e versão do termo.
+  consentGivenAt: string
+  consentVersion: string
 }
 
 export interface Rsvp {

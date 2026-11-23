@@ -78,6 +78,8 @@ export const publicRsvpSchema = z.object({
   email: z.string().email('E-mail inválido'),
   phone: z.string().optional(),
   createdAt: z.string(),
+  consentGivenAt: z.string(),
+  consentVersion: z.string().min(1),
 })
 
 export const engagementEventSchema = z.object({
@@ -115,6 +117,14 @@ export const publicRsvpFormSchema = z.object({
   name: z.string().min(3, 'Informe seu nome'),
   email: z.string().email('E-mail inválido'),
   phone: z.string().optional(),
+  consent: z
+    .boolean({
+      required_error: 'É necessário aceitar a política de privacidade',
+      invalid_type_error: 'É necessário aceitar a política de privacidade',
+    })
+    .refine((value) => value, {
+      message: 'É necessário aceitar a política de privacidade',
+    }),
 })
 
 export type MemberSchema = z.infer<typeof memberSchema>

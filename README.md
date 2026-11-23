@@ -106,7 +106,7 @@ src/
     types/domain.ts         tipos de domínio
     schemas/                schemas Zod (contratos e formulários)
     services/               api.client, auth, share, geocoding, push,
-                            engagementCalculator, locationPrivacy
+                            engagementCalculator, locationPrivacy, checkInWindow
     stores/                 auth, ui, mapFilters (Zustand)
     hooks/                  online status, install prompt, debounce
     components/             layout, rotas protegidas, PWA banners, states
@@ -115,6 +115,7 @@ src/
     auth/ onboarding/ profile/
     feed/        services + hooks + components + página
     events/      lista, detalhe, RSVP público (/eventos/:token/publico)
+    legal/       política de privacidade (/privacidade)
     directory/   diretório com busca
     map/         serviço, hooks, MapView (supercluster), filtros, MiniMap
     admin/       painel (ranking, gráficos, mapa)
@@ -146,6 +147,17 @@ No modo mock, o histórico inicial de cada militante soma exatamente a pontuaç�
 (validado por teste). Curtir/comentar registra `interaction` no momento da ação, com o teto de
 +10/dia aplicado já no registro; no-show é aplicado automaticamente quando o evento termina e
 quem confirmou presença não fez check-in; cancelar um RSVP não estorna pontos.
+
+## RSVP público e check-in
+
+- O RSVP público (sem login) exige **consentimento LGPD**: checkbox com link para a política
+  de privacidade em `/privacidade`. O registro guarda data/hora e versão do termo aceito.
+- **E-mail duplicado** no mesmo evento é recusado com mensagem clara; o mesmo e-mail pode
+  confirmar presença em outro evento.
+- Check-in exige **RSVP confirmado** e só funciona dentro da janela do evento: de 1h antes do
+  início até o fim do evento (ou 3h após o início, quando não há encerramento informado).
+- Rate limit, confirmação por e-mail e capacidade atômica dependem do backend
+  (ver `PENDENCIAS.md`).
 
 ## Mapa e privacidade (LGPD)
 

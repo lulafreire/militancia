@@ -11,9 +11,7 @@ test('login, mapa com marcadores e confirmação de presença', async ({ page })
   await expect(page.getByRole('heading', { name: 'Feed' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Mapa' }).first().click()
-  await expect(
-    page.getByRole('heading', { name: 'Mapa da militância' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mapa da militância' })).toBeVisible()
 
   const markers = page.locator('[data-testid="map-marker"]')
   await expect(markers.first()).toBeVisible({ timeout: 30_000 })
@@ -23,9 +21,7 @@ test('login, mapa com marcadores e confirmação de presença', async ({ page })
   await expect(page.getByRole('heading', { name: 'Eventos' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Ver mais' }).first().click()
-  await expect(
-    page.getByRole('button', { name: 'Confirmar presença' }),
-  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirmar presença' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Confirmar presença' }).click()
   await expect(page.getByText('Presença confirmada').first()).toBeVisible()
@@ -61,6 +57,7 @@ test('link público de RSVP funciona sem login', async ({ page }) => {
 
   await page.getByLabel('Nome').fill('Visitante Teste')
   await page.getByLabel('E-mail').fill('visitante@example.org')
+  await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Confirmar presença' }).click()
 
   await expect(page.getByText('Presença confirmada').first()).toBeVisible()

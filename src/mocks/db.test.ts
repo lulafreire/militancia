@@ -83,13 +83,61 @@ describe('mockDb — regras de engajamento', () => {
     expect(mockDb.getMember('m6')!.engagementPoints).toBe(afterNoShow)
 
     // Quem fez check-in não leva no-show.
+    const event = mockDb.getEvent('e6', 'm7')!
+    const duringEvent = new Date(new Date(event.startsAt).getTime() + 60 * 60 * 1000)
     mockDb.toggleRsvp('e6', 'm7')
-    mockDb.checkIn('e6', 'm7')
+    mockDb.checkIn('e6', 'm7', duringEvent)
     const checkedIn = mockDb.getMember('m7')!.engagementPoints
     mockDb.processEndedEvents(future)
     expect(mockDb.getMember('m7')!.engagementPoints).toBe(checkedIn)
     expect(
       mockDb.getEngagementHistory('m7').filter((event) => event.type === 'no-show'),
     ).toHaveLength(0)
+  })
+
+  it('check-in exige RSVP confirmado e respeita a janela do evento', () => {
+    // Sem RSVP confirmado.
+    expect(() => mockDb.checkIn('e1', 'm8')).toThrow('Confirme sua presença')
+
+    // RSVP feito, mas o evento ainda não começou.
+    mockDb.toggleRsvp('e2', 'm9')
+    expect(() => mockDb.checkIn('e2', 'm9')).toThrow('ainda não está disponível')
+    mockDb.toggleRsvp('e2', 'm9') // cancela para não deixar RSVP órfão
+
+    // Durante o evento: check-in liberado e idempotente.
+    const event = mockDb.getEvent('e3', 'm10')!
+    mockDb.toggleRsvp('e3', 'm10')
+    const duringEvent = new Date(new Date(event.startsAt).getTime() + 60 * 60 * 1000)
+    expect(mockDb.checkIn('e3', 'm10', duringEvent).checkedIn).toBe(true)
+    expect(mockDb.checkIn('e3', 'm10', duringEvent).checkedIn).toBe(true)
+
+    // Depois do prazo: rejeitado.
+    const late = new Date(new Date(event.startsAt).getTime() + 6 * 60 * 60 * 1000)
+    mockDb.toggleRsvp('e3', 'm11')
+    expect(() => mockDb.checkIn('e3', 'm11', late)).toThrow('prazo de check-in terminou')
+    mockDb.toggleRsvp('e3', 'm11') // cancela
+  })
+
+  it('RSVP público registra consentimento e bloqueia e-mail duplicado', () => {
+    const input = { name: 'Visitante Teste', email: 'dup@example.org', consent: true }
+
+    const first = mockDb.addPublicRsvp('e2', input)
+    expect(first.email).toBe('dup@example.org')
+    expect(first.consentVersion).toBe('2026-11-01')
+    expect(first.consentGivenAt).toBeTruthy()
+
+    // Mesmo e-mail no mesmo evento é bloqueado.
+    expect(() => mockDb.addPublicRsvp('e2', { ...input, name: 'Outro Nome' })).toThrow(
+      'já está confirmado',
+    )
+
+    // Sem consentimento não confirma.
+    expect(() => mockDb.addPublicRsvp('e4', { ...input, consent: false })).toThrow(
+      'política de privacidade',
+    )
+
+    // O mesmo e-mail pode confirmar em outro evento.
+    const other = mockDb.addPublicRsvp('e5', input)
+    expect(other.eventId).toBe('e5')
   })
 })

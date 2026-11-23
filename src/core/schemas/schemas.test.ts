@@ -6,6 +6,7 @@ import {
   memberSchema,
   onboardingSchema,
   postSchema,
+  publicRsvpFormSchema,
 } from '@/core/schemas'
 import { buildEngagementHistory } from '@/mocks/data/engagement'
 import { eventsSeed } from '@/mocks/data/events'
@@ -112,5 +113,12 @@ describe('schemas x dados mockados', () => {
       mapPrecision: 'district',
     })
     expect(result.success).toBe(false)
+  })
+
+  it('exige consentimento LGPD no RSVP público', () => {
+    const base = { name: 'Visitante Teste', email: 'visitante@example.org' }
+    expect(publicRsvpFormSchema.safeParse(base).success).toBe(false)
+    expect(publicRsvpFormSchema.safeParse({ ...base, consent: false }).success).toBe(false)
+    expect(publicRsvpFormSchema.safeParse({ ...base, consent: true }).success).toBe(true)
   })
 })

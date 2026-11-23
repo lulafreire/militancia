@@ -26,6 +26,7 @@ import {
   shareContent,
 } from '@/core/services/share.service'
 import { formatDateTime, percent } from '@/core/utils/format'
+import { getCheckInWindow, isCheckInOpen } from '@/core/services/checkInWindow'
 import { useCheckIn, useEvent, useToggleRsvp } from './hooks/useEvents'
 
 export function EventDetailPage() {
@@ -44,6 +45,9 @@ export function EventDetailPage() {
   const event = eventQuery.data
   const filled = percent(event.rsvpCount, event.capacity)
   const isFull = event.rsvpCount >= event.capacity
+  const checkInWindow = getCheckInWindow(event)
+  const checkInOpen = isCheckInOpen(event)
+  const nowMs = Date.now()
 
   const handleToggleRsvp = () => {
     toggleRsvp.mutate(event.id, {
@@ -59,7 +63,9 @@ export function EventDetailPage() {
   const handleCheckIn = () => {
     checkIn.mutate(event.id, {
       onSuccess: () => setToast(t('events.checkedIn')),
-      onError: () => setToast(t('common.error')),
+      onError: (error) => {
+        setToast(error instanceof Error ? error.message : t('common.error'))
+      },
     })
   }
 
@@ -147,15 +153,26 @@ export function EventDetailPage() {
               {event.hasRsvp ? t('events.cancelRsvp') : t('events.confirm')}
             </Button>
             {event.hasRsvp && !event.checkedIn ? (
-              <Button
-                variant="contained"
-                color="secondary"
-                startIcon={<HowToRegIcon />}
-                onClick={handleCheckIn}
-                disabled={checkIn.isPending}
-              >
-                {t('events.checkIn')}
-              </Button>
+              <Stack spacing={0.5}>
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  startIcon={<HowToRegIcon />}
+                  onClick={handleCheckIn}
+                  disabled={checkIn.isPending || !checkInOpen}
+                >
+                  {t('events.checkIn')}
+                </Button>
+                {!checkInOpen ? (
+                  <Typography variant="caption" color="text.secondary">
+                    {nowMs < checkInWindow.opensAt
+                      ? t('events.checkInOpensAt', {
+                          date: formatDateTime(new Date(checkInWindow.opensAt).toISOString()),
+                        })
+                      : t('events.checkInClosed')}
+                  </Typography>
+                ) : null}
+              </Stack>
             ) : null}
             <Box sx={{ flex: 1 }} />
             <Button startIcon={<ShareIcon />} onClick={() => void handleShare()}>

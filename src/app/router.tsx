@@ -11,6 +11,7 @@ import { EventDetailPage } from '@/features/events/EventDetailPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { PublicRsvpPage } from '@/features/events/PublicRsvpPage'
 import { FeedPage } from '@/features/feed/FeedPage'
+import { PrivacyPage } from '@/features/legal/PrivacyPage'
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 import { OfflinePage } from '@/features/offline/OfflinePage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
@@ -34,6 +35,7 @@ export function AppRouter() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/eventos/:publicToken/publico" element={<PublicRsvpRoute />} />
+        <Route path="/privacidade" element={<PrivacyPage />} />
 
         <Route
           element={
