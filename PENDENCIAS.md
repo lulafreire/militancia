@@ -165,23 +165,24 @@ npm run test:e2e
 
 ### P0-04 — Privacidade do mapa (LGPD)
 
-- **Status:** 🟡 Parcialmente implementado
-- **Impacto:** a precisão “aproximada” não corresponde ao deslocamento de ~1 km documentado e
-  o fallback de “bairro” pode expor coordenadas exatas de cidades fora do dicionário.
+- **Status:** ✅ Implementado
+- **Impacto:** resolvido. "approx" desloca ~1 km ao redor do ponto real e "district" nunca
+  retorna a coordenada exata, mesmo com cidade desconhecida.
 - **Evidências:**
-  - `src/core/services/locationPrivacy.ts:31-55`.
-  - `CITY_CENTROIDS[member.city] ?? { lat: member.lat, lng: member.lng }` — fallback exato.
-  - `README.md` — “aproximada (~1 km de deslocamento determinístico)”.
-- **O que falta:**
-  - Implementar “approx” como deslocamento determinístico ao redor do ponto real.
-  - Implementar “district” com centroide de bairro/cidade/estado, nunca com o ponto exato.
-  - Fallback seguro para cidades desconhecidas (centroide do estado/país).
-  - Teste explícito com cidade fora de `CITY_CENTROIDS`.
+  - `src/core/services/locationPrivacy.ts` — deslocamento esférico determinístico e fallback
+    cidade → estado → país.
+  - `src/core/services/locationPrivacy.test.ts` — cobre cidade/estado desconhecidos e vazamento.
+  - `README.md` — regra de privacidade atualizada.
+- **O que foi feito:**
+  - `approx`: deslocamento determinístico de 0,9–1,1 km ao redor do ponto real.
+  - `district`: centroide da cidade; sem cidade, centroide do estado; sem estado, centroide do
+    país. Sempre há um deslocamento mínimo para não coincidir com o ponto original.
+  - Hash FNV-1a por militante mantém a posição estável entre recargas.
 - **Critérios de aceite:**
-  - [ ] Nenhum modo diferente de `exact` retorna a coordenada original.
-  - [ ] “approx” desloca no raio documentado (~1 km).
-  - [ ] “district” usa centroide conhecido ou fallback seguro.
-  - [ ] Teste cobre cidade desconhecida e garante que não há vazamento.
+  - [x] Nenhum modo diferente de `exact` retorna a coordenada original.
+  - [x] "approx" desloca no raio documentado (~1 km).
+  - [x] "district" usa centroide conhecido ou fallback seguro.
+  - [x] Teste cobre cidade desconhecida e garante que não há vazamento.
 
 ---
 
@@ -477,7 +478,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 8 arquivos de teste (65 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Evidências:** 8 arquivos de teste (68 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.

@@ -148,7 +148,8 @@ No modo mock, o histórico inicial de cada militante soma exatamente a pontuaç�
 ## Mapa e privacidade (LGPD)
 
 - Cada militante escolhe a precisão exibida: **exata**, **aproximada** (~1 km de deslocamento
-  determinístico) ou **bairro** (centroide da cidade).
+  determinístico ao redor do ponto real) ou **bairro** (centroide da cidade, com fallback para
+  estado/país e deslocamento mínimo para nunca expor o ponto exato).
 - **O backend é a fonte da verdade** do mascaramento. O frontend aplica
   `applyMapPrecision` apenas no modo mock e como defesa em profundidade.
 - O mapa usa tiles públicos do OpenStreetMap (sem chave) ou MapTiler opcional. Nenhum dado
