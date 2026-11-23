@@ -1,9 +1,8 @@
 import type { StyleSpecification } from 'maplibre-gl'
+import { z } from 'zod'
 
 // Configuração central do app. Todo valor que muda por partido/ambiente fica aqui.
 export type TileProvider = 'osm' | 'maptiler'
-
-const env = import.meta.env
 
 interface MockEnv {
   VITE_USE_MOCKS?: string
@@ -12,13 +11,60 @@ interface MockEnv {
 }
 
 // Mocks são o padrão quando não há backend configurado (demo/preview), em dev e em testes.
+// VITE_USE_MOCKS tem precedência explícita em dev/produção: true força mocks; false força API real.
+// Testes sempre usam mocks para não depender de um backend local.
 export function resolveUseMocks(env: MockEnv): boolean {
-  return (
-    env.VITE_USE_MOCKS === 'true' ||
-    env.MODE === 'test' ||
-    (env.VITE_USE_MOCKS === undefined && env.VITE_API_BASE_URL === undefined)
-  )
+  if (env.MODE === 'test') return true
+  if (env.VITE_USE_MOCKS === 'true') return true
+  if (env.VITE_USE_MOCKS === 'false') return false
+  return env.VITE_API_BASE_URL === undefined
 }
+
+function normalizeEnvValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const trimmed = value.trim()
+  return trimmed === '' ? undefined : trimmed
+}
+
+// Valida as variáveis no startup. Falhar cedo evita descobrir uma URL errada só na primeira
+// requisição (e deixa a mensagem clara no overlay do Vite).
+export const envSchema = z
+  .object({
+    MODE: z.string().optional(),
+    VITE_USE_MOCKS: z.preprocess(normalizeEnvValue, z.enum(['true', 'false']).optional()),
+    VITE_API_BASE_URL: z.preprocess(normalizeEnvValue, z.string().url().optional()),
+    VITE_PARTY_NAME: z.preprocess(normalizeEnvValue, z.string().min(1).optional()),
+    VITE_TILE_PROVIDER: z.preprocess(normalizeEnvValue, z.enum(['osm', 'maptiler']).optional()),
+    VITE_MAPTILER_KEY: z.preprocess(normalizeEnvValue, z.string().optional()),
+    VITE_VAPID_PUBLIC_KEY: z.preprocess(normalizeEnvValue, z.string().optional()),
+  })
+  .superRefine((value, ctx) => {
+    if (value.VITE_TILE_PROVIDER === 'maptiler' && !value.VITE_MAPTILER_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['VITE_MAPTILER_KEY'],
+        message: 'obrigatória quando VITE_TILE_PROVIDER=maptiler',
+      })
+    }
+  })
+
+export type AppEnv = z.infer<typeof envSchema>
+
+export function parseEnv(input: Record<string, unknown>): AppEnv {
+  const result = envSchema.safeParse(input)
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'ambiente'}: ${issue.message}`)
+      .join('; ')
+    throw new Error(
+      `Configuração de ambiente inválida: ${details}. Revise .env.local ou .env.[mode].local ` +
+        '(veja .env.example e o README).',
+    )
+  }
+  return result.data
+}
+
+const env = parseEnv(import.meta.env)
 
 export const appConfig = {
   appName: 'Militância Conectada',
@@ -42,7 +88,7 @@ export const appConfig = {
   // (ou VITE_API_BASE_URL) para usar a API real.
   useMocks: resolveUseMocks(env),
   apiBaseUrl: env.VITE_API_BASE_URL ?? 'http://localhost:8080/api',
-  tileProvider: (env.VITE_TILE_PROVIDER as TileProvider | undefined) ?? 'osm',
+  tileProvider: env.VITE_TILE_PROVIDER ?? 'osm',
   maptilerKey: env.VITE_MAPTILER_KEY ?? '',
   map: {
     // Centro inicial: Brasil

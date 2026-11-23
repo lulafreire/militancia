@@ -187,20 +187,24 @@ npm run test:e2e
 
 ### P0-05 — Configuração de ambiente
 
-- **Status:** 🟡 Parcialmente implementado
-- **Impacto:** o fluxo documentado para usar a API real em desenvolvimento pode não funcionar,
-  pois `.env.development` força mocks e tem prioridade sobre `.env.local` no Vite.
+- **Status:** ✅ Implementado
+- **Impacto:** resolvido. O `.env.development` não força mais mocks, então a configuração local
+  (`.env.development.local`/`.env.local`) pode apontar para a API real.
 - **Evidências:**
-  - `.env.development:1-3` — `VITE_USE_MOCKS=true`.
-  - `README.md:43-44` — orienta copiar `.env.example` para `.env.local`.
-- **O que falta:**
-  - Remover `VITE_USE_MOCKS` do `.env.development` ou documentar `.env.development.local`.
-  - Validar variáveis no startup (ex.: Zod) e falhar com mensagem clara.
-  - Documentar precedência de `.env`, `.env.local`, `.env.[mode]` e `.env.[mode].local`.
+  - `.env.development` — removido `VITE_USE_MOCKS=true`.
+  - `src/core/config/appConfig.ts` — `parseEnv` valida as variáveis com Zod no startup.
+  - `README.md` — seção “Precedência dos arquivos de ambiente” e instruções da API real.
+  - `src/core/config/appConfig.test.ts` — cobre mocks, API real e erros de configuração.
+- **O que foi feito:**
+  - `VITE_USE_MOCKS=true` força mocks; `false` força API real em dev/produção; sem valor,
+    mocks são o padrão quando não há API configurada. Testes sempre usam mocks.
+  - Variáveis vazias são tratadas como ausentes; valores inválidos geram erro com o nome da
+    variável (ex.: `VITE_USE_MOCKS`, `VITE_API_BASE_URL`, `VITE_TILE_PROVIDER`).
+  - `VITE_TILE_PROVIDER=maptiler` exige `VITE_MAPTILER_KEY`.
 - **Critérios de aceite:**
-  - [ ] É possível rodar `npm run dev` contra a API real seguindo apenas o README.
-  - [ ] Variáveis inválidas geram erro claro no startup.
-  - [ ] README explica a precedência dos arquivos de ambiente.
+  - [x] É possível rodar `npm run dev` contra a API real seguindo apenas o README.
+  - [x] Variáveis inválidas geram erro claro no startup.
+  - [x] README explica a precedência dos arquivos de ambiente.
 
 ---
 
@@ -282,7 +286,7 @@ npm run test:e2e
 - **Critérios de aceite:**
   - [ ] Feed paginado com `useInfiniteQuery`.
   - [x] Fotos no mock/UI com validação de tipo/tamanho, preview e visualização ampliada
-    (até 4 por publicação; compressão no navegador).
+        (até 4 por publicação; compressão no navegador).
   - [ ] Upload real para storage/backend com persistência entre sessões.
   - [ ] Autor pode editar/excluir; usuários podem reportar.
   - [ ] Likes/comentários atualizam sem recarregar a lista inteira.
@@ -473,7 +477,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 8 arquivos de teste (58 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Evidências:** 8 arquivos de teste (65 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.

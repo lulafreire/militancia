@@ -5,8 +5,8 @@ com RSVP e check-in, diretório, mapa interativo com privacidade de localizaçã
 administrativo.
 Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar sem backend.
 
-> **Rodar em 1 minuto:** `npm install` e `npm run dev` (com `VITE_USE_MOCKS=true`, já definido em
-> `.env.development`). Abra `http://localhost:5173`, use o chip **Ana (militante)** e clique
+> **Rodar em 1 minuto:** `npm install` e `npm run dev` (sem API configurada, o app usa mocks
+> automaticamente). Abra `http://localhost:5173`, use o chip **Ana (militante)** e clique
 > **Entrar**.
 >
 > 📋 **Backlog e análise de pendências:** [`PENDENCIAS.md`](./PENDENCIAS.md)
@@ -32,7 +32,7 @@ Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar s
 ```bash
 # Node >= 20.19
 npm install
-npm run dev          # http://localhost:5173 (mocks ativos via .env.development)
+npm run dev          # http://localhost:5173 (mocks automáticos sem API configurada)
 ```
 
 Contas de demonstração (qualquer senha com 6+ caracteres):
@@ -43,12 +43,27 @@ Contas de demonstração (qualquer senha com 6+ caracteres):
 | `elisa.rocha@militancia.org`    | admin       | libera o painel `/admin`    |
 | `diego.ferreira@militancia.org` | militante   | onboarding incompleto       |
 
-Para usar a API real: copie `.env.example` para `.env.local`, defina
-`VITE_USE_MOCKS=false` e `VITE_API_BASE_URL`.
+Para usar a API real em desenvolvimento, crie `.env.development.local` (ou `.env.local`) com
+`VITE_USE_MOCKS=false` e `VITE_API_BASE_URL=http://localhost:8080/api`. O `.env.development`
+não força mocks, então a configuração local tem precedência.
 
 Build/preview também funciona sem backend: se `VITE_USE_MOCKS` e `VITE_API_BASE_URL`
 não estiverem definidas, o app assume mocks automaticamente
 (`npm run build && npm run preview` → http://localhost:4173).
+
+### Precedência dos arquivos de ambiente
+
+O Vite carrega os arquivos na seguinte ordem, do menor para o maior prioridade:
+
+1. `.env`
+2. `.env.local`
+3. `.env.[mode]` (ex.: `.env.development`)
+4. `.env.[mode].local` (ex.: `.env.development.local`)
+
+O `mode` é `development` em `npm run dev`, `production` no build e `test` nos testes.
+`.env.local` e `.env.[mode].local` são ignorados pelo Git (`*.local`); use-os para
+configurações pessoais. Variáveis inválidas (por exemplo, `VITE_USE_MOCKS=yes` ou uma URL
+malformada) interrompem o startup com uma mensagem de erro clara.
 
 ### Scripts
 
@@ -65,14 +80,14 @@ não estiverem definidas, o app assume mocks automaticamente
 
 ### Variáveis de ambiente
 
-| Variável                | Padrão                        | Descrição                              |
-| ----------------------- | ----------------------------- | -------------------------------------- |
-| `VITE_USE_MOCKS`        | `true` em dev/teste/sem API   | usa serviços em memória, sem backend   |
-| `VITE_API_BASE_URL`     | `http://localhost:8080/api`   | base da API real                       |
-| `VITE_PARTY_NAME`       | Partido da Militância Popular | nome exibido no app                    |
-| `VITE_TILE_PROVIDER`    | `osm`                         | `osm` (sem chave) ou `maptiler`        |
-| `VITE_MAPTILER_KEY`     | —                             | chave pública do MapTiler (opcional)   |
-| `VITE_VAPID_PUBLIC_KEY` | —                             | chave pública para Web Push (API real) |
+| Variável                | Padrão                        | Descrição                                         |
+| ----------------------- | ----------------------------- | ------------------------------------------------- |
+| `VITE_USE_MOCKS`        | mocks quando não há API       | `true`/`false` em dev/produção; testes usam mocks |
+| `VITE_API_BASE_URL`     | `http://localhost:8080/api`   | URL absoluta da API real                          |
+| `VITE_PARTY_NAME`       | Partido da Militância Popular | nome exibido no app                               |
+| `VITE_TILE_PROVIDER`    | `osm`                         | `osm` (sem chave) ou `maptiler`                   |
+| `VITE_MAPTILER_KEY`     | —                             | chave pública do MapTiler (opcional)              |
+| `VITE_VAPID_PUBLIC_KEY` | —                             | chave pública para Web Push (API real)            |
 
 > **Windows/PowerShell:** para forçar mocks em um build mesmo com API configurada:
 > `$env:VITE_USE_MOCKS='true'; npm run build`. Para desligar: `$env:VITE_USE_MOCKS='false'`.
