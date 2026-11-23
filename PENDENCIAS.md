@@ -18,7 +18,8 @@ O projeto está em nível de **MVP front-end demonstrável e bem estruturado**. 
 feature-first, os schemas Zod, os serviços com branch `useMocks`, o PWA e o mapa com clustering
 estão maduros. O que falta é principalmente:
 
-1. **Backend real e contrato de API** — hoje os dados vivem em memória e resetam ao recarregar.
+1. **Backend real** — o contrato OpenAPI está publicado e versionado, mas os dados ainda vivem
+   em memória e resetam ao recarregar; faltam servidor, banco, e-mail, push e moderação.
 2. **Endurecimento de autenticação** — o front já trata `401`, renova a sessão e revalida ao
    abrir o app; falta o backend emitir cookie `httpOnly`, aplicar rate limiting e cadastro.
 3. **Regras de engajamento no backend** — no mock, interações, teto diário e no-show já
@@ -97,20 +98,29 @@ npm run test:e2e
 
 ### P0-01 — Backend e contrato de API
 
-- **Status:** ❌ Não iniciado
-- **Impacto:** sem backend, não há persistência, autenticação real, e-mail, push nem moderação.
-  Os mocks em memória resetam ao recarregar a página.
+- **Status:** 🟠 Contrato publicado, backend pendente
+- **Impacto:** o contrato da API está publicado e versionado (`openapi/openapi.json`), e um teste
+  impede que o front e o contrato divirjam. Falta o servidor com banco persistente, e-mail,
+  push, upload e moderação.
 - **Evidências:**
-  - `src/mocks/db.ts` — “banco” em memória.
-  - `src/core/services/api.client.ts` — cliente HTTP já preparado, mas sem servidor.
-  - `README.md` — limitações conhecidas: “Não há backend neste repositório”.
-- **O que falta:**
-  - Definir contrato OpenAPI para auth, membros, posts, eventos, RSVP, admin, mapa e push.
+  - `openapi/openapi.json` — OpenAPI 3.1.0 (`info.version: 1.0.0`) com auth, membros, mapa,
+    posts, eventos, RSVP público, admin e push.
+  - `src/core/api/openapi.contract.test.ts` — varre o front e valida que todo endpoint usado
+    existe no contrato, com parâmetros, segurança e schemas resolvidos.
+  - `src/core/services/api.client.ts` — consome exatamente os endpoints do contrato.
+- **O que foi feito:**
+  - Contrato versionado com esquemas (`Member`, `Post`, `Event`, `PublicRsvp`, `Session`,
+    `AdminSummary`, `EngagementEvent`), esquemas de segurança (`bearerAuth` + `refreshCookie`) e
+    respostas de erro padronizadas (`{ message, code? }`).
+  - Regras de backend documentadas no contrato: mascaramento do mapa, unicidade de e-mail no
+    RSVP público, capacidade atômica, rate limit, check-in com RSVP e janela do evento.
+- **O que falta (backend):**
   - Implementar servidor com banco de dados, migrações e seeds.
   - Garantir RSVP atômico (capacidade), unicidade de e-mail por evento e autorização por papel.
   - Implementar envio de e-mail, Web Push, upload de imagens e moderação.
+  - Testes de integração do front contra a API real (`useMocks=false`).
 - **Critérios de aceite:**
-  - [ ] Contrato OpenAPI publicado e versionado.
+  - [x] Contrato OpenAPI publicado e versionado.
   - [ ] API rodando com autenticação real e banco persistente.
   - [ ] Todos os serviços do front com branch `useMocks=false` validados contra a API.
   - [ ] Testes de integração cobrindo os fluxos principais.
@@ -519,7 +529,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 14 arquivos de teste (102 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Evidências:** 15 arquivos de teste (110 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.

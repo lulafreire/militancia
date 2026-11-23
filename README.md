@@ -124,6 +124,7 @@ src/
     data/        20 militantes, 12 posts, 8 eventos, histórico de engajamento
     db.ts        "banco" em memória (login, posts, eventos, RSVP, admin)
   test/setup.ts
+openapi/openapi.json         contrato OpenAPI 3.1 da API (versionado)
 e2e/map-flow.spec.ts
 ```
 
@@ -238,7 +239,11 @@ Lembre-se de configurar as variáveis de ambiente no provedor e de servir a API 
 
 ## Limitações conhecidas
 
-- Não há backend neste repositório: os mocks vivem em memória e resetam ao recarregar.
+- Não há backend neste repositório: os mocks vivem em memória e resetam ao recarregar. O
+  **contrato da API está publicado e versionado** em `openapi/openapi.json` (OpenAPI 3.1.0) e
+  um teste (`src/core/api/openapi.contract.test.ts`) garante que todo endpoint usado pelo front
+  exista no contrato — a implementação do servidor, com banco, e-mail, push e moderação, ainda
+  está pendente (ver `PENDENCIAS.md`, P0-01).
 - Web Push é simulado no modo mock; o fluxo real depende de chave VAPID e endpoint no backend.
 - Painel admin é somente leitura (ranking, gráficos e mapa); CRUD de eventos fica na API.
 - Fotos no feed funcionam no modo mock (até 4 por publicação, com validação e compressão no

@@ -1,0 +1,869 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Militância Conectada API",
+    "version": "1.0.0",
+    "summary": "Contrato HTTP da API do Militância Conectada.",
+    "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
+    "contact": {
+      "name": "Partido da Militância Popular",
+      "url": "https://militancia.example.org"
+    },
+    "license": { "name": "Uso interno" }
+  },
+  "servers": [
+    { "url": "/api", "description": "Mesmo domínio da aplicação (produção)" },
+    { "url": "http://localhost:8080/api", "description": "Desenvolvimento local" }
+  ],
+  "tags": [
+    { "name": "auth", "description": "Sessão, login e renovação de token" },
+    { "name": "members", "description": "Militantes, perfil, mapa e engajamento" },
+    { "name": "posts", "description": "Feed de publicações" },
+    { "name": "events", "description": "Eventos, RSVP e check-in" },
+    { "name": "public", "description": "Endpoints públicos (sem autenticação)" },
+    { "name": "admin", "description": "Painel administrativo" },
+    { "name": "push", "description": "Assinaturas de Web Push" }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Autentica o militante e inicia a sessão.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/LoginInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sessão criada.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "refresh_token (httpOnly, Secure, SameSite=Lax).",
+                "schema": { "type": "string" }
+              }
+            },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Session" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Encerra a sessão e invalida o refresh token.",
+        "security": [{ "bearerAuth": [] }, { "refreshCookie": [] }],
+        "responses": {
+          "204": { "description": "Sessão encerrada." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Renova o access token a partir do cookie de refresh.",
+        "security": [{ "refreshCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Novo access token e dados do militante.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Session" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Revalida a sessão e devolve o militante logado.",
+        "responses": {
+          "200": {
+            "description": "Militante da sessão.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Member" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/members": {
+      "get": {
+        "tags": ["members"],
+        "summary": "Lista o diretório de militantes.",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/MemberRole" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de militantes.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Member" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/members/map": {
+      "get": {
+        "tags": ["members"],
+        "summary": "Lista membros para o mapa, já com o mascaramento de privacidade aplicado.",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/MemberRole" }
+          },
+          {
+            "name": "precision",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/MapPrecision" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Membros com coordenadas protegidas conforme a precisão escolhida.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/MapMember" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/members/me": {
+      "put": {
+        "tags": ["members"],
+        "summary": "Atualiza o perfil/onboarding do militante logado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/OnboardingInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil atualizado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Member" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/members/me/engagement": {
+      "get": {
+        "tags": ["members"],
+        "summary": "Histórico de engajamento do militante logado.",
+        "responses": {
+          "200": {
+            "description": "Eventos de engajamento (check-in, rsvp, post, interaction, no-show).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/EngagementEvent" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/posts": {
+      "get": {
+        "tags": ["posts"],
+        "summary": "Lista o feed de publicações.",
+        "responses": {
+          "200": {
+            "description": "Publicações do feed.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Post" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["posts"],
+        "summary": "Cria uma publicação (texto, fotos ou ambos).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CreatePostInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Publicação criada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Post" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/posts/{postId}/likes": {
+      "post": {
+        "tags": ["posts"],
+        "summary": "Curti ou descurti uma publicação (idempotente).",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Publicação atualizada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Post" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/posts/{postId}/comments": {
+      "post": {
+        "tags": ["posts"],
+        "summary": "Comenta uma publicação.",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CreateCommentInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Publicação com o novo comentário.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Post" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "tags": ["events"],
+        "summary": "Lista os eventos com o estado de RSVP/check-in do usuário logado.",
+        "responses": {
+          "200": {
+            "description": "Eventos.",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Event" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/events/{eventId}": {
+      "get": {
+        "tags": ["events"],
+        "summary": "Detalhe de um evento.",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evento.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/events/{eventId}/rsvps": {
+      "post": {
+        "tags": ["events"],
+        "summary": "Confirma ou cancela a presença do militante logado.",
+        "description": "Cancelar não estorna os pontos já concedidos. A capacidade deve ser garantida de forma atômica.",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evento atualizado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/events/{eventId}/check-ins": {
+      "post": {
+        "tags": ["events"],
+        "summary": "Registra o check-in do militante logado.",
+        "description": "Exige RSVP confirmado e que o instante atual esteja na janela do evento (de 1h antes do início até o fim).",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evento atualizado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/public/events/{publicToken}": {
+      "get": {
+        "tags": ["public"],
+        "summary": "Dados públicos do evento para o link compartilhado.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "publicToken",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 8 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evento.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/public/events/{publicToken}/rsvps": {
+      "post": {
+        "tags": ["public"],
+        "summary": "Confirma presença pelo link público, sem login.",
+        "security": [],
+        "description": "Exige consentimento LGPD, e-mail único por evento, rate limit e capacidade garantida de forma atômica.",
+        "parameters": [
+          {
+            "name": "publicToken",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 8 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PublicRsvpInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Presença confirmada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PublicRsvp" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/admin/summary": {
+      "get": {
+        "tags": ["admin"],
+        "summary": "Resumo do painel administrativo.",
+        "description": "Exige papel `admin`; o backend deve responder 403 para demais papéis.",
+        "responses": {
+          "200": {
+            "description": "Indicadores do painel.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AdminSummary" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/push/subscriptions": {
+      "post": {
+        "tags": ["push"],
+        "summary": "Registra a assinatura de Web Push do usuário.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PushSubscriptionInput" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Assinatura registrada." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "tags": ["push"],
+        "summary": "Remove a assinatura de Web Push do usuário.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PushSubscriptionInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Assinatura removida." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access token de curta duração enviado em `Authorization: Bearer <token>`."
+      },
+      "refreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "refresh_token",
+        "description": "Refresh token em cookie httpOnly/Secure/SameSite=Lax."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Dados inválidos.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      },
+      "Unauthorized": {
+        "description": "Sessão ausente, expirada ou inválida.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      },
+      "Forbidden": {
+        "description": "Papel insuficiente para a operação.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      },
+      "NotFound": {
+        "description": "Registro não encontrado.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      },
+      "Conflict": {
+        "description": "Conflito de estado (e-mail duplicado, RSVP sem vaga, check-in fora da janela).",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Limite de requisições excedido (rate limit).",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "message": { "type": "string" },
+          "code": { "type": "string" }
+        }
+      },
+      "MemberRole": {
+        "type": "string",
+        "enum": ["militante", "coordenador", "admin"]
+      },
+      "MapPrecision": {
+        "type": "string",
+        "enum": ["exact", "approx", "district"]
+      },
+      "Member": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "city",
+          "state",
+          "lat",
+          "lng",
+          "mapPrecision",
+          "engagementPoints",
+          "joinedAt",
+          "onboardingCompleted"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "$ref": "#/components/schemas/MemberRole" },
+          "city": { "type": "string" },
+          "state": { "type": "string", "minLength": 2, "maxLength": 2 },
+          "avatarUrl": { "type": "string", "format": "uri" },
+          "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+          "lng": { "type": "number", "minimum": -180, "maximum": 180 },
+          "mapPrecision": { "$ref": "#/components/schemas/MapPrecision" },
+          "engagementPoints": { "type": "integer", "minimum": 0 },
+          "bio": { "type": "string", "maxLength": 280 },
+          "joinedAt": { "type": "string", "format": "date-time" },
+          "onboardingCompleted": { "type": "boolean" }
+        }
+      },
+      "MapMember": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Member" },
+          {
+            "type": "object",
+            "required": ["coordinatesObfuscated"],
+            "properties": {
+              "coordinatesObfuscated": {
+                "type": "boolean",
+                "description": "true quando as coordenadas foram mascaradas pelo backend."
+              }
+            }
+          }
+        ]
+      },
+      "PostComment": {
+        "type": "object",
+        "required": ["id", "authorId", "content", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "authorId": { "type": "string" },
+          "content": { "type": "string", "maxLength": 500 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Post": {
+        "type": "object",
+        "required": ["id", "authorId", "content", "likes", "likedByMe", "comments", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "authorId": { "type": "string" },
+          "content": { "type": "string", "maxLength": 1000 },
+          "imageUrls": {
+            "type": "array",
+            "maxItems": 4,
+            "items": { "type": "string", "format": "uri" },
+            "description": "URLs das fotos (até 4 por publicação)."
+          },
+          "likes": { "type": "integer", "minimum": 0 },
+          "likedByMe": { "type": "boolean" },
+          "comments": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PostComment" }
+          },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreatePostInput": {
+        "type": "object",
+        "properties": {
+          "content": { "type": "string", "maxLength": 1000 },
+          "imageUrls": {
+            "type": "array",
+            "maxItems": 4,
+            "items": { "type": "string", "format": "uri" }
+          }
+        },
+        "anyOf": [{ "required": ["content"] }, { "required": ["imageUrls"] }]
+      },
+      "CreateCommentInput": {
+        "type": "object",
+        "required": ["content"],
+        "properties": {
+          "content": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
+      },
+      "Event": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "address",
+          "city",
+          "state",
+          "lat",
+          "lng",
+          "startsAt",
+          "capacity",
+          "rsvpCount",
+          "publicToken",
+          "checkedIn",
+          "hasRsvp"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "address": { "type": "string" },
+          "city": { "type": "string" },
+          "state": { "type": "string", "minLength": 2, "maxLength": 2 },
+          "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+          "lng": { "type": "number", "minimum": -180, "maximum": 180 },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "endsAt": { "type": "string", "format": "date-time" },
+          "capacity": { "type": "integer", "minimum": 1 },
+          "rsvpCount": { "type": "integer", "minimum": 0 },
+          "publicToken": { "type": "string", "minLength": 8 },
+          "checkedIn": { "type": "boolean" },
+          "hasRsvp": { "type": "boolean" }
+        }
+      },
+      "PublicRsvpInput": {
+        "type": "object",
+        "required": ["name", "email", "consent"],
+        "properties": {
+          "name": { "type": "string", "minLength": 3 },
+          "email": { "type": "string", "format": "email" },
+          "phone": { "type": "string" },
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "description": "Consentimento LGPD explícito; o backend registra data/hora e versão do termo."
+          }
+        }
+      },
+      "PublicRsvp": {
+        "type": "object",
+        "required": [
+          "id",
+          "eventId",
+          "name",
+          "email",
+          "createdAt",
+          "consentGivenAt",
+          "consentVersion"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "eventId": { "type": "string" },
+          "name": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "phone": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "consentGivenAt": { "type": "string", "format": "date-time" },
+          "consentVersion": { "type": "string" }
+        }
+      },
+      "LoginInput": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "minLength": 6 }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": ["token", "member"],
+        "properties": {
+          "token": { "type": "string", "description": "Access token de curta duração." },
+          "member": { "$ref": "#/components/schemas/Member" }
+        }
+      },
+      "OnboardingInput": {
+        "type": "object",
+        "required": ["name", "city", "state", "lat", "lng", "mapPrecision"],
+        "properties": {
+          "name": { "type": "string", "minLength": 3 },
+          "bio": { "type": "string", "maxLength": 280 },
+          "avatarUrl": { "type": "string", "format": "uri" },
+          "city": { "type": "string", "minLength": 2 },
+          "state": { "type": "string", "minLength": 2, "maxLength": 2 },
+          "addressLabel": { "type": "string" },
+          "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+          "lng": { "type": "number", "minimum": -180, "maximum": 180 },
+          "mapPrecision": { "$ref": "#/components/schemas/MapPrecision" }
+        }
+      },
+      "EngagementEvent": {
+        "type": "object",
+        "required": ["id", "memberId", "type", "occurredAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "memberId": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["check-in", "rsvp", "post", "interaction", "no-show"]
+          },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "referenceId": { "type": "string" }
+        }
+      },
+      "AdminSummary": {
+        "type": "object",
+        "required": [
+          "totalMembers",
+          "totalPosts",
+          "totalEvents",
+          "totalRsvps",
+          "topMilitants",
+          "postsByAuthor",
+          "membersByLevel"
+        ],
+        "properties": {
+          "totalMembers": { "type": "integer", "minimum": 0 },
+          "totalPosts": { "type": "integer", "minimum": 0 },
+          "totalEvents": { "type": "integer", "minimum": 0 },
+          "totalRsvps": { "type": "integer", "minimum": 0 },
+          "topMilitants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["member", "points", "level"],
+              "properties": {
+                "member": { "$ref": "#/components/schemas/Member" },
+                "points": { "type": "integer" },
+                "level": {
+                  "type": "string",
+                  "enum": ["bronze", "prata", "ouro", "platina", "lider"]
+                }
+              }
+            }
+          },
+          "postsByAuthor": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "posts"],
+              "properties": {
+                "name": { "type": "string" },
+                "posts": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "membersByLevel": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["level", "count", "color"],
+              "properties": {
+                "level": { "type": "string" },
+                "count": { "type": "integer", "minimum": 0 },
+                "color": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "PushSubscriptionInput": {
+        "type": "object",
+        "required": ["endpoint"],
+        "properties": {
+          "endpoint": { "type": "string" },
+          "keys": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
