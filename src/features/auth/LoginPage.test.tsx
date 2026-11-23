@@ -20,13 +20,25 @@ function renderLogin() {
 
 describe('LoginPage', () => {
   beforeEach(() => {
-    useAuthStore.setState({ token: null, member: null, isAuthenticated: false })
+    useAuthStore.setState({
+      token: null,
+      member: null,
+      isAuthenticated: false,
+      sessionExpired: false,
+      isValidating: false,
+    })
     localStorage.clear()
   })
 
   afterEach(() => {
     cleanup()
-    useAuthStore.setState({ token: null, member: null, isAuthenticated: false })
+    useAuthStore.setState({
+      token: null,
+      member: null,
+      isAuthenticated: false,
+      sessionExpired: false,
+      isValidating: false,
+    })
   })
 
   it('renderiza o formulário de login', () => {

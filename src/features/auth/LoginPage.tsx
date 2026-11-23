@@ -11,6 +11,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { appConfig } from '@/core/config/appConfig'
 import { loginSchema } from '@/core/schemas'
+import { getApiErrorMessage } from '@/core/services/apiError'
 import { login } from '@/core/services/auth.service'
 import { useAuthStore } from '@/core/stores/auth.store'
 
@@ -25,6 +26,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const member = useAuthStore((state) => state.member)
+  const sessionExpired = useAuthStore((state) => state.sessionExpired)
   const setSession = useAuthStore((state) => state.setSession)
 
   const [email, setEmail] = useState('')
@@ -58,7 +60,7 @@ export function LoginPage() {
           ? loginError instanceof Error
             ? loginError.message
             : t('auth.wrongCredentials')
-          : t('auth.backendUnavailable'),
+          : getApiErrorMessage(loginError, 'auth.backendUnavailable'),
       )
     } finally {
       setSubmitting(false)
@@ -109,6 +111,8 @@ export function LoginPage() {
           <Alert severity="info" icon={false} sx={{ py: 0.5 }}>
             {t('auth.demoHint')}
           </Alert>
+
+          {sessionExpired ? <Alert severity="warning">{t('errors.sessionExpired')}</Alert> : null}
 
           <TextField
             label={t('auth.email')}

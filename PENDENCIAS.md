@@ -19,8 +19,8 @@ feature-first, os schemas Zod, os serviços com branch `useMocks`, o PWA e o map
 estão maduros. O que falta é principalmente:
 
 1. **Backend real e contrato de API** — hoje os dados vivem em memória e resetam ao recarregar.
-2. **Endurecimento de autenticação e segurança** — token em `localStorage`, sem refresh/401,
-   sem revalidação de sessão e sem cabeçalhos de segurança.
+2. **Endurecimento de autenticação** — o front já trata `401`, renova a sessão e revalida ao
+   abrir o app; falta o backend emitir cookie `httpOnly`, aplicar rate limiting e cadastro.
 3. **Regras de engajamento no backend** — no mock, interações, teto diário e no-show já
    funcionam; falta aplicar as mesmas regras na API real.
 4. **Privacidade do mapa no backend** — o frontend foi corrigido, mas o mascaramento continua
@@ -119,23 +119,39 @@ npm run test:e2e
 
 ### P0-02 — Endurecimento de sessão e autenticação
 
-- **Status:** 🟡 Parcialmente implementado
-- **Impacto:** token em `localStorage` é vulnerável a XSS; sessão expirada só é descoberta na
-  primeira chamada; não há renovação nem logout automático em `401`.
+- **Status:** 🟠 Front-end corrigido, backend pendente
+- **Impacto:** no front, `401` encerra a sessão (com tentativa de refresh), a sessão é revalidada
+  ao abrir o app e os erros de API são traduzidos centralmente. Emissão de refresh token/cookie
+  httpOnly, rate limiting e cadastro/recuperação de senha dependem do backend.
 - **Evidências:**
-  - `src/core/stores/auth.store.ts:15-30` — persistência de token e membro.
-  - `src/core/services/api.client.ts:12-18` — apenas interceptor de request.
-  - `src/core/services/auth.service.ts:24-33` — `fetchProfile` existe, mas não é usado.
-- **O que falta:**
-  - Interceptor de resposta para `401`: limpar sessão, invalidar queries e redirecionar.
-  - Refresh token ou cookie `httpOnly`/`Secure`; access token de curta duração.
-  - Revalidar a sessão ao abrir o app (`/auth/me` ou `fetchProfile`).
-  - Tratamento centralizado de erros de rede/API.
-  - Cadastro, recuperação de senha, verificação de e-mail e, se necessário, MFA.
+  - `src/core/services/api.client.ts` — interceptor de `401` (refresh único + `endSession()`).
+  - `src/core/services/tokenRefresh.ts` — renovação de token (`POST /auth/refresh`).
+  - `src/core/services/apiError.ts` — tradução centralizada de erros de API/rede.
+  - `src/core/components/SessionRevalidation.tsx` — revalidação no carregamento inicial.
+  - `src/core/stores/auth.store.ts` — `sessionExpired` e `isValidating`.
+  - `src/core/components/ProtectedRoute.tsx` — rota protegida fica em carregamento durante a
+    revalidação.
+  - Testes: `api.client.test.ts`, `apiError.test.ts`, `auth.store.test.ts`,
+    `SessionRevalidation.test.tsx`.
+- **O que foi feito:**
+  - `401` em qualquer chamada tenta renovar a sessão uma única vez; sem sucesso, encerra a
+    sessão, limpa o cache do React Query e leva ao login com aviso.
+  - Sessão persistida é revalidada em `GET /auth/me` ao abrir o app; erro de rede **não** desloga
+    (apenas 401/403 invalidam a sessão local).
+  - `withCredentials: true` no cliente HTTP, preparado para cookie `httpOnly` do backend.
+  - Mensagens de erro centralizadas: usa `message`/`detail` do backend ou tradução por status.
+- **Estratégia de sessão (documentada):** access token de curta duração + refresh token em
+  cookie `httpOnly`/`Secure`/`SameSite=Lax`. Enquanto o backend não existe, o front usa
+  `Bearer` + `localStorage` apenas para demonstração.
+- **O que falta (backend):**
+  - Emissão/rotação de refresh token e cookie `httpOnly`.
+  - Rate limiting e bloqueio por tentativas.
+  - Cadastro, recuperação de senha e verificação de e-mail.
 - **Critérios de aceite:**
-  - [ ] Token não fica acessível a JavaScript (cookie `httpOnly`) ou há estratégia documentada.
-  - [ ] `401` em qualquer chamada encerra a sessão e leva ao login.
-  - [ ] Sessão é revalidada no carregamento inicial.
+  - [x] Token não fica acessível a JavaScript (cookie `httpOnly`) ou há estratégia documentada
+        (estratégia documentada; implementação no backend pendente).
+  - [x] `401` em qualquer chamada encerra a sessão e leva ao login.
+  - [x] Sessão é revalidada no carregamento inicial.
   - [ ] Fluxos de cadastro e recuperação de senha implementados.
   - [ ] Rate limiting e bloqueio por tentativas no backend.
 
@@ -503,7 +519,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 10 arquivos de teste (85 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Evidências:** 14 arquivos de teste (102 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.

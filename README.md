@@ -173,6 +173,19 @@ quem confirmou presença não fez check-in; cancelar um RSVP não estorna pontos
 - Para validar performance, há um switch **“Simular 500 pontos (teste de performance)”** na
   página do mapa (20 reais + 480 sintéticos).
 
+## Sessão e autenticação
+
+- O cliente HTTP (`src/core/services/api.client.ts`) envia `withCredentials` e renova a sessão uma
+  única vez em respostas `401` (`POST /auth/refresh`); sem sucesso, a sessão é encerrada, o cache
+  do React Query é limpo e o usuário volta ao login com aviso.
+- A sessão persistida é revalidada em `GET /auth/me` ao abrir o app; erros de rede **não**
+  deslogam (apenas 401/403 invalidam a sessão local).
+- Erros de API e de rede passam por `src/core/services/apiError.ts`, que usa a mensagem do
+  backend (`message`/`detail`) ou uma tradução por status HTTP.
+- **Estratégia de token (backend):** access token de curta duração + refresh token em cookie
+  `httpOnly`/`Secure`/`SameSite=Lax`. Enquanto o backend não existe, o front usa `Bearer` +
+  `localStorage` apenas para demonstração (ver `PENDENCIAS.md`, P0-02).
+
 ## Segurança
 
 - Cabeçalhos de segurança aplicados em produção via `vercel.json` e `firebase.json` (e no

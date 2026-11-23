@@ -1,22 +1,13 @@
 import { useMemo } from 'react'
 import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
-import { appConfig } from '@/core/config/appConfig'
+import { SessionRevalidation } from '@/core/components/SessionRevalidation'
+import { queryClient } from '@/core/queryClient'
 import { useUiStore } from '@/core/stores/ui.store'
 import { createAppTheme } from '@/core/theme/theme'
 import { AppRouter } from '@/app/router'
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: appConfig.query.staleTimeMs,
-      retry: appConfig.query.retry,
-      refetchOnWindowFocus: false,
-    },
-  },
-})
 
 export default function App() {
   const themeMode = useUiStore((state) => state.themeMode)
@@ -27,6 +18,8 @@ export default function App() {
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <BrowserRouter>
+          {/* Revalida a sessão persistida (GET /auth/me) ao abrir o app. */}
+          <SessionRevalidation />
           <AppRouter />
         </BrowserRouter>
       </ThemeProvider>
