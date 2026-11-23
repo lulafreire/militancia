@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Dependências do app: PRs semanais, com limite para não poluir o histórico.
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # Actions do GitHub: revisão mensal.
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5

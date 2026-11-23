@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { SECURITY_HEADERS } from './src/core/config/securityHeaders'
 
 // Configuração do app: PWA, alias de importação e testes (Vitest).
 export default defineConfig({
@@ -107,6 +108,10 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
+  },
+  preview: {
+    // Reproduz em `npm run preview` os cabeçalhos de produção (vercel.json/firebase.json).
+    headers: SECURITY_HEADERS,
   },
   build: {
     chunkSizeWarningLimit: 900,

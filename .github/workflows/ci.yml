@@ -25,6 +25,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Auditoria de dependências (falha em high/critical)
+        run: npm audit --audit-level=high
+
       - name: Testes
         run: npm test
 

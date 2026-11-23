@@ -173,6 +173,22 @@ quem confirmou presença não fez check-in; cancelar um RSVP não estorna pontos
 - Para validar performance, há um switch **“Simular 500 pontos (teste de performance)”** na
   página do mapa (20 reais + 480 sintéticos).
 
+## Segurança
+
+- Cabeçalhos de segurança aplicados em produção via `vercel.json` e `firebase.json` (e no
+  `npm run preview` via `vite.config.ts`): **CSP**, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` e `X-Frame-Options`.
+- A CSP tem fonte única em `src/core/config/securityHeaders.ts`; um teste de regressão garante
+  que os arquivos de hospedagem fiquem sincronizados. `script-src` é apenas `'self'`; `img-src`
+  inclui `https:` por causa de avatares com URL externa.
+  - Ao publicar com a **API real em outra origem**, adicione a origem em `connect-src` nos
+    arquivos de hospedagem e no `vite.config.ts`.
+- `npm audit --audit-level=high` roda no CI (falha apenas em vulnerabilidades high/critical) e
+  o Dependabot abre PRs semanais de dependências (`.github/dependabot.yml`).
+- Verificação em runtime da CSP: com `npm run preview` rodando, `node scripts/verify-csp.mjs`
+  percorre login, mapa, eventos, RSVP público, política e service worker, falhando se houver
+  qualquer violação de CSP.
+
 ## PWA e offline
 
 - Manifest (pt-BR, standalone) e ícones PNG gerados por `scripts/generate-icons.mjs`

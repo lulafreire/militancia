@@ -269,20 +269,29 @@ npm run test:e2e
 
 ### P0-08 — Cabeçalhos de segurança e dependências
 
-- **Status:** ❌ Não iniciado
-- **Impacto:** ausência de CSP e cabeçalhos de proteção aumenta a superfície de ataque.
+- **Status:** ✅ Implementado
+- **Impacto:** resolvido. A aplicação entrega CSP e demais cabeçalhos de proteção em produção,
+  com sincronização validada por teste, e o CI audita dependências.
 - **Evidências:**
-  - `vercel.json` e `firebase.json` — apenas cache/rewrite.
-  - `index.html` — sem CSP.
-- **O que falta:**
-  - CSP compatível com MapLibre/OSM, `X-Content-Type-Options`, `Referrer-Policy`,
-    `Permissions-Policy`, `X-Frame-Options`/`frame-ancestors`.
-  - Auditoria de dependências (`npm audit`) no CI.
-  - Política de atualização de dependências.
+  - `src/core/config/securityHeaders.ts` — fonte única da CSP e dos cabeçalhos.
+  - `vercel.json` e `firebase.json` — cabeçalhos em todas as rotas.
+  - `vite.config.ts` (`preview.headers`) — mesmos cabeçalhos no `npm run preview`.
+  - `src/core/config/securityHeaders.test.ts` — sincronização e diretrizes mínimas.
+  - `scripts/verify-csp.mjs` — verificação em runtime (0 violações em login, mapa, eventos,
+    RSVP público, política e service worker).
+  - `.github/workflows/ci.yml` — `npm audit --audit-level=high`.
+  - `.github/dependabot.yml` — atualizações semanais (npm) e mensais (actions).
+- **O que foi feito:**
+  - CSP com `script-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'` e origens
+    externas limitadas a tiles OSM/MapTiler e Nominatim.
+  - `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` (geolocalização
+    permitida para o app; câmera/microfone bloqueados) e `X-Frame-Options`.
+  - Política de atualização de dependências documentada no README.
+- **Observação:** `Netlify` não é usado no projeto (apenas Vercel/Firebase).
 - **Critérios de aceite:**
-  - [ ] Cabeçalhos aplicados em produção (Vercel/Firebase/Netlify).
-  - [ ] CSP testada e sem quebra do mapa/PWA.
-  - [ ] `npm audit` roda no CI com limite documentado.
+  - [x] Cabeçalhos aplicados em produção (Vercel/Firebase).
+  - [x] CSP testada e sem quebra do mapa/PWA.
+  - [x] `npm audit` roda no CI com limite documentado (high/critical).
 
 ---
 
@@ -494,7 +503,7 @@ npm run test:e2e
   - Testes de `MapView`, PWA/offline e acessibilidade.
   - Ampliação do E2E (onboarding, admin, feed, erros).
   - Threshold de cobertura e execução no CI.
-- **Evidências:** 9 arquivos de teste (79 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Evidências:** 10 arquivos de teste (85 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
 - **Critérios de aceite:**
   - [ ] Serviços e hooks principais têm testes.
   - [ ] E2E cobre os fluxos críticos.
