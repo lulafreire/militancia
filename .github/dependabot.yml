@@ -7,19 +7,18 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # Salto de major incompatível: @mui/icons-material 9 exige @mui/material 9.
-      # Retomar quando o @mui/material for migrado para a v9.
-      - dependency-name: '@mui/icons-material'
-        update-types: ['version-update:semver-major']
-      # Salto de major incompatível: @testing-library/jest-dom 8 exige vitest 5.
-      # Retomar quando o Vitest 5 estiver disponível e validado com a suíte atual.
-      - dependency-name: '@testing-library/jest-dom'
-        update-types: ['version-update:semver-major']
-      # Salto de major com impacto de código: eslint-plugin-react-hooks 7 habilita
-      # as regras do React Compiler (set-state-in-effect, purity, refs), que exigem
-      # refatorar os fluxos que hoje usam setState dentro de useEffect.
-      # Retomar depois da refatoração.
-      - dependency-name: 'eslint-plugin-react-hooks'
+      # Política de dependências: atualizações minor/patch entram sozinhas; as
+      # majors são avaliadas manualmente (PR dedicado ou tarefa no
+      # PENDENCIAS.md). Motivo: as majors em questão ou quebram o `npm ci` por
+      # conflito de peers, ou exigem migração de código:
+      #   - @mui/icons-material 9 exige @mui/material 9;
+      #   - @testing-library/jest-dom 8 exige vitest 5;
+      #   - vitest 5, react-i18next 18, react-dom 19 e typescript 7 falham na
+      #     instalação ou exigem revalidação da suíte e dos tipos;
+      #   - eslint-plugin-react-hooks 7 habilita as regras do React Compiler
+      #     (set-state-in-effect, purity, refs), que pedem refatorar os fluxos
+      #     que usam setState dentro de useEffect.
+      - dependency-name: '*'
         update-types: ['version-update:semver-major']
 
   # Actions do GitHub: revisão mensal.

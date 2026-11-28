@@ -24,6 +24,11 @@ Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar s
 Fluxo de trabalho adotado: toda alteração passa por **branch + Pull Request**; o `main` só
 aceita merge com o check `Lint, testes e build` verde, histórico linear e sem force push.
 
+**Política de dependências:** o Dependabot abre PRs automáticos para atualizações *minor* e *patch*.
+As *majors* ficam bloqueadas (`.github/dependabot.yml`) e são avaliadas manualmente — no estado
+atual, as majors em circulation quebram o `npm ci` por conflito de peers ou exigem migração de
+código (MUI 9, Vitest 5, React 19, TypeScript 7, `eslint-plugin-react-hooks` 7).
+
 ---
 
 ## Stack

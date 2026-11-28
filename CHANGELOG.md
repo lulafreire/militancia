@@ -20,7 +20,10 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   `@testing-library/jest-dom` 8 e `eslint-plugin-react-hooks` 7), com a justificativa registrada no
   arquivo.
 - Dependências atualizadas pelo Dependabot: `supercluster` 8.0.1 → 9.1.0, `globals` 16.5.0 → 17.14.0,
-  `actions/setup-node` v4 → v7 e `actions/checkout` v4 → v7.
+  `maplibre-gl` 6.15.0 → 6.19.0, `actions/setup-node` v4 → v7 e `actions/checkout` v4 → v7.
+- **Política de dependências:** o Dependabot passa a abrir PRs automáticos apenas para *minor* e
+  *patch*; as *majors* ficam bloqueadas e são avaliadas manualmente (as majors em circulation
+  quebram o `npm ci` por conflito de peers ou exigem migração de código).
 - Suíte com **772 testes** em 99 arquivos; cobertura **91,10% statements / 80,51% branches /
   91,03% functions / 92,68% lines** (gate de 70%).
 
