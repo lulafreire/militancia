@@ -4,7 +4,7 @@
 > Consolida o diagnóstico do código, as lacunas encontradas e uma proposta de priorização.
 >
 > - **Última atualização:** 28/11/2026
-> - **Baseline verificado:** build/lint/coverage/E2E aprovados; 771 testes Vitest em 99 arquivos,
+> - **Baseline verificado:** build/lint/coverage/E2E aprovados; 772 testes Vitest em 99 arquivos,
 >   14 testes E2E em 2 arquivos e cobertura mínima de 70% verificada no CI.
 > - **Escopo:** front-end React/Vite/PWA, mocks locais e integração prevista com API real.
 >
@@ -43,8 +43,8 @@ servidor. A prioridade deve ser fechar os itens **P0** antes de ampliar funciona
 | --------------------------- | ----------------------- | ------------------------------------------------------------------------ |
 | Build de produção           | `npm run build`         | ✅ TypeScript + Vite + PWA; bundle inicial em 217,9 kB gzip              |
 | Lint                        | `npm run lint`          | ✅ Sem erros, incluindo regras `jsx-a11y`                                |
-| Testes unitários/componente | `npm test`              | ✅ 771 testes em 99 arquivos, todos passando                              |
-| Cobertura                   | `npm run test:coverage` | ✅ 91,10% statements / 80,51% branches / 91,02% functions / 92,67% lines |
+| Testes unitários/componente | `npm test`              | ✅ 772 testes em 99 arquivos, todos passando                              |
+| Cobertura                   | `npm run test:coverage` | ✅ 91,10% statements / 80,51% branches / 91,03% functions / 92,68% lines |
 | Orçamento de bundle         | `npm run check:bundle`  | ✅ 217,9 kB gzip (limite de 230 kB)                                      |
 | E2E + acessibilidade        | `npm run test:e2e`      | ✅ 14 testes em 2 arquivos, usando Edge/Chromium                         |
 | Auditoria de dependências   | `npm audit`             | ✅ 0 vulnerabilidades conhecidas                                         |
@@ -640,8 +640,8 @@ No Windows, também é possível usar o Edge instalado com
 - **Melhorias futuras:**
   - E2E com injeção de falhas de API quando houver ambiente de integração.
   - Teste do Service Worker real contra `dist`/preview; o modo dev mantém o SW desativado.
-- **Evidências:** 99 arquivos de teste (771 testes Vitest) e 2 arquivos E2E (14 testes);
-  cobertura atual de 91,10% statements / 80,51% branches / 91,02% functions / 92,67% lines;
+- **Evidências:** 99 arquivos de teste (772 testes Vitest) e 2 arquivos E2E (14 testes);
+  cobertura atual de 91,10% statements / 80,51% branches / 91,03% functions / 92,68% lines;
   `src/features/admin/**/*.{test.ts,test.tsx}`, `src/core/services/httpFetch.test.ts`,
   `src/core/i18n/resources/translations.test.ts`, `e2e/accessibility.spec.ts`.
 - **Critérios de aceite:**

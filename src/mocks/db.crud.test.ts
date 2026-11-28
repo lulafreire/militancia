@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mockDb } from '@/mocks/db'
 
 describe('mockDb — CRUD, moderação, papéis e auditoria', () => {
@@ -63,6 +63,28 @@ describe('mockDb — CRUD, moderação, papéis e auditoria', () => {
     expect(mockDb.listReports()).toContainEqual(report)
     const updated = mockDb.listPosts('m1').find((post) => post.id === target.id)!
     expect(updated.reportsCount).toBe(before + 1)
+  })
+
+  it('gera ids únicos quando dois registros nascem no mesmo milissegundo', () => {
+    // Com o relógio travado, `Date.now()` devolve o mesmo valor para as duas
+    // publicações: o id precisa continuar único, senão a denúncia incrementa a
+    // publicação errada.
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+
+    const first = mockDb.createPost('m11', { content: 'Publicação simultânea A' })
+    const second = mockDb.createPost('m13', { content: 'Publicação simultânea B' })
+
+    expect(first.id).not.toBe(second.id)
+
+    mockDb.reportContent({
+      targetType: 'post',
+      targetId: second.id,
+      reporterId: 'm1',
+      reason: 'spam',
+    })
+
+    const updated = mockDb.listPosts('m1').find((post) => post.id === second.id)!
+    expect(updated.reportsCount).toBe(1)
   })
 
   it('modera a publicação e registra a auditoria', () => {
