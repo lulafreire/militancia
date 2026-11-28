@@ -11,6 +11,19 @@ Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar s
 >
 > 📋 **Backlog e análise de pendências:** [`PENDENCIAS.md`](./PENDENCIAS.md)
 
+### Repositório e releases
+
+| Item                | Valor                                                                    |
+| ------------------- | ------------------------------------------------------------------------ |
+| Repositório        | <https://github.com/lulafreire/militancia> (público)                     |
+| Última release      | [`v0.2.0`](https://github.com/lulafreire/militancia/releases/tag/v0.2.0)  |
+| Branch padrão      | `main` (protegida: exige PR com CI verde, sem force push)                |
+| CI                 | GitHub Actions (lint, auditoria, cobertura, build, bundle, E2E)         |
+| Dependências       | Dependabot (semanal no npm, mensal nas Actions)                          |
+
+Fluxo de trabalho adotado: toda alteração passa por **branch + Pull Request**; o `main` só
+aceita merge com o check `Lint, testes e build` verde, histórico linear e sem force push.
+
 ---
 
 ## Stack

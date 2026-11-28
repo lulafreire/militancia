@@ -848,6 +848,7 @@ operação**:
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 28/11/2026 | Publicação no GitHub (`lulafreire/militancia`): branch `main` protegida (CI obrigatório, sem force push), release `v0.2.0` com pacote de artefatos e checksum, Dependabot configurado e artefatos de Docker removidos do escopo. |
 | 28/11/2026 | Lote P1/P2 do front concluído: feed paginado+CRUD, CRUD de eventos, painel admin operacional, perfil/LGPD, diretório, mapa, PWA avançado, i18n, SEO, observabilidade e DevOps; camada HTTP migrada para `fetch` nativo (bundle 217,9 kB gzip) e cobertura elevada a 91,10%/80,51%/91,02%/92,67% com 771 testes em 99 arquivos. |
 | 28/11/2026 | Testes de página/PWA e auditoria Axe das rotas principais concluídos.               |
 | 27/11/2026 | Lote P2 de qualidade/UX: cobertura, acessibilidade, UX, performance e documentação. |
