@@ -43,7 +43,7 @@
     "react-map-gl": "^8.1.3",
     "react-router-dom": "^7.9.0",
     "recharts": "^2.15.4",
-    "supercluster": "^8.0.1",
+    "supercluster": "^9.1.0",
     "zod": "^4.6.7",
     "zustand": "^5.0.8"
   },
