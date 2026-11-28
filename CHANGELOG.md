@@ -7,6 +7,8 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.2.0] - 2026-11-28
+
 ### Adicionado
 
 - **Feed completo (P1-01):** paginação incremental com `useInfiniteQuery`, edição, exclusão e
@@ -49,6 +51,10 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   do `pt-BR` inicial.
 - **Suíte de testes:** 267 → **771 testes** em 99 arquivos, com cobertura em
   **91,10% statements / 80,51% branches / 91,02% functions / 92,67% lines** (gate de 70%).
+- Publicação documentada na **Vercel** (provedor adotado): variáveis de ambiente, `VITE_SITE_URL`
+  e checklist de importação do repositório.
+- Deploy sem Docker: `Dockerfile`, `docker-compose.yml` e o proxy de API foram removidos; o
+  `deploy/nginx.conf` agora serve como referência para servidor próprio.
 
 ### Corrigido
 
@@ -63,6 +69,8 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 ### Removido
 
 - Dependência `axios` (substituída pela API `fetch` nativa).
+- Artefatos de container (`Dockerfile`, `docker-compose.yml`, `.dockerignore` e o proxy nginx de
+  API): o projeto publica em hospedagem estática (Vercel) ou servidor próprio.
 
 ## [0.1.0] - 2026-11-22
 
