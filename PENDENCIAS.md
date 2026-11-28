@@ -80,8 +80,8 @@ No Windows, também é possível usar o Edge instalado com
 - Tema claro/escuro, i18n pt-BR/en com seletor de idioma e SEO (`robots.txt`, sitemap, Open Graph).
 - Observabilidade com Sentry (sob demanda) e Web Vitals.
 - CI com lint, auditoria de dependências, cobertura (70%), build, orçamento de bundle e E2E.
-- Deploy configurado para Vercel, Firebase Hosting, Netlify, servidor próprio com nginx e pacote
-  de release (sem Docker).
+- Deploy configurado para Vercel (provedor adotado), Firebase Hosting, Netlify, servidor próprio
+  com nginx e pacote de release (sem Docker).
 
 ---
 
