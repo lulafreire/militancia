@@ -1,207 +1,74 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { ptBR } from '@/core/i18n/resources/pt-BR'
 
-// Textos em pt-BR (idioma padrão). Estrutura pronta para novos idiomas.
+/**
+ * Textos do app.
+ *
+ * - `pt-BR` é o idioma padrão do produto e entra no bundle inicial.
+ * - `en` é a tradução de referência, carregada sob demanda (chunk separado)
+ *   quando o usuário escolhe esse idioma.
+ *
+ * O idioma escolhido é persistido em `militancia.locale` e aplicado assim que
+ * o bundle carrega, evitando "flash" de texto no idioma errado.
+ */
+
+export const SUPPORTED_LANGUAGES = [
+  { code: 'pt-BR', label: 'Português (Brasil)' },
+  { code: 'en', label: 'English' },
+] as const
+
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]['code']
+
+export const DEFAULT_LANGUAGE: SupportedLanguage = 'pt-BR'
+export const LANGUAGE_STORAGE_KEY = 'militancia.locale'
+
 const resources = {
-  'pt-BR': {
-    translation: {
-      app: {
-        name: 'Militância Conectada',
-        tagline: 'Mobilização em rede',
-      },
-      nav: {
-        feed: 'Feed',
-        events: 'Eventos',
-        directory: 'Diretório',
-        map: 'Mapa',
-        admin: 'Admin',
-        profile: 'Perfil',
-        logout: 'Sair',
-        offline: 'Offline',
-        install: 'Instalar app',
-      },
-      common: {
-        loading: 'Carregando…',
-        error: 'Algo deu errado. Tente novamente.',
-        retry: 'Tentar novamente',
-        cancel: 'Cancelar',
-        save: 'Salvar',
-        search: 'Buscar',
-        share: 'Compartilhar',
-        clear: 'Limpar',
-        close: 'Fechar',
-        copyLink: 'Copiar link',
-        copied: 'Link copiado!',
-        empty: 'Nada por aqui ainda.',
-        points: 'pontos',
-        seeMore: 'Ver mais',
-      },
-      auth: {
-        loginTitle: 'Entrar na rede',
-        loginSubtitle: 'Acesse com sua conta de militante.',
-        email: 'E-mail',
-        password: 'Senha',
-        passwordHint: 'Mínimo de 6 caracteres',
-        enter: 'Entrar',
-        wrongCredentials: 'Não foi possível entrar. Verifique os dados.',
-        backendUnavailable:
-          'Não foi possível conectar à API. Verifique o servidor ou rode em modo mock (VITE_USE_MOCKS=true).',
-        demoHint: 'Modo demonstração: qualquer e-mail e senha (mín. 6 caracteres).',
-      },
-      feed: {
-        title: 'Feed',
-        placeholder: 'Compartilhe uma atualização com a militância…',
-        publish: 'Publicar',
-        empty: 'Sem publicações ainda. Seja o primeiro!',
-        like: 'Curtir',
-        comment: 'Comentar',
-        comments: 'Comentários',
-        writeComment: 'Escreva um comentário…',
-        send: 'Enviar',
-        addPhotos: 'Adicionar fotos',
-        photoHint: 'Até {{max}} fotos, {{size}} MB cada (JPEG, PNG ou WebP).',
-        photoCounter: '{{current}}/{{max}} fotos',
-        removePhoto: 'Remover foto',
-        photoPreviewAlt: 'Prévia da foto {{index}}',
-        photoAlt: 'Foto {{index}} da publicação de {{name}}',
-        openPhoto: 'Ampliar foto {{index}}',
-        photoViewer: 'Visualizar foto',
-        imageErrors: {
-          invalidType: 'Formato não suportado. Use JPEG, PNG ou WebP.',
-          tooLarge: 'Cada foto pode ter no máximo {{size}} MB.',
-          tooMany: 'Você pode anexar no máximo {{max}} fotos por publicação.',
-          readFailed: 'Não foi possível ler a foto. Tente novamente.',
-        },
-      },
-      events: {
-        title: 'Eventos',
-        confirm: 'Confirmar presença',
-        confirmed: 'Presença confirmada',
-        cancelRsvp: 'Cancelar presença',
-        cancelled: 'Presença cancelada',
-        checkIn: 'Fazer check-in',
-        checkedIn: 'Check-in realizado!',
-        checkInOpensAt: 'Check-in disponível a partir de {{date}}',
-        checkInClosed: 'Prazo de check-in encerrado',
-        consent:
-          'Li e aceito a política de privacidade e o uso dos meus dados para confirmar minha presença.',
-        privacyPolicy: 'Política de privacidade',
-        full: 'Vagas esgotadas',
-        spots: 'vagas',
-        details: 'Detalhes do evento',
-        publicLink: 'Link público de RSVP',
-      },
-      privacy: {
-        title: 'Política de privacidade',
-        updated: 'Última atualização: 22 de novembro de 2026',
-        whoTitle: 'Quem é o controlador',
-        whoBody:
-          'A {{party}} é responsável pelos dados pessoais enviados neste site, nos termos da Lei Geral de Proteção de Dados (LGPD).',
-        collectTitle: 'Quais dados coletamos',
-        collectBody:
-          'No RSVP de eventos públicos coletamos nome, e-mail e telefone (opcional). Registramos o seu consentimento com data, hora e versão deste termo. No mapa, a localização exibida segue a precisão escolhida por cada militante.',
-        useTitle: 'Para que usamos',
-        useBody:
-          'Usamos esses dados apenas para confirmar sua presença, informar sobre o evento e controlar a capacidade das vagas. Não vendemos nem compartilhamos seus dados com terceiros para fins comerciais.',
-        rightsTitle: 'Seus direitos',
-        rightsBody:
-          'Você pode solicitar acesso, correção, portabilidade ou exclusão dos seus dados a qualquer momento. O cancelamento da presença também pode ser solicitado pelo contato abaixo.',
-        contactTitle: 'Contato',
-        contactBody: 'Dúvidas sobre privacidade: {{email}}',
-        back: 'Voltar',
-      },
-      directory: {
-        title: 'Diretório de militantes',
-        search: 'Buscar por nome, cidade…',
-        allRoles: 'Todos os papéis',
-        allCities: 'Todas as cidades',
-      },
-      map: {
-        title: 'Mapa da militância',
-        privacyNote: 'Localizações aproximadas conforme a precisão escolhida por cada militante.',
-        filters: 'Filtros',
-        cities: 'Cidades',
-        roles: 'Papéis',
-        precision: 'Precisão',
-        exact: 'Exata',
-        approx: 'Aproximada',
-        district: 'Bairro',
-        locate: 'Minha localização',
-        searchAddress: 'Buscar endereço',
-        members: 'militantes',
-        obfuscated: 'Localização protegida',
-        showAll: 'Mostrar todos',
-        loadTest: 'Simular 500 pontos (teste de performance)',
-      },
-      onboarding: {
-        title: 'Complete seu perfil',
-        subtitle: 'Conte como você milita e onde está.',
-        name: 'Nome',
-        bio: 'Bio',
-        avatar: 'URL da foto (opcional)',
-        city: 'Cidade',
-        state: 'UF',
-        address: 'Endereço (busca)',
-        location: 'Sua localização',
-        precision: 'Precisão exibida no mapa',
-        precisionHelp:
-          'Escolha o nível de detalhe da sua localização no mapa. Recomendamos "Bairro".',
-        finish: 'Concluir cadastro',
-      },
-      profile: {
-        title: 'Meu perfil',
-        notifications: 'Notificações push',
-        enableNotifications: 'Ativar notificações',
-        notificationsOn: 'Notificações ativadas',
-        theme: 'Tema',
-        engagement: 'Engajamento',
-        level: 'Nível',
-        nextLevel: 'Próximo nível',
-        history: 'Histórico de engajamento',
-      },
-      admin: {
-        title: 'Painel administrativo',
-        accessDenied: 'Acesso restrito a coordenadores.',
-        createEvent: 'Novo evento',
-        topMilitants: 'Ranking de engajamento',
-        postsByAuthor: 'Publicações por autor',
-        membersByLevel: 'Militantes por nível',
-        membersMap: 'Distribuição geográfica',
-        stats: 'Resumo',
-      },
-      pwa: {
-        offlineTitle: 'Você está offline',
-        offlineBody:
-          'Algumas funcionalidades estão indisponíveis. Conteúdos visitados continuam acessíveis.',
-        installTitle: 'Instale o Militância Conectada',
-        installBody: 'Acesso rápido a eventos e ao mapa, mesmo com conexão instável.',
-        install: 'Instalar',
-        later: 'Agora não',
-        offlineReady: 'App pronto para uso offline.',
-        updateAvailable: 'Nova versão disponível.',
-      },
-      errors: {
-        notFound: 'Página não encontrada',
-        backHome: 'Voltar ao início',
-        network: 'Sem conexão com o servidor. Verifique sua internet.',
-        unauthorized: 'Sua sessão expirou. Entre novamente.',
-        forbidden: 'Você não tem permissão para esta ação.',
-        resourceNotFound: 'Registro não encontrado.',
-        conflict: 'Esta ação já foi realizada.',
-        rateLimited: 'Muitas tentativas. Aguarde um instante.',
-        server: 'Erro no servidor. Tente novamente mais tarde.',
-        badRequest: 'Dados inválidos.',
-        sessionExpired: 'Sua sessão expirou por segurança. Entre novamente.',
-      },
-    },
-  },
+  'pt-BR': { translation: ptBR },
+}
+
+/** Idioma salvo no navegador (ou o padrão). */
+export function getStoredLanguage(): SupportedLanguage {
+  if (typeof localStorage === 'undefined') return DEFAULT_LANGUAGE
+  const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY)
+  return SUPPORTED_LANGUAGES.some((language) => language.code === stored)
+    ? (stored as SupportedLanguage)
+    : DEFAULT_LANGUAGE
+}
+
+/**
+ * Garante que o pacote de tradução do idioma esteja carregado.
+ * O inglês é buscado sob demanda; o português já vem no bundle inicial.
+ */
+export async function ensureLanguageResources(language: SupportedLanguage): Promise<void> {
+  if (i18n.hasResourceBundle(language, 'translation')) return
+  if (language !== 'en') return
+
+  const { en } = await import('@/core/i18n/resources/en')
+  i18n.addResourceBundle('en', 'translation', en, true, true)
+}
+
+/** Salva e aplica o idioma escolhido. */
+export async function setLanguage(language: SupportedLanguage): Promise<void> {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+  }
+  await ensureLanguageResources(language)
+  await i18n.changeLanguage(language)
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = language
+  }
 }
 
 void i18n.use(initReactI18next).init({
   resources,
-  lng: 'pt-BR',
-  fallbackLng: 'pt-BR',
+  lng: getStoredLanguage(),
+  fallbackLng: DEFAULT_LANGUAGE,
   interpolation: { escapeValue: false },
 })
+
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = i18n.language
+}
 
 export default i18n

@@ -15,7 +15,9 @@ export function EngagementChip({ points, showPoints = true }: EngagementChipProp
       variant="outlined"
       label={showPoints ? `${level.label} · ${formatNumber(points)} pts` : level.label}
       sx={{
-        color: level.color,
+        // O texto usa a cor primária do tema para manter contraste AA;
+        // a cor do nível permanece na borda para preservar a identificação visual.
+        color: 'text.primary',
         borderColor: level.color,
         bgcolor: `${level.color}14`,
       }}

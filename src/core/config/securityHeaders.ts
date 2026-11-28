@@ -5,9 +5,9 @@
 //
 // Origens externas permitidas em `connect-src`:
 // - tiles e estilo do OpenStreetMap/MapTiler (mapa)
-// - Nominatim (busca de endereço)
-// Ao publicar com a API real em outra origem, adicione-a em `connect-src`
-// nos arquivos de hospedagem e no `vite.config.ts`.
+// A geocodificação usa o proxy same-origin da API. Ao publicar com a API real
+// em outra origem, adicione-a em `connect-src` nos arquivos de hospedagem e no
+// `vite.config.ts`.
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -22,7 +22,7 @@ export const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   // blob: é usado pelo worker do MapLibre.
   "worker-src 'self' blob:",
-  "connect-src 'self' https://nominatim.openstreetmap.org https://tile.openstreetmap.org https://api.maptiler.com",
+  "connect-src 'self' https://tile.openstreetmap.org https://api.maptiler.com",
   "manifest-src 'self'",
 ].join('; ')
 

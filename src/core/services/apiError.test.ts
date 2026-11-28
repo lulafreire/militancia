@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { AxiosError, type AxiosResponse } from 'axios'
 import i18n from '@/core/i18n'
 import {
   getApiErrorMessage,
@@ -7,15 +6,13 @@ import {
   getServerMessage,
   isUnauthorizedError,
 } from '@/core/services/apiError'
+import { HttpError } from '@/core/services/httpError'
 
-function apiError(status: number, data?: unknown): AxiosError {
-  const response = {
-    status,
-    data,
-    headers: {},
-    config: { headers: {} },
-  } as unknown as AxiosResponse
-  return new AxiosError('falha', 'ERR_BAD_REQUEST', undefined, undefined, response)
+function apiError(status: number, data?: unknown): HttpError {
+  return new HttpError('falha', {
+    code: 'ERR_BAD_REQUEST',
+    response: { status, statusText: '', data, headers: {} },
+  })
 }
 
 describe('apiError (tratamento centralizado de erros)', () => {
@@ -56,7 +53,7 @@ describe('apiError (tratamento centralizado de erros)', () => {
   })
 
   it('traduz erro de rede e mantém o fallback para erros comuns', () => {
-    const networkError = new AxiosError('sem rede', 'ERR_NETWORK')
+    const networkError = new HttpError('sem rede', { code: 'ERR_NETWORK' })
     expect(getApiErrorMessage(networkError)).toBe(
       'Sem conexão com o servidor. Verifique sua internet.',
     )

@@ -6,35 +6,39 @@ import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import LinearProgress from '@mui/material/LinearProgress'
+import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
-import Snackbar from '@mui/material/Snackbar'
 import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import EditIcon from '@mui/icons-material/Edit'
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive'
+import NotificationsOffIcon from '@mui/icons-material/NotificationsOff'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { appConfig } from '@/core/config/appConfig'
 import { PageHeader } from '@/core/components/PageHeader'
 import { InitialsAvatar } from '@/core/components/InitialsAvatar'
 import { EngagementChip } from '@/core/components/EngagementChip'
 import { LoadingState } from '@/core/components/LoadingState'
+import { FeedbackSnackbar } from '@/core/components/FeedbackSnackbar'
 import { ENGAGEMENT_POINTS, getEngagementLevel } from '@/core/services/engagementCalculator'
-import { subscribeToPush } from '@/core/services/push.service'
+import { subscribeToPush, unsubscribeFromPush } from '@/core/services/push.service'
 import { useAuthStore } from '@/core/stores/auth.store'
 import { useUiStore } from '@/core/stores/ui.store'
 import { formatDate, formatNumber } from '@/core/utils/format'
-import type { EngagementEventType } from '@/core/types/domain'
-import { useEngagementHistory } from './hooks/useProfile'
+import type { EngagementEventType, MapPrecision } from '@/core/types/domain'
+import {
+  useEngagementHistory,
+  useNotificationPreferences,
+  useSetNotificationPreferences,
+  useUpdateProfile,
+} from './hooks/useProfile'
+import { AvatarSection } from './components/AvatarSection'
+import { PasswordSection } from './components/PasswordSection'
+import { PrivacySection } from './components/PrivacySection'
 
-const EVENT_LABELS: Record<EngagementEventType, string> = {
-  'check-in': 'Check-in',
-  rsvp: 'RSVP',
-  post: 'Publicação',
-  interaction: 'Interação',
-  'no-show': 'Ausência',
-}
+const PRECISIONS: MapPrecision[] = ['exact', 'approx', 'district']
 
 export function ProfilePage() {
   const { t } = useTranslation()
@@ -43,33 +47,74 @@ export function ProfilePage() {
   const themeMode = useUiStore((state) => state.themeMode)
   const toggleTheme = useUiStore((state) => state.toggleTheme)
   const history = useEngagementHistory()
+  const notifications = useNotificationPreferences()
+  const setNotifications = useSetNotificationPreferences()
+  const updateProfile = useUpdateProfile()
   const [subscribing, setSubscribing] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [precision, setPrecision] = useState<MapPrecision | ''>('')
 
   if (!member) return null
 
   const level = getEngagementLevel(member.engagementPoints)
+  const pushEnabled = notifications.data?.pushEnabled ?? false
 
   const handleNotifications = async () => {
     setSubscribing(true)
     try {
+      if (pushEnabled) {
+        await unsubscribeFromPush()
+        setNotifications.mutate(false, {
+          onSuccess: () => setToast(t('profile.notificationsOff')),
+          onError: () => setToast(t('common.error')),
+        })
+        return
+      }
+
       const result = await subscribeToPush()
       if (result.subscribed) {
-        setToast(
-          result.reason === 'mock'
-            ? `${t('profile.notificationsOn')} (simulado)`
-            : t('profile.notificationsOn'),
-        )
+        setNotifications.mutate(true, {
+          onSuccess: () =>
+            setToast(
+              result.reason === 'mock'
+                ? t('profile.notificationsMock')
+                : t('profile.notificationsOn'),
+            ),
+          onError: () => setToast(t('common.error')),
+        })
       } else if (result.reason === 'denied') {
-        setToast('Permissão de notificações negada')
+        setToast(t('profile.notificationsDenied'))
       } else {
-        setToast('Notificações não suportadas neste dispositivo')
+        setToast(t('profile.notificationsUnsupported'))
       }
     } catch {
       setToast(t('common.error'))
     } finally {
       setSubscribing(false)
     }
+  }
+
+  const handlePrecisionChange = (value: MapPrecision) => {
+    setPrecision(value)
+    updateProfile.mutate(
+      {
+        memberId: member.id,
+        input: {
+          name: member.name,
+          bio: member.bio,
+          avatarUrl: member.avatarUrl,
+          city: member.city,
+          state: member.state,
+          lat: member.lat,
+          lng: member.lng,
+          mapPrecision: value,
+        },
+      },
+      {
+        onSuccess: () => setToast(t('common.saveChanges')),
+        onError: (error) => setToast(error instanceof Error ? error.message : t('common.error')),
+      },
+    )
   }
 
   return (
@@ -89,12 +134,15 @@ export function ProfilePage() {
             <Box>
               <Typography variant="h6">{member.name}</Typography>
               <Typography variant="body2" color="text.secondary">
-                {member.city} · {member.state}
+                {member.city} · {member.state} ·{' '}
+                {t('profile.memberSince', {
+                  date: formatDate(member.joinedAt),
+                })}
               </Typography>
               <Stack direction="row" spacing={0.5} sx={{ mt: 1 }}>
                 <Chip
                   size="small"
-                  label={member.role}
+                  label={t(`directory.roles.${member.role}`)}
                   color={member.role === 'militante' ? 'default' : 'primary'}
                   variant={member.role === 'militante' ? 'outlined' : 'filled'}
                 />
@@ -118,22 +166,24 @@ export function ProfilePage() {
                 startIcon={<EditIcon />}
                 onClick={() => navigate('/onboarding')}
               >
-                Editar perfil
+                {t('profile.editProfile')}
               </Button>
               <Button
                 variant="outlined"
-                startIcon={<NotificationsActiveIcon />}
+                color={pushEnabled ? 'inherit' : 'primary'}
+                startIcon={
+                  pushEnabled ? <NotificationsOffIcon /> : <NotificationsActiveIcon />
+                }
                 onClick={() => void handleNotifications()}
                 disabled={subscribing}
+                aria-pressed={pushEnabled}
               >
-                {t('profile.enableNotifications')}
+                {pushEnabled
+                  ? t('profile.disableNotifications')
+                  : t('profile.enableNotifications')}
               </Button>
             </Box>
-            {appConfig.useMocks ? (
-              <Typography variant="caption" color="text.secondary">
-                Modo demonstração: o envio de push é simulado (backend necessário).
-              </Typography>
-            ) : null}
+
             <FormControlLabel
               control={
                 <Switch
@@ -144,9 +194,43 @@ export function ProfilePage() {
               }
               label={t('profile.theme')}
             />
-            <Typography variant="caption" color="text.secondary">
-              Precisão no mapa: <strong>{t(`map.${member.mapPrecision}`)}</strong>
-            </Typography>
+
+            <Box>
+              <Typography variant="subtitle2">{t('profile.mapPrecision')}</Typography>
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                {t('profile.mapPrecisionHint')}
+              </Typography>
+              <TextField
+                select
+                size="small"
+                label={t('profile.changeMapPrecision')}
+                value={precision || member.mapPrecision}
+                onChange={(event) => handlePrecisionChange(event.target.value as MapPrecision)}
+                sx={{ minWidth: 200 }}
+              >
+                {PRECISIONS.map((option) => (
+                  <MenuItem key={option} value={option}>
+                    {t(`map.${option}`)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Box>
+
+            <Divider />
+
+            <AvatarSection
+              memberId={member.id}
+              name={member.name}
+              avatarUrl={member.avatarUrl}
+            />
+
+            <Divider />
+
+            <PasswordSection />
+
+            <Divider />
+
+            <PrivacySection />
           </Stack>
         </Paper>
 
@@ -163,12 +247,33 @@ export function ProfilePage() {
           <LinearProgress
             variant="determinate"
             value={level.progressToNext}
+            aria-label={
+              level.nextLevel
+                ? t('profile.engagementProgress', {
+                    level: level.nextLevel.label,
+                    percentage: level.progressToNext,
+                  })
+                : t('profile.maxLevelProgress')
+            }
+            aria-valuetext={
+              level.nextLevel
+                ? t('profile.pointsToNext', {
+                    percentage: level.progressToNext,
+                    level: level.nextLevel.label,
+                    points: level.nextLevel.minPoints,
+                  })
+                : t('profile.maxLevelProgress')
+            }
             sx={{ mt: 2, height: 8, borderRadius: 999 }}
           />
           <Typography variant="caption" color="text.secondary">
             {level.nextLevel
-              ? `${level.progressToNext}% até ${level.nextLevel.label} (${level.nextLevel.minPoints} pts)`
-              : 'Nível máximo alcançado'}
+              ? t('profile.pointsToNext', {
+                  percentage: level.progressToNext,
+                  level: level.nextLevel.label,
+                  points: level.nextLevel.minPoints,
+                })
+              : t('profile.maxLevelProgress')}
           </Typography>
 
           <Divider sx={{ my: 2 }} />
@@ -194,7 +299,9 @@ export function ProfilePage() {
                       gap: 2,
                     }}
                   >
-                    <Typography variant="body2">{EVENT_LABELS[event.type]}</Typography>
+                    <Typography variant="body2">
+                      {t(`profile.engagementEvents.${event.type as EngagementEventType}`)}
+                    </Typography>
                     <Typography variant="caption" color="text.secondary">
                       {formatDate(event.occurredAt)}
                     </Typography>
@@ -215,11 +322,11 @@ export function ProfilePage() {
         </Paper>
       </Box>
 
-      <Snackbar
+      <FeedbackSnackbar
         open={Boolean(toast)}
-        autoHideDuration={3500}
-        onClose={() => setToast(null)}
         message={toast}
+        severity="success"
+        onClose={() => setToast(null)}
       />
     </Box>
   )

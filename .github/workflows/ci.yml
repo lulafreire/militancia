@@ -28,8 +28,17 @@ jobs:
       - name: Auditoria de dependências (falha em high/critical)
         run: npm audit --audit-level=high
 
-      - name: Testes
-        run: npm test
+      - name: Testes com cobertura mínima
+        run: npm run test:coverage
 
       - name: Build
         run: npm run build
+
+      - name: Verificar tamanho do bundle inicial
+        run: npm run check:bundle
+
+      - name: Instalar Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E e auditoria de acessibilidade
+        run: npm run test:e2e

@@ -52,7 +52,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup()
     renderLogin()
 
-    await user.click(screen.getByText('Ana (militante)'))
+    await user.click(screen.getByText('Ana (coordenador)'))
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     expect(await screen.findByText('FEED OK')).toBeInTheDocument()

@@ -59,6 +59,16 @@ export function EventCard({ event }: { event: Event }) {
           </Typography>
         </Box>
         {event.hasRsvp ? <Chip size="small" color="success" label={t('events.confirmed')} /> : null}
+        {event.status === 'cancelled' ? (
+          <Chip size="small" color="error" label={t('events.status.cancelled')} />
+        ) : null}
+      </Stack>
+
+      <Stack direction="row" spacing={0.75} sx={{ mt: 1.5, flexWrap: 'wrap', gap: 0.75 }}>
+        <Chip size="small" variant="outlined" label={t(`events.categories.${event.category}`)} />
+        {event.endsAt ? (
+          <Chip size="small" variant="outlined" label={`${t('events.endsAt')}: ${formatDateTime(event.endsAt)}`} />
+        ) : null}
       </Stack>
 
       <Box sx={{ mt: 2 }}>
@@ -77,6 +87,13 @@ export function EventCard({ event }: { event: Event }) {
         <LinearProgress
           variant="determinate"
           value={filled}
+          aria-label={t('events.capacityProgress', {
+            event: event.title,
+            count: event.rsvpCount,
+            capacity: event.capacity,
+            percentage: filled,
+          })}
+          aria-valuetext={`${event.rsvpCount}/${event.capacity} (${filled}%)`}
           sx={{ borderRadius: 999, height: 6 }}
         />
       </Box>

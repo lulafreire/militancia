@@ -1,9 +1,12 @@
 import { useMemo } from 'react'
 import CssBaseline from '@mui/material/CssBaseline'
+import GlobalStyles from '@mui/material/GlobalStyles'
 import { ThemeProvider } from '@mui/material/styles'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
+import { ErrorBoundary } from '@/core/components/ErrorBoundary'
 import { SessionRevalidation } from '@/core/components/SessionRevalidation'
+import { ServiceWorkerMessages } from '@/core/components/ServiceWorkerMessages'
 import { queryClient } from '@/core/queryClient'
 import { useUiStore } from '@/core/stores/ui.store'
 import { createAppTheme } from '@/core/theme/theme'
@@ -14,15 +17,30 @@ export default function App() {
   const theme = useMemo(() => createAppTheme(themeMode), [themeMode])
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <BrowserRouter>
-          {/* Revalida a sessão persistida (GET /auth/me) ao abrir o app. */}
-          <SessionRevalidation />
-          <AppRouter />
-        </BrowserRouter>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <GlobalStyles
+            styles={{
+              // O link de atribuição do MapLibre precisa de contraste e sublinhado
+              // quando aparece sobre o mapa em fundos claros ou escuros.
+              '.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner a, .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner a:visited':
+                {
+                  color: '#005ea8',
+                  textDecoration: 'underline',
+                },
+            }}
+          />
+          <BrowserRouter>
+            {/* Revalida a sessão persistida (GET /auth/me) ao abrir o app. */}
+            <SessionRevalidation />
+            {/* Treats as mensagens do Service Worker (push e fila offline). */}
+            <ServiceWorkerMessages />
+            <AppRouter />
+          </BrowserRouter>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   )
 }

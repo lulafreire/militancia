@@ -55,11 +55,11 @@ describe('cabeçalhos de segurança (P0-08)', () => {
     expect(cspDirectives['script-src']).not.toContain('unsafe-eval')
   })
 
-  it('connect-src cobre mapa, geocodificação e permite ampliar para a API', () => {
+  it('connect-src cobre mapa, usa a API same-origin e permite ampliar a origem', () => {
     expect(cspDirectives['connect-src']).toContain('https://tile.openstreetmap.org')
     expect(cspDirectives['connect-src']).toContain('https://api.maptiler.com')
-    expect(cspDirectives['connect-src']).toContain('https://nominatim.openstreetmap.org')
     expect(cspDirectives['connect-src']).toContain("'self'")
+    expect(cspDirectives['connect-src']).not.toContain('https://nominatim.openstreetmap.org')
     // Worker do MapLibre é criado a partir de blob.
     expect(cspDirectives['worker-src']).toContain('blob:')
   })

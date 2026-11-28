@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -17,9 +17,15 @@ import { Link as RouterLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { appConfig } from '@/core/config/appConfig'
 import { publicRsvpFormSchema } from '@/core/schemas'
+import {
+  applyPageMeta,
+  buildPublicEventCanonicalUrl,
+  resetPageMeta,
+} from '@/core/services/seo.service'
 import { formatDateTime, percent } from '@/core/utils/format'
 import { LoadingState } from '@/core/components/LoadingState'
 import { ErrorState } from '@/core/components/ErrorState'
+import { useUnsavedChanges } from '@/core/hooks/useUnsavedChanges'
 import { useCreatePublicRsvp, usePublicEvent } from './hooks/useEvents'
 
 interface PublicRsvpPageProps {
@@ -37,6 +43,26 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
   const [consent, setConsent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmedName, setConfirmedName] = useState<string | null>(null)
+  const isDirty = !confirmedName && Boolean(name.trim() || email.trim() || phone.trim() || consent)
+
+  useUnsavedChanges(isDirty)
+
+  // SEO e preview de redes sociais (P1-08).
+  useEffect(() => {
+    if (!eventQuery.data || !publicToken) {
+      resetPageMeta()
+      return
+    }
+    const event = eventQuery.data
+    applyPageMeta({
+      title: `${event.title} — ${appConfig.partyName}`,
+      description: event.description.slice(0, 200),
+      url: buildPublicEventCanonicalUrl(publicToken),
+      image: event.imageUrl ? new URL(event.imageUrl, window.location.origin).toString() : undefined,
+      type: 'article',
+    })
+    return () => resetPageMeta()
+  }, [eventQuery.data, publicToken])
 
   const renderHeader = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
@@ -61,7 +87,7 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
     return (
       <Container maxWidth="sm" sx={{ py: 4 }}>
         {renderHeader}
-        <LoadingState />
+        <LoadingState variant="detail" />
       </Container>
     )
   }
@@ -133,6 +159,13 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
               <LinearProgress
                 variant="determinate"
                 value={filled}
+                aria-label={t('events.capacityProgress', {
+                  event: event.title,
+                  count: event.rsvpCount,
+                  capacity: event.capacity,
+                  percentage: filled,
+                })}
+                aria-valuetext={`${event.rsvpCount}/${event.capacity} (${filled}%)`}
                 sx={{ borderRadius: 999, height: 8 }}
               />
             </Box>
@@ -146,8 +179,10 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
               {t('events.confirmed')}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              {confirmedName}, sua presença em "{event.title}" está registrada. Enviaremos os
-              detalhes por e-mail.
+              {t('events.publicRsvpConfirmation', {
+                name: confirmedName,
+                event: event.title,
+              })}
             </Typography>
           </Paper>
         ) : (
@@ -177,7 +212,7 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
                 required
               />
               <TextField
-                label="Telefone (opcional)"
+                label={t('events.phone')}
                 value={phone}
                 onChange={(inputEvent) => setPhone(inputEvent.target.value)}
               />
@@ -195,6 +230,8 @@ export function PublicRsvpPage({ publicToken }: PublicRsvpPageProps) {
                     <Typography
                       component={RouterLink}
                       to="/privacidade"
+                      target="_blank"
+                      rel="noreferrer"
                       variant="body2"
                       color="primary"
                       sx={{ textDecoration: 'none', fontWeight: 700 }}

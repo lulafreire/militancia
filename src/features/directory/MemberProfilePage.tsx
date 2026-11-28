@@ -1,0 +1,98 @@
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import Chip from '@mui/material/Chip'
+import Paper from '@mui/material/Paper'
+import Stack from '@mui/material/Stack'
+import Typography from '@mui/material/Typography'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import MapIcon from '@mui/icons-material/Map'
+import LockIcon from '@mui/icons-material/Lock'
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { LoadingState } from '@/core/components/LoadingState'
+import { ErrorState } from '@/core/components/ErrorState'
+import { InitialsAvatar } from '@/core/components/InitialsAvatar'
+import { EngagementChip } from '@/core/components/EngagementChip'
+import { formatDate } from '@/core/utils/format'
+import type { MapPrecision } from '@/core/types/domain'
+import { useMemberProfile } from './hooks/useDirectory'
+
+/** Página de detalhe do militante (P1-05). */
+export function MemberProfilePage() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { memberId } = useParams<{ memberId: string }>()
+  const profile = useMemberProfile(memberId)
+
+  if (profile.isLoading) return <LoadingState variant="detail" />
+  if (profile.isError || !profile.data) {
+    return <ErrorState message={t('directory.notFound')} onRetry={() => void profile.refetch()} />
+  }
+
+  const member = profile.data
+
+  return (
+    <Box sx={{ maxWidth: 720 }}>
+      <Button
+        component={RouterLink}
+        to="/diretorio"
+        startIcon={<ArrowBackIcon />}
+        size="small"
+        sx={{ mb: 2 }}
+      >
+        {t('directory.title')}
+      </Button>
+
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack spacing={2}>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <InitialsAvatar name={member.name} avatarUrl={member.avatarUrl} size={72} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h6" component="h1">
+                {member.name}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {member.city} · {member.state}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" display="block">
+                {t('directory.memberSince', { date: formatDate(member.joinedAt) })}
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.75}>
+            <Chip
+              size="small"
+              label={t(`directory.roles.${member.role}`)}
+              color={member.role === 'militante' ? 'default' : 'primary'}
+              variant={member.role === 'militante' ? 'outlined' : 'filled'}
+            />
+            <EngagementChip points={member.engagementPoints} />
+            {member.mapPrecision !== 'exact' ? (
+              <Chip
+                size="small"
+                variant="outlined"
+                icon={<LockIcon />}
+                label={t(`map.${member.mapPrecision as MapPrecision}`)}
+              />
+            ) : null}
+          </Stack>
+
+          {member.bio ? (
+            <Typography variant="body1" color="text.secondary">
+              {member.bio}
+            </Typography>
+          ) : null}
+
+          <Button
+            variant="outlined"
+            startIcon={<MapIcon />}
+            onClick={() => navigate(`/mapa?militante=${member.id}`)}
+          >
+            {t('directory.viewOnMap')}
+          </Button>
+        </Stack>
+      </Paper>
+    </Box>
+  )
+}

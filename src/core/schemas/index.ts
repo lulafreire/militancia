@@ -13,6 +13,8 @@ export const engagementEventTypeSchema = z.enum([
   'no-show',
 ])
 
+export const isoDateTimeSchema = z.string().datetime({ offset: true })
+
 export const memberSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(3, 'Informe o nome completo'),
@@ -26,16 +28,51 @@ export const memberSchema = z.object({
   mapPrecision: mapPrecisionSchema,
   engagementPoints: z.number().int().min(0),
   bio: z.string().max(280).optional(),
-  joinedAt: z.string(),
+  joinedAt: isoDateTimeSchema,
   onboardingCompleted: z.boolean(),
+})
+
+export const memberSummarySchema = memberSchema.pick({
+  id: true,
+  name: true,
+  role: true,
+  city: true,
+  state: true,
+  avatarUrl: true,
+  mapPrecision: true,
+  engagementPoints: true,
+  bio: true,
+})
+
+export const paginationMetaSchema = z.object({
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+})
+
+export const memberCityFacetSchema = z.object({
+  city: z.string().min(1),
+  state: z.string().length(2),
+  count: z.number().int().positive(),
+})
+
+export const directoryMembersResponseSchema = z.object({
+  items: z.array(memberSummarySchema),
+  pagination: paginationMetaSchema,
+  facets: z.object({
+    cities: z.array(memberCityFacetSchema),
+  }),
 })
 
 export const postCommentSchema = z.object({
   id: z.string(),
   authorId: z.string(),
   content: z.string().min(1).max(500),
-  createdAt: z.string(),
+  createdAt: isoDateTimeSchema,
 })
+
+export const contentStatusSchema = z.enum(['published', 'removed'])
 
 export const postSchema = z
   .object({
@@ -46,29 +83,128 @@ export const postSchema = z
     likes: z.number().int().min(0),
     likedByMe: z.boolean(),
     comments: z.array(postCommentSchema),
-    createdAt: z.string(),
+    createdAt: isoDateTimeSchema,
+    updatedAt: isoDateTimeSchema,
+    editedAt: isoDateTimeSchema.optional(),
+    status: contentStatusSchema,
+    reportsCount: z.number().int().min(0),
   })
   .refine((post) => post.content.trim().length > 0 || (post.imageUrls?.length ?? 0) > 0, {
     message: 'A publicação precisa de texto ou foto',
     path: ['content'],
   })
+  .refine((post) => Date.parse(post.updatedAt) >= Date.parse(post.createdAt), {
+    message: 'A atualização deve ser posterior à criação',
+    path: ['updatedAt'],
+  })
 
-export const eventSchema = z.object({
+export const eventCategorySchema = z.enum(['assembleia', 'panfletagem', 'formacao', 'ato', 'outro'])
+export const eventStatusSchema = z.enum(['scheduled', 'cancelled'])
+
+export const eventRecurrenceSchema = z.object({
+  frequency: z.enum(['weekly', 'biweekly', 'monthly']),
+  until: isoDateTimeSchema.optional(),
+})
+
+export const eventSchema = z
+  .object({
+    id: z.string(),
+    title: z.string().min(3),
+    description: z.string(),
+    address: z.string(),
+    city: z.string(),
+    state: z.string().length(2),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    startsAt: isoDateTimeSchema,
+    endsAt: isoDateTimeSchema.optional(),
+    createdAt: isoDateTimeSchema,
+    updatedAt: isoDateTimeSchema,
+    capacity: z.number().int().positive(),
+    rsvpCount: z.number().int().min(0),
+    publicToken: z.string().min(8),
+    checkedIn: z.boolean(),
+    hasRsvp: z.boolean(),
+    organizerId: z.string().optional(),
+    category: eventCategorySchema,
+    imageUrl: z.string().url().optional(),
+    timezone: z.string().min(1),
+    recurrence: eventRecurrenceSchema.optional(),
+    status: eventStatusSchema,
+    checkInCode: z.string().min(4),
+  })
+  .refine((event) => !event.endsAt || Date.parse(event.endsAt) >= Date.parse(event.startsAt), {
+    message: 'O encerramento deve ser posterior ao início',
+    path: ['endsAt'],
+  })
+  .refine((event) => Date.parse(event.updatedAt) >= Date.parse(event.createdAt), {
+    message: 'A atualização deve ser posterior à criação',
+    path: ['updatedAt'],
+  })
+
+export const paginatedItemsSchema = <T extends z.ZodTypeAny>(item: T) =>
+  z.object({ items: z.array(item), pagination: paginationMetaSchema })
+
+export const reportReasonSchema = z.enum([
+  'spam',
+  'violence',
+  'misinformation',
+  'privacy',
+  'other',
+])
+export const reportStatusSchema = z.enum(['open', 'resolved', 'dismissed'])
+
+export const contentReportSchema = z.object({
   id: z.string(),
-  title: z.string().min(3),
-  description: z.string(),
-  address: z.string(),
-  city: z.string(),
-  state: z.string().length(2),
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-  startsAt: z.string(),
-  endsAt: z.string().optional(),
-  capacity: z.number().int().positive(),
-  rsvpCount: z.number().int().min(0),
-  publicToken: z.string().min(8),
-  checkedIn: z.boolean(),
-  hasRsvp: z.boolean(),
+  targetType: z.enum(['post', 'comment']),
+  targetId: z.string(),
+  reporterId: z.string(),
+  reason: reportReasonSchema,
+  details: z.string().max(500).optional(),
+  status: reportStatusSchema,
+  createdAt: isoDateTimeSchema,
+  resolvedAt: isoDateTimeSchema.optional(),
+  resolvedBy: z.string().optional(),
+})
+
+export const auditEntrySchema = z.object({
+  id: z.string(),
+  actorId: z.string(),
+  actorName: z.string(),
+  action: z.string(),
+  targetType: z.string(),
+  targetId: z.string(),
+  createdAt: isoDateTimeSchema,
+  details: z.string().optional(),
+})
+
+export const eventAttendeeSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().email().optional(),
+  phone: z.string().optional(),
+  source: z.enum(['member', 'public']),
+  status: z.enum(['confirmed', 'cancelled']),
+  registeredAt: isoDateTimeSchema,
+  checkedInAt: isoDateTimeSchema.optional(),
+})
+
+export const notificationPreferencesSchema = z.object({
+  pushEnabled: z.boolean(),
+  updatedAt: isoDateTimeSchema,
+})
+
+export const memberProfileSchema = memberSummarySchema.extend({
+  joinedAt: isoDateTimeSchema,
+  contact: z.string().optional(),
+})
+
+export const adminMetricsSchema = z.object({
+  from: isoDateTimeSchema,
+  to: isoDateTimeSchema,
+  rsvpByDay: z.array(z.object({ date: z.string(), count: z.number().int().nonnegative() })),
+  memberGrowth: z.array(z.object({ date: z.string(), count: z.number().int().nonnegative() })),
+  postsByDay: z.array(z.object({ date: z.string(), count: z.number().int().nonnegative() })),
 })
 
 export const publicRsvpSchema = z.object({
@@ -77,16 +213,35 @@ export const publicRsvpSchema = z.object({
   name: z.string().min(3, 'Informe seu nome'),
   email: z.string().email('E-mail inválido'),
   phone: z.string().optional(),
-  createdAt: z.string(),
-  consentGivenAt: z.string(),
+  createdAt: isoDateTimeSchema,
+  consentGivenAt: isoDateTimeSchema,
   consentVersion: z.string().min(1),
+})
+
+export const geocodingResultSchema = z.object({
+  label: z.string().min(1),
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+})
+
+export const geocodingResultListSchema = z.array(geocodingResultSchema)
+
+export const rsvpSchema = z.object({
+  id: z.string().min(1),
+  eventId: z.string().min(1),
+  memberId: z.string().min(1),
+  status: z.enum(['confirmed', 'cancelled']),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema,
+  cancelledAt: isoDateTimeSchema.optional(),
+  checkedInAt: isoDateTimeSchema.optional(),
 })
 
 export const engagementEventSchema = z.object({
   id: z.string(),
   memberId: z.string(),
   type: engagementEventTypeSchema,
-  occurredAt: z.string(),
+  occurredAt: isoDateTimeSchema,
   quantity: z.number().int().positive().optional(),
   referenceId: z.string().optional(),
 })
@@ -119,12 +274,102 @@ export const publicRsvpFormSchema = z.object({
   phone: z.string().optional(),
   consent: z
     .boolean({
-      required_error: 'É necessário aceitar a política de privacidade',
-      invalid_type_error: 'É necessário aceitar a política de privacidade',
+      error: 'É necessário aceitar a política de privacidade',
     })
     .refine((value) => value, {
       message: 'É necessário aceitar a política de privacidade',
     }),
+})
+
+// ---------------------------------------------------------------------------
+// Formulários de autenticação (P1-07)
+// ---------------------------------------------------------------------------
+
+export const registerSchema = z
+  .object({
+    name: z.string().min(3, 'Informe o nome completo'),
+    email: z.string().email('Informe um e-mail válido'),
+    password: z.string().min(8, 'A senha precisa de ao menos 8 caracteres'),
+    confirmPassword: z.string(),
+    consent: z
+      .boolean({ error: 'É necessário aceitar a política de privacidade' })
+      .refine((value) => value, {
+        message: 'É necessário aceitar a política de privacidade',
+      }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'As senhas não conferem',
+    path: ['confirmPassword'],
+  })
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email('Informe um e-mail válido'),
+})
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(10, 'Token inválido'),
+    password: z.string().min(8, 'A senha precisa de ao menos 8 caracteres'),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'As senhas não conferem',
+    path: ['confirmPassword'],
+  })
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Informe a senha atual'),
+    password: z.string().min(8, 'A senha precisa de ao menos 8 caracteres'),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'As senhas não conferem',
+    path: ['confirmPassword'],
+  })
+
+// ---------------------------------------------------------------------------
+// Formulários de conteúdo (feed, eventos e moderação)
+// ---------------------------------------------------------------------------
+
+export const editPostSchema = z.object({
+  content: z.string().max(1000),
+  imageUrls: z.array(z.string().url()).max(4).optional(),
+})
+
+export const reportSchema = z.object({
+  reason: reportReasonSchema,
+  details: z.string().max(500).optional(),
+})
+
+export const eventFormSchema = z
+  .object({
+    title: z.string().min(3, 'Informe o título do evento'),
+    description: z.string().min(10, 'Descreva o evento'),
+    address: z.string().min(3, 'Informe o endereço'),
+    city: z.string().min(2, 'Informe a cidade'),
+    state: z.string().length(2, 'Use a sigla da UF (ex.: SP)'),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    startsAt: isoDateTimeSchema,
+    endsAt: isoDateTimeSchema.optional(),
+    capacity: z.number().int().positive(),
+    category: eventCategorySchema,
+    timezone: z.string().min(1),
+    imageUrl: z.string().url().optional(),
+    recurrence: eventRecurrenceSchema.optional(),
+  })
+  .refine((data) => !data.endsAt || Date.parse(data.endsAt) >= Date.parse(data.startsAt), {
+    message: 'O encerramento deve ser posterior ao início',
+    path: ['endsAt'],
+  })
+
+export const avatarSchema = z.object({
+  avatarUrl: z.string().url('Informe uma URL válida').optional(),
+})
+
+export const memberRoleUpdateSchema = z.object({
+  role: memberRoleSchema,
 })
 
 export type MemberSchema = z.infer<typeof memberSchema>
@@ -133,3 +378,10 @@ export type EventSchema = z.infer<typeof eventSchema>
 export type LoginSchema = z.infer<typeof loginSchema>
 export type OnboardingSchema = z.infer<typeof onboardingSchema>
 export type PublicRsvpFormSchema = z.infer<typeof publicRsvpFormSchema>
+export type RegisterSchema = z.infer<typeof registerSchema>
+export type ForgotPasswordSchema = z.infer<typeof forgotPasswordSchema>
+export type ResetPasswordSchema = z.infer<typeof resetPasswordSchema>
+export type ChangePasswordSchema = z.infer<typeof changePasswordSchema>
+export type EditPostSchema = z.infer<typeof editPostSchema>
+export type ReportSchema = z.infer<typeof reportSchema>
+export type EventFormSchema = z.infer<typeof eventFormSchema>

@@ -22,6 +22,46 @@ export interface Member {
   onboardingCompleted: boolean
 }
 
+/**
+ * Projeção pública de um militante. Omite dados de contato, onboarding e
+ * coordenadas para que listagens e o feed não recebam campos desnecessários.
+ */
+export interface MemberSummary {
+  id: string
+  name: string
+  role: MemberRole
+  city: string
+  state: string
+  avatarUrl?: string
+  mapPrecision: MapPrecision
+  engagementPoints: number
+  bio?: string
+}
+
+export interface PaginationMeta {
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+}
+
+export interface PaginatedResponse<T> {
+  items: T[]
+  pagination: PaginationMeta
+}
+
+export interface MemberCityFacet {
+  city: string
+  state: string
+  count: number
+}
+
+export interface DirectoryMembersResponse extends PaginatedResponse<MemberSummary> {
+  facets: {
+    cities: MemberCityFacet[]
+  }
+}
+
 // Militante já com a localização tratada para exibição pública no mapa.
 export interface MapMember extends Member {
   coordinatesObfuscated: boolean
@@ -34,6 +74,9 @@ export interface PostComment {
   createdAt: string
 }
 
+// Moderação: conteúdo removido pelo admin continua no banco, mas some do feed.
+export type ContentStatus = 'published' | 'removed'
+
 export interface Post {
   id: string
   authorId: string
@@ -43,6 +86,20 @@ export interface Post {
   likedByMe: boolean
   comments: PostComment[]
   createdAt: string
+  updatedAt: string
+  // Metadados de edição e moderação (P1-01/P2-05).
+  editedAt?: string
+  status: ContentStatus
+  reportsCount: number
+}
+
+export type EventCategory = 'assembleia' | 'panfletagem' | 'formacao' | 'ato' | 'outro'
+
+export type EventStatus = 'scheduled' | 'cancelled'
+
+export interface EventRecurrence {
+  frequency: 'weekly' | 'biweekly' | 'monthly'
+  until?: string
 }
 
 export interface Event {
@@ -56,11 +113,22 @@ export interface Event {
   lng: number
   startsAt: string
   endsAt?: string
+  createdAt: string
+  updatedAt: string
   capacity: number
   rsvpCount: number
   publicToken: string
   checkedIn: boolean
   hasRsvp: boolean
+  // Campos operacionais do evento (P2-05).
+  organizerId?: string
+  category: EventCategory
+  imageUrl?: string
+  timezone: string
+  recurrence?: EventRecurrence
+  status: EventStatus
+  /** Código curto usado no check-in por QR code. */
+  checkInCode: string
 }
 
 export interface PublicRsvp {
@@ -75,10 +143,17 @@ export interface PublicRsvp {
   consentVersion: string
 }
 
+export type RsvpStatus = 'confirmed' | 'cancelled'
+
 export interface Rsvp {
+  id: string
   eventId: string
   memberId: string
+  status: RsvpStatus
   createdAt: string
+  updatedAt: string
+  cancelledAt?: string
+  checkedInAt?: string
 }
 
 export type EngagementEventType = 'check-in' | 'rsvp' | 'post' | 'interaction' | 'no-show'
@@ -146,4 +221,85 @@ export interface AdminSummary {
   topMilitants: Array<{ member: Member; points: number; level: EngagementLevel }>
   postsByAuthor: Array<{ name: string; posts: number }>
   membersByLevel: Array<{ level: string; count: number; color: string }>
+}
+
+/** Página de uma coleção paginada (posts, eventos, membros). */
+export interface PaginatedItems<T> {
+  items: T[]
+  pagination: PaginationMeta
+}
+
+/** Detalhe público de um militante, exibido no diretório e no popup do mapa. */
+export interface MemberProfile extends MemberSummary {
+  bio?: string
+  joinedAt: string
+  /** Canal de contato publicado pelo próprio militante (opcional). */
+  contact?: string
+}
+
+/** Denúncia de conteúdo (post ou comentário) feita por um usuário. */
+export type ReportReason = 'spam' | 'violence' | 'misinformation' | 'privacy' | 'other'
+
+export type ReportStatus = 'open' | 'resolved' | 'dismissed'
+
+export interface ContentReport {
+  id: string
+  targetType: 'post' | 'comment'
+  targetId: string
+  reporterId: string
+  reason: ReportReason
+  details?: string
+  status: ReportStatus
+  createdAt: string
+  resolvedAt?: string
+  resolvedBy?: string
+}
+
+/** Registro de auditoria das ações administrativas sensíveis. */
+export interface AuditEntry {
+  id: string
+  actorId: string
+  actorName: string
+  action: string
+  targetType: string
+  targetId: string
+  createdAt: string
+  details?: string
+}
+
+/** Convite listado na gestão da lista de inscritos de um evento. */
+export interface EventAttendee {
+  id: string
+  name: string
+  email?: string
+  phone?: string
+  source: 'member' | 'public'
+  status: 'confirmed' | 'cancelled'
+  registeredAt: string
+  checkedInAt?: string
+}
+
+/** Preferências de notificação do usuário (LGPD:_push pode ser desativado). */
+export interface NotificationPreferences {
+  pushEnabled: boolean
+  updatedAt: string
+}
+
+/** Dados exportados pelo titular (portabilidade LGPD). */
+export interface PersonalDataExport {
+  generatedAt: string
+  member: Member
+  posts: Post[]
+  events: Event[]
+  rsvps: Rsvp[]
+  engagement: EngagementEvent[]
+}
+
+/** Métricas do painel admin com filtro de período. */
+export interface AdminMetrics {
+  from: string
+  to: string
+  rsvpByDay: Array<{ date: string; count: number }>
+  memberGrowth: Array<{ date: string; count: number }>
+  postsByDay: Array<{ date: string; count: number }>
 }

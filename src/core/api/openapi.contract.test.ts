@@ -88,6 +88,19 @@ describe('contrato OpenAPI (P0-01)', () => {
     }
   })
 
+  it('documenta paginação e MemberSummary no diretório', () => {
+    const directory = openApi.paths['/members']?.get
+    const parameterNames = (directory?.parameters ?? []).map((parameter) => parameter.name)
+
+    expect(directory).toBeDefined()
+    expect(parameterNames).toEqual(
+      expect.arrayContaining(['page', 'pageSize', 'q', 'city', 'role']),
+    )
+    expect(openApi.components.schemas.MemberSummary).toBeDefined()
+    expect(openApi.components.schemas.PaginationMeta).toBeDefined()
+    expect(openApi.components.schemas.DirectoryMembersResponse).toBeDefined()
+  })
+
   it('marca explicitamente os endpoints públicos', () => {
     const anonymousOperations: Array<[string, string, Operation]> = []
     for (const [path, operations] of Object.entries(openApi.paths)) {

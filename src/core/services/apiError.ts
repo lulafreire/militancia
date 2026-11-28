@@ -1,5 +1,5 @@
-import axios from 'axios'
 import i18n from '@/core/i18n'
+import { isHttpError } from '@/core/services/httpError'
 
 interface ApiErrorPayload {
   message?: string
@@ -7,14 +7,23 @@ interface ApiErrorPayload {
   error?: string
 }
 
+interface ErrorResponseLike {
+  status?: number
+  data?: unknown
+}
+
+/** Lê `error.response` de qualquer erro que carregue a resposta do servidor. */
+function readErrorResponse(error: unknown): ErrorResponseLike | undefined {
+  if (typeof error !== 'object' || error === null || !('response' in error)) return undefined
+  const response = (error as { response?: unknown }).response
+  if (typeof response !== 'object' || response === null) return undefined
+  return response as ErrorResponseLike
+}
+
 // Status HTTP do erro (undefined em erros de rede/sem resposta).
 export function getErrorStatus(error: unknown): number | undefined {
-  if (axios.isAxiosError(error)) return error.response?.status
-  if (typeof error === 'object' && error !== null && 'response' in error) {
-    const response = (error as { response?: { status?: number } }).response
-    return typeof response?.status === 'number' ? response.status : undefined
-  }
-  return undefined
+  const status = readErrorResponse(error)?.status
+  return typeof status === 'number' ? status : undefined
 }
 
 // Erro de autenticação/autorização (401/403).
@@ -25,11 +34,11 @@ export function isUnauthorizedError(error: unknown): boolean {
 
 // Mensagem enviada pelo backend (quando existir).
 export function getServerMessage(error: unknown): string | undefined {
-  if (!axios.isAxiosError(error)) return undefined
-  const data = error.response?.data as ApiErrorPayload | string | undefined
+  const data = readErrorResponse(error)?.data
   if (typeof data === 'string') return data.trim() || undefined
   if (data && typeof data === 'object') {
-    return data.message?.trim() || data.detail?.trim() || data.error?.trim() || undefined
+    const payload = data as ApiErrorPayload
+    return payload.message?.trim() || payload.detail?.trim() || payload.error?.trim() || undefined
   }
   return undefined
 }
@@ -56,7 +65,7 @@ export function getApiErrorMessage(error: unknown, fallbackKey = 'common.error')
       break
   }
 
-  if (axios.isAxiosError(error) && !error.response) return i18n.t('errors.network')
+  if (isHttpError(error) && !error.response) return i18n.t('errors.network')
   const status = getErrorStatus(error)
   if (status && status >= 500) return i18n.t('errors.server')
   return i18n.t(fallbackKey)

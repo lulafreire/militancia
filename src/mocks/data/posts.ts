@@ -5,7 +5,10 @@ function hoursAgo(hours: number): string {
 }
 
 // Publicações de exemplo do feed (12).
-export const postsSeed: Post[] = [
+// `status` e `reportsCount` refletem o estado de moderação de cada publicação.
+export type PostSeed = Post
+
+export const postsSeed: PostSeed[] = [
   {
     id: 'p1',
     authorId: 'm1',
@@ -28,6 +31,9 @@ export const postsSeed: Post[] = [
       },
     ],
     createdAt: hoursAgo(32),
+    updatedAt: hoursAgo(32),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p2',
@@ -37,6 +43,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(26),
+    updatedAt: hoursAgo(26),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p3',
@@ -54,6 +63,9 @@ export const postsSeed: Post[] = [
       },
     ],
     createdAt: hoursAgo(22),
+    updatedAt: hoursAgo(22),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p4',
@@ -64,6 +76,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(20),
+    updatedAt: hoursAgo(20),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p5',
@@ -74,6 +89,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(16),
+    updatedAt: hoursAgo(16),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p6',
@@ -84,6 +102,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(13),
+    updatedAt: hoursAgo(13),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p7',
@@ -101,6 +122,9 @@ export const postsSeed: Post[] = [
       },
     ],
     createdAt: hoursAgo(11),
+    updatedAt: hoursAgo(11),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p8',
@@ -110,6 +134,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(8),
+    updatedAt: hoursAgo(8),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p9',
@@ -120,6 +147,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(6),
+    updatedAt: hoursAgo(6),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p10',
@@ -129,6 +159,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(4),
+    updatedAt: hoursAgo(4),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p11',
@@ -139,6 +172,9 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(2),
+    updatedAt: hoursAgo(2),
+    status: 'published',
+    reportsCount: 0,
   },
   {
     id: 'p12',
@@ -149,5 +185,8 @@ export const postsSeed: Post[] = [
     likedByMe: false,
     comments: [],
     createdAt: hoursAgo(1),
+    updatedAt: hoursAgo(1),
+    status: 'published',
+    reportsCount: 0,
   },
 ]

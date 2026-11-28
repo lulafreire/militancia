@@ -9,7 +9,6 @@ interface MockEnv {
   VITE_API_BASE_URL?: string
   MODE?: string
 }
-
 // Mocks são o padrão quando não há backend configurado (demo/preview), em dev e em testes.
 // VITE_USE_MOCKS tem precedência explícita em dev/produção: true força mocks; false força API real.
 // Testes sempre usam mocks para não depender de um backend local.
@@ -37,6 +36,13 @@ export const envSchema = z
     VITE_TILE_PROVIDER: z.preprocess(normalizeEnvValue, z.enum(['osm', 'maptiler']).optional()),
     VITE_MAPTILER_KEY: z.preprocess(normalizeEnvValue, z.string().optional()),
     VITE_VAPID_PUBLIC_KEY: z.preprocess(normalizeEnvValue, z.string().optional()),
+    VITE_SENTRY_DSN: z.preprocess(normalizeEnvValue, z.string().optional()),
+    VITE_SENTRY_ENVIRONMENT: z.preprocess(normalizeEnvValue, z.string().optional()),
+    VITE_SENTRY_TRACES_SAMPLE_RATE: z.preprocess(
+      normalizeEnvValue,
+      z.coerce.number().min(0).max(1).optional(),
+    ),
+    VITE_SITE_URL: z.preprocess(normalizeEnvValue, z.string().url().optional()),
   })
   .superRefine((value, ctx) => {
     if (value.VITE_TILE_PROVIDER === 'maptiler' && !value.VITE_MAPTILER_KEY) {
@@ -107,8 +113,20 @@ export const appConfig = {
   geolocation: {
     defaultTimeoutMs: 10_000,
   },
+  geocoding: {
+    cacheTtlMs: 5 * 60 * 1000,
+    maxCachedQueries: 50,
+    minRequestIntervalMs: 1_000,
+  },
   push: {
     vapidPublicKey: env.VITE_VAPID_PUBLIC_KEY ?? '',
+  },
+  observability: {
+    sentryDsn: env.VITE_SENTRY_DSN ?? '',
+    sentryEnvironment: env.VITE_SENTRY_ENVIRONMENT ?? env.MODE ?? 'production',
+    sentryTracesSampleRate: env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? 0,
+    /** URLs canônicas usadas em sitemap.xml, robots.txt e Open Graph. */
+    siteUrl: (env.VITE_SITE_URL ?? 'https://militancia.example.org').replace(/\/$/, ''),
   },
   share: {
     siteName: 'Militância Conectada',

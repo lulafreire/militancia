@@ -25,6 +25,11 @@ test('login, mapa com marcadores e confirmação de presença', async ({ page })
 
   await page.getByRole('button', { name: 'Confirmar presença' }).click()
   await expect(page.getByText('Presença confirmada').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Cancelar presença' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Cancelar presença?')
+  await page.getByRole('button', { name: 'Sim, cancelar presença' }).click()
+  await expect(page.getByText('Presença cancelada').first()).toBeVisible()
 })
 
 test('publica foto junto com texto no feed', async ({ page }) => {
@@ -46,6 +51,24 @@ test('publica foto junto com texto no feed', async ({ page }) => {
 
   await expect(page.getByTestId('post-image').first()).toBeVisible()
   await expect(page.getByText('Foto do ato de hoje ✊')).toBeVisible()
+})
+
+test('diretório pagina a projeção pública dos militantes', async ({ page }) => {
+  await page.goto('/login')
+
+  await page.getByLabel('E-mail').fill('ana.souza@militancia.org')
+  await page.getByLabel('Senha').fill('demo123')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+
+  await page.getByRole('link', { name: 'Diretório' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Diretório de militantes' })).toBeVisible({
+    timeout: 15_000,
+  })
+  await expect(page.getByText('Ana Souza')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Ir para a página 2' }).click()
+  await expect(page.getByText('Mariana Ribeiro')).toBeVisible()
+  await expect(page.getByText('Ana Souza')).toBeHidden()
 })
 
 test('link público de RSVP funciona sem login', async ({ page }) => {

@@ -1,8 +1,8 @@
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AxiosError, type AxiosResponse } from 'axios'
 import { SessionRevalidation } from '@/core/components/SessionRevalidation'
 import { fetchProfile } from '@/core/services/auth.service'
+import { HttpError } from '@/core/services/httpError'
 import { useAuthStore } from '@/core/stores/auth.store'
 import { membersSeed } from '@/mocks/data/members'
 
@@ -12,9 +12,11 @@ vi.mock('@/core/services/auth.service', () => ({
 
 const member = membersSeed[0]
 
-function unauthorizedError(): AxiosError {
-  const response = { status: 401, data: {}, headers: {} } as unknown as AxiosResponse
-  return new AxiosError('unauthorized', 'ERR_BAD_REQUEST', undefined, undefined, response)
+function unauthorizedError(): HttpError {
+  return new HttpError('unauthorized', {
+    code: 'ERR_BAD_REQUEST',
+    response: { status: 401, statusText: 'Unauthorized', data: {}, headers: {} },
+  })
 }
 
 describe('SessionRevalidation', () => {
@@ -51,7 +53,7 @@ describe('SessionRevalidation', () => {
   })
 
   it('mantém a sessão quando o erro é de rede', async () => {
-    vi.mocked(fetchProfile).mockRejectedValue(new AxiosError('sem rede', 'ERR_NETWORK'))
+    vi.mocked(fetchProfile).mockRejectedValue(new HttpError('sem rede', { code: 'ERR_NETWORK' }))
     useAuthStore.getState().setSession({ token: 'token-1', member })
 
     render(<SessionRevalidation />)

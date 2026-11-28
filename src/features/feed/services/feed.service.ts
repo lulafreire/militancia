@@ -1,19 +1,48 @@
 import { appConfig } from '@/core/config/appConfig'
 import { apiClient, delay } from '@/core/services/api.client'
-import { postSchema } from '@/core/schemas'
-import { z } from 'zod'
-import type { Post } from '@/core/types/domain'
-import { mockDb } from '@/mocks/db'
+import { uploadImage } from '@/core/services/mediaStorage.service'
+import { contentReportSchema, paginatedItemsSchema, postSchema } from '@/core/schemas'
+import type { ContentReport, PaginatedItems, Post, ReportReason } from '@/core/types/domain'
+import { loadMockDb } from '@/mocks/loadMockDb'
 
-const postListSchema = z.array(postSchema)
+const feedPageSchema = paginatedItemsSchema(postSchema)
+const reportSchema = contentReportSchema
 
+export interface FeedPageQuery {
+  page?: number
+  pageSize?: number
+}
+
+export const DEFAULT_FEED_PAGE_SIZE = 8
+
+/** Feed paginado (consumido pelo `useInfiniteQuery`). */
+export async function fetchFeedPage(
+  memberId: string,
+  query: FeedPageQuery = {},
+): Promise<PaginatedItems<Post>> {
+  if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
+    await delay(180)
+    return mockDb.listPostsPage(memberId, query)
+  }
+  const { data } = await apiClient.get('/posts', {
+    params: {
+      page: query.page ?? 1,
+      pageSize: query.pageSize ?? DEFAULT_FEED_PAGE_SIZE,
+    },
+  })
+  return feedPageSchema.parse(data)
+}
+
+/** Feed completo (usado por testes e integrações que não paginam). */
 export async function fetchFeed(memberId: string): Promise<Post[]> {
   if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
     await delay(180)
     return mockDb.listPosts(memberId)
   }
-  const { data } = await apiClient.get('/posts')
-  return postListSchema.parse(data)
+  const { data } = await apiClient.get('/posts', { params: { page: 1, pageSize: 50 } })
+  return feedPageSchema.parse(data).items
 }
 
 export interface CreatePostInput {
@@ -23,17 +52,17 @@ export interface CreatePostInput {
 
 export async function createPost(memberId: string, input: CreatePostInput): Promise<Post> {
   if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
     await delay(220)
     return mockDb.createPost(memberId, input)
   }
-  // TODO(P0-01): em produção, enviar os arquivos para um endpoint de upload/storage
-  // e persistir apenas as URLs públicas no post.
   const { data } = await apiClient.post('/posts', input)
   return postSchema.parse(data)
 }
 
 export async function toggleLike(postId: string, memberId: string): Promise<Post> {
   if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
     await delay(120)
     return mockDb.toggleLike(postId, memberId)
   }
@@ -43,9 +72,72 @@ export async function toggleLike(postId: string, memberId: string): Promise<Post
 
 export async function addComment(postId: string, memberId: string, content: string): Promise<Post> {
   if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
     await delay(160)
     return mockDb.addComment(postId, memberId, content)
   }
   const { data } = await apiClient.post(`/posts/${postId}/comments`, { content })
   return postSchema.parse(data)
+}
+
+/** Edita uma publicação (apenas o autor). */
+export async function updatePost(
+  postId: string,
+  memberId: string,
+  input: { content: string; imageUrls?: string[] },
+): Promise<Post> {
+  if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
+    await delay(180)
+    return mockDb.updatePost(postId, memberId, input)
+  }
+  const { data } = await apiClient.put(`/posts/${postId}`, input)
+  return postSchema.parse(data)
+}
+
+/** Exclui (soft delete) uma publicação (apenas o autor). */
+export async function deletePost(postId: string, memberId: string): Promise<void> {
+  if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
+    await delay(160)
+    mockDb.deletePost(postId, memberId)
+    return
+  }
+  await apiClient.delete(`/posts/${postId}`)
+}
+
+/** Registra uma denúncia de conteúdo. */
+export async function reportPost(
+  postId: string,
+  memberId: string,
+  input: { reason: ReportReason; details?: string },
+): Promise<ContentReport> {
+  if (appConfig.useMocks) {
+    const mockDb = await loadMockDb()
+    await delay(140)
+    return mockDb.reportContent({
+      targetType: 'post',
+      targetId: postId,
+      reporterId: memberId,
+      reason: input.reason,
+      ...(input.details ? { details: input.details } : {}),
+    })
+  }
+  const { data } = await apiClient.post(`/posts/${postId}/reports`, input)
+  return reportSchema.parse(data)
+}
+
+/**
+ * Envia as fotos do post para o storage.
+ * Na API real usa `POST /media`; no mock persiste no IndexedDB do navegador,
+ * de modo que a foto continua disponível depois de recarregar a página.
+ */
+export async function uploadPostImages(
+  dataUrls: string[],
+): Promise<string[]> {
+  const urls: string[] = []
+  for (const dataUrl of dataUrls) {
+    urls.push(await uploadImage(dataUrl))
+  }
+  return urls
 }

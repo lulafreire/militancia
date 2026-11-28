@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Militância Conectada API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "summary": "Contrato HTTP da API do Militância Conectada.",
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
@@ -16,12 +16,14 @@
     { "url": "http://localhost:8080/api", "description": "Desenvolvimento local" }
   ],
   "tags": [
-    { "name": "auth", "description": "Sessão, login e renovação de token" },
-    { "name": "members", "description": "Militantes, perfil, mapa e engajamento" },
-    { "name": "posts", "description": "Feed de publicações" },
-    { "name": "events", "description": "Eventos, RSVP e check-in" },
+    { "name": "auth", "description": "Sessão, cadastro, login e renovação de token" },
+    { "name": "members", "description": "Militantes, perfil, mapa, LGPD e engajamento" },
+    { "name": "media", "description": "Upload de imagens (feed e avatares)" },
+    { "name": "geocode", "description": "Busca de endereços por proxy com cache e rate limit" },
+    { "name": "posts", "description": "Feed de publicações, edição, exclusão e denúncias" },
+    { "name": "events", "description": "Eventos, RSVP, check-in e gestão de eventos" },
     { "name": "public", "description": "Endpoints públicos (sem autenticação)" },
-    { "name": "admin", "description": "Painel administrativo" },
+    { "name": "admin", "description": "Painel administrativo, moderação, métricas e auditoria" },
     { "name": "push", "description": "Assinaturas de Web Push" }
   ],
   "security": [{ "bearerAuth": [] }],
@@ -99,11 +101,104 @@
         }
       }
     },
+    "/auth/register": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Cadastra um novo militante.",
+        "security": [],
+        "description": "Exige consentimento explícito com a política de privacidade (LGPD). O backend deve enviar e-mail de confirmação e aplicar rate limit por e-mail/IP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/RegisterInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Conta criada e sessão iniciada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Session" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/password-reset": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Solicita a recuperação de senha.",
+        "security": [],
+        "description": "A resposta é neutra: não revela se o e-mail está cadastrado. O token tem uso único e prazo curto de validade.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PasswordResetRequestInput" } }
+          }
+        },
+        "responses": {
+          "202": { "description": "Solicitação aceita (resposta neutra)." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/password-reset/confirm": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Define a nova senha a partir do token de recuperação.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PasswordResetConfirmInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Senha redefinida." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Confirma o e-mail do cadastro.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/VerifyEmailInput" } }
+          }
+        },
+        "responses": {
+          "204": { "description": "E-mail confirmado." },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
     "/members": {
       "get": {
         "tags": ["members"],
-        "summary": "Lista o diretório de militantes.",
+        "summary": "Lista o diretório paginado de militantes com projeção pública resumida.",
         "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 12 }
+          },
           {
             "name": "city",
             "in": "query",
@@ -125,10 +220,10 @@
         ],
         "responses": {
           "200": {
-            "description": "Lista de militantes.",
+            "description": "Página do diretório com projeção pública resumida e metadados de paginação.",
             "content": {
               "application/json": {
-                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Member" } }
+                "schema": { "$ref": "#/components/schemas/DirectoryMembersResponse" }
               }
             }
           },
@@ -173,6 +268,31 @@
         }
       }
     },
+    "/members/{memberId}": {
+      "get": {
+        "tags": ["members"],
+        "summary": "Detalhe público de um militante.",
+        "description": "Projeção pública (sem e-mail, onboarding ou coordenadas exatas).",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil público do militante.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MemberProfile" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/members/me": {
       "put": {
         "tags": ["members"],
@@ -191,6 +311,15 @@
             }
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "tags": ["members"],
+        "summary": "Exclui a conta e os dados pessoais do titular (LGPD).",
+        "description": "O backend deve anonimizar o conteúdo publicado e revogar sessões e assinaturas push.",
+        "responses": {
+          "204": { "description": "Conta excluída." },
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
       }
@@ -215,16 +344,201 @@
         }
       }
     },
+    "/members/me/avatar": {
+      "post": {
+        "tags": ["members", "media"],
+        "summary": "Envia (ou troca) a foto de perfil do militante logado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AvatarUploadInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Militante com o avatar atualizado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Member" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" }
+        }
+      },
+      "delete": {
+        "tags": ["members"],
+        "summary": "Remove a foto de perfil do militante logado.",
+        "responses": {
+          "200": {
+            "description": "Militante sem avatar.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Member" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/members/me/password": {
+      "post": {
+        "tags": ["members"],
+        "summary": "Troca a senha do militante logado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ChangePasswordInput" } }
+          }
+        },
+        "responses": {
+          "204": { "description": "Senha alterada." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/members/me/export": {
+      "get": {
+        "tags": ["members"],
+        "summary": "Exporta os dados pessoais do titular (portabilidade LGPD).",
+        "responses": {
+          "200": {
+            "description": "Pacote com os dados do titular.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PersonalDataExport" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/members/me/notification-preferences": {
+      "get": {
+        "tags": ["members"],
+        "summary": "Lê as preferências de notificação do militante logado.",
+        "responses": {
+          "200": {
+            "description": "Preferências atuais.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotificationPreferences" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "put": {
+        "tags": ["members"],
+        "summary": "Atualiza as preferências de notificação do militante logado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NotificationPreferencesInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preferências atualizadas.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotificationPreferences" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/media": {
+      "post": {
+        "tags": ["media"],
+        "summary": "Envia uma imagem e devolve a URL pública.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/MediaUploadInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Imagem armazenada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MediaUploadResponse" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" }
+        }
+      }
+    },
+    "/geocode/search": {
+      "get": {
+        "tags": ["geocode"],
+        "summary": "Busca endereços por uma consulta explícita.",
+        "description": "O backend deve aplicar cache compartilhado, rate limit, User-Agent do provedor e a política de uso. O browser não consulta provedores externos diretamente.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "minLength": 3 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados geocodificados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/GeocodingResult" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
     "/posts": {
       "get": {
         "tags": ["posts"],
-        "summary": "Lista o feed de publicações.",
+        "summary": "Lista o feed de publicações (paginado).",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 8 }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Publicações do feed.",
+            "description": "Página do feed.",
             "content": {
               "application/json": {
-                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Post" } }
+                "schema": { "$ref": "#/components/schemas/PostPageResponse" }
               }
             }
           },
@@ -249,6 +563,57 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/posts/{postId}": {
+      "put": {
+        "tags": ["posts"],
+        "summary": "Edita uma publicação (apenas o autor).",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/EditPostInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Publicação editada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Post" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["posts"],
+        "summary": "Exclui uma publicação (apenas o autor).",
+        "description": "Remoção lógica: o conteúdo sai do feed, mas permanece disponível para a moderação.",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Publicação removida do feed." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
@@ -307,20 +672,111 @@
         }
       }
     },
+    "/posts/{postId}/reports": {
+      "post": {
+        "tags": ["posts"],
+        "summary": "Registra uma denúncia sobre a publicação.",
+        "description": "A denúncia entra na fila de moderação e incrementa o contador de denúncias do post.",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReportInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Denúncia registrada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ContentReport" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/events": {
       "get": {
         "tags": ["events"],
-        "summary": "Lista os eventos com o estado de RSVP/check-in do usuário logado.",
+        "summary": "Lista os eventos com filtros e paginação.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 12 }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "description": "Busca livre por título, descrição, cidade ou endereço." }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["upcoming", "past", "all"] }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/EventCategory" }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Eventos.",
+            "description": "Página de eventos.",
             "content": {
               "application/json": {
-                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Event" } }
+                "schema": { "$ref": "#/components/schemas/EventPageResponse" }
               }
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["events"],
+        "summary": "Cria um evento (organização/admin).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/EventInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Evento criado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
         }
       }
     },
@@ -346,13 +802,99 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
+      },
+      "put": {
+        "tags": ["events"],
+        "summary": "Atualiza um evento (organização/admin).",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/EventInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evento atualizado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/events/{eventId}/cancellation": {
+      "post": {
+        "tags": ["events"],
+        "summary": "Cancela um evento (organização/admin).",
+        "description": "O cancelamento é irreversível para os participantes e fica registrado na auditoria.",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evento cancelado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/events/{eventId}/attendees": {
+      "get": {
+        "tags": ["events"],
+        "summary": "Lista os inscritos do evento (organização/admin).",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inscritos confirmados e cancelados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/EventAttendee" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
       }
     },
     "/events/{eventId}/rsvps": {
       "post": {
         "tags": ["events"],
-        "summary": "Confirma ou cancela a presença do militante logado.",
-        "description": "Cancelar não estorna os pontos já concedidos. A capacidade deve ser garantida de forma atômica.",
+        "summary": "Confirma a presença do militante logado de forma idempotente.",
+        "description": "A confirmação não duplica pontos em novas tentativas. A capacidade deve ser garantida de forma atômica.",
         "parameters": [
           {
             "name": "eventId",
@@ -372,13 +914,11 @@
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/Conflict" }
         }
-      }
-    },
-    "/events/{eventId}/check-ins": {
-      "post": {
+      },
+      "delete": {
         "tags": ["events"],
-        "summary": "Registra o check-in do militante logado.",
-        "description": "Exige RSVP confirmado e que o instante atual esteja na janela do evento (de 1h antes do início até o fim).",
+        "summary": "Cancela a presença do militante logado de forma idempotente.",
+        "description": "O cancelamento preserva o histórico e não estorna os pontos já concedidos.",
         "parameters": [
           {
             "name": "eventId",
@@ -394,6 +934,38 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
             }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/events/{eventId}/check-ins": {
+      "post": {
+        "tags": ["events"],
+        "summary": "Registra o check-in do militante logado.",
+        "description": "Exige RSVP confirmado e que o instante atual esteja na janela do evento (de 1h antes do início até o fim). O corpo pode trazer o `code` lido do QR code do evento.",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CheckInInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Evento atualizado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Event" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/Conflict" }
@@ -468,6 +1040,215 @@
             "description": "Indicadores do painel.",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/AdminSummary" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/members": {
+      "get": {
+        "tags": ["admin"],
+        "summary": "Lista paginada de militantes para gestão de papéis.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "default": 1 }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/MemberRole" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de militantes.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AdminMembersResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/members/{memberId}/role": {
+      "patch": {
+        "tags": ["admin"],
+        "summary": "Altera o papel de um militante.",
+        "description": "Alteração sensível: o backend deve registrar a ação na auditoria.",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/MemberRoleUpdateInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Militante com o novo papel.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MemberSummary" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/reports": {
+      "get": {
+        "tags": ["admin"],
+        "summary": "Lista as denúncias de conteúdo.",
+        "responses": {
+          "200": {
+            "description": "Denúncias registradas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ContentReport" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/reports/{reportId}": {
+      "patch": {
+        "tags": ["admin"],
+        "summary": "Resolve (ou descarta) uma denúncia.",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ReportStatusUpdateInput" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Denúncia atualizada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ContentReport" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/posts/{postId}/moderation": {
+      "post": {
+        "tags": ["admin"],
+        "summary": "Remove ou restaura uma publicação.",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ModerationInput" } }
+          }
+        },
+        "responses": {
+          "204": { "description": "Publicação moderada." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/metrics": {
+      "get": {
+        "tags": ["admin"],
+        "summary": "Métricas temporais do painel (RSVP, crescimento e publicações por dia).",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date-time" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date-time" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Séries do período solicitado.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AdminMetrics" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/audit": {
+      "get": {
+        "tags": ["admin"],
+        "summary": "Registro de auditoria das ações administrativas.",
+        "responses": {
+          "200": {
+            "description": "Entradas de auditoria (mais recentes primeiro).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/AuditEntry" }
+                }
+              }
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
@@ -561,6 +1342,24 @@
         "content": {
           "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
         }
+      },
+      "PayloadTooLarge": {
+        "description": "Arquivo acima do limite permitido.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "Tipo de mídia não suportado.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Provedor de geocodificação temporariamente indisponível.",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+        }
       }
     },
     "schemas": {
@@ -579,6 +1378,26 @@
       "MapPrecision": {
         "type": "string",
         "enum": ["exact", "approx", "district"]
+      },
+      "ContentStatus": {
+        "type": "string",
+        "enum": ["published", "removed"]
+      },
+      "EventCategory": {
+        "type": "string",
+        "enum": ["assembleia", "panfletagem", "formacao", "ato", "outro"]
+      },
+      "EventStatus": {
+        "type": "string",
+        "enum": ["scheduled", "cancelled"]
+      },
+      "ReportReason": {
+        "type": "string",
+        "enum": ["spam", "violence", "misinformation", "privacy", "other"]
+      },
+      "ReportStatus": {
+        "type": "string",
+        "enum": ["open", "resolved", "dismissed"]
       },
       "Member": {
         "type": "object",
@@ -613,6 +1432,89 @@
           "onboardingCompleted": { "type": "boolean" }
         }
       },
+      "MemberSummary": {
+        "type": "object",
+        "description": "Projeção pública de um militante, sem contato, onboarding ou coordenadas.",
+        "required": ["id", "name", "role", "city", "state", "mapPrecision", "engagementPoints"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "role": { "$ref": "#/components/schemas/MemberRole" },
+          "city": { "type": "string" },
+          "state": { "type": "string", "minLength": 2, "maxLength": 2 },
+          "avatarUrl": { "type": "string", "format": "uri" },
+          "mapPrecision": { "$ref": "#/components/schemas/MapPrecision" },
+          "engagementPoints": { "type": "integer", "minimum": 0 },
+          "bio": { "type": "string", "maxLength": 280 }
+        }
+      },
+      "MemberProfile": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberSummary" },
+          {
+            "type": "object",
+            "required": ["joinedAt"],
+            "properties": {
+              "joinedAt": { "type": "string", "format": "date-time" },
+              "contact": {
+                "type": "string",
+                "description": "Canal de contato publicado pelo próprio militante."
+              }
+            }
+          }
+        ]
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "required": ["page", "pageSize", "total", "totalPages"],
+        "properties": {
+          "page": { "type": "integer", "minimum": 1 },
+          "pageSize": { "type": "integer", "minimum": 1 },
+          "total": { "type": "integer", "minimum": 0 },
+          "totalPages": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "MemberCityFacet": {
+        "type": "object",
+        "required": ["city", "state", "count"],
+        "properties": {
+          "city": { "type": "string" },
+          "state": { "type": "string", "minLength": 2, "maxLength": 2 },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "DirectoryMembersResponse": {
+        "type": "object",
+        "required": ["items", "pagination", "facets"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MemberSummary" }
+          },
+          "pagination": { "$ref": "#/components/schemas/PaginationMeta" },
+          "facets": {
+            "type": "object",
+            "required": ["cities"],
+            "properties": {
+              "cities": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/MemberCityFacet" }
+              }
+            }
+          }
+        }
+      },
+      "AdminMembersResponse": {
+        "type": "object",
+        "required": ["items", "pagination"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MemberSummary" }
+          },
+          "pagination": { "$ref": "#/components/schemas/PaginationMeta" }
+        }
+      },
       "MapMember": {
         "allOf": [
           { "$ref": "#/components/schemas/Member" },
@@ -640,7 +1542,18 @@
       },
       "Post": {
         "type": "object",
-        "required": ["id", "authorId", "content", "likes", "likedByMe", "comments", "createdAt"],
+        "required": [
+          "id",
+          "authorId",
+          "content",
+          "likes",
+          "likedByMe",
+          "comments",
+          "createdAt",
+          "updatedAt",
+          "status",
+          "reportsCount"
+        ],
         "properties": {
           "id": { "type": "string" },
           "authorId": { "type": "string" },
@@ -657,10 +1570,41 @@
             "type": "array",
             "items": { "$ref": "#/components/schemas/PostComment" }
           },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "editedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Presente quando a publicação já foi editada."
+          },
+          "status": { "$ref": "#/components/schemas/ContentStatus" },
+          "reportsCount": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "PostPageResponse": {
+        "type": "object",
+        "required": ["items", "pagination"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Post" }
+          },
+          "pagination": { "$ref": "#/components/schemas/PaginationMeta" }
         }
       },
       "CreatePostInput": {
+        "type": "object",
+        "properties": {
+          "content": { "type": "string", "maxLength": 1000 },
+          "imageUrls": {
+            "type": "array",
+            "maxItems": 4,
+            "items": { "type": "string", "format": "uri" }
+          }
+        },
+        "anyOf": [{ "required": ["content"] }, { "required": ["imageUrls"] }]
+      },
+      "EditPostInput": {
         "type": "object",
         "properties": {
           "content": { "type": "string", "maxLength": 1000 },
@@ -679,6 +1623,124 @@
           "content": { "type": "string", "minLength": 1, "maxLength": 500 }
         }
       },
+      "ReportInput": {
+        "type": "object",
+        "required": ["reason"],
+        "properties": {
+          "reason": { "$ref": "#/components/schemas/ReportReason" },
+          "details": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "ContentReport": {
+        "type": "object",
+        "required": [
+          "id",
+          "targetType",
+          "targetId",
+          "reporterId",
+          "reason",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "targetType": { "type": "string", "enum": ["post", "comment"] },
+          "targetId": { "type": "string" },
+          "reporterId": { "type": "string" },
+          "reason": { "$ref": "#/components/schemas/ReportReason" },
+          "details": { "type": "string", "maxLength": 500 },
+          "status": { "$ref": "#/components/schemas/ReportStatus" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "resolvedAt": { "type": "string", "format": "date-time" },
+          "resolvedBy": { "type": "string" }
+        }
+      },
+      "ReportStatusUpdateInput": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["resolved", "dismissed"] }
+        }
+      },
+      "ModerationInput": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {
+          "action": { "type": "string", "enum": ["remove", "restore"] }
+        }
+      },
+      "AuditEntry": {
+        "type": "object",
+        "required": ["id", "actorId", "actorName", "action", "targetType", "targetId", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "actorId": { "type": "string" },
+          "actorName": { "type": "string" },
+          "action": { "type": "string" },
+          "targetType": { "type": "string" },
+          "targetId": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "details": { "type": "string" }
+        }
+      },
+      "AdminMetrics": {
+        "type": "object",
+        "required": ["from", "to", "rsvpByDay", "memberGrowth", "postsByDay"],
+        "properties": {
+          "from": { "type": "string", "format": "date-time" },
+          "to": { "type": "string", "format": "date-time" },
+          "rsvpByDay": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "count"],
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "memberGrowth": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "count"],
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "postsByDay": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "count"],
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      },
+      "GeocodingResult": {
+        "type": "object",
+        "required": ["label", "lat", "lng"],
+        "properties": {
+          "label": { "type": "string" },
+          "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+          "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+        }
+      },
+      "EventRecurrence": {
+        "type": "object",
+        "required": ["frequency"],
+        "properties": {
+          "frequency": { "type": "string", "enum": ["weekly", "biweekly", "monthly"] },
+          "until": { "type": "string", "format": "date-time" }
+        }
+      },
       "Event": {
         "type": "object",
         "required": [
@@ -691,11 +1753,17 @@
           "lat",
           "lng",
           "startsAt",
+          "createdAt",
+          "updatedAt",
           "capacity",
           "rsvpCount",
           "publicToken",
           "checkedIn",
-          "hasRsvp"
+          "hasRsvp",
+          "category",
+          "timezone",
+          "status",
+          "checkInCode"
         ],
         "properties": {
           "id": { "type": "string" },
@@ -708,11 +1776,105 @@
           "lng": { "type": "number", "minimum": -180, "maximum": 180 },
           "startsAt": { "type": "string", "format": "date-time" },
           "endsAt": { "type": "string", "format": "date-time" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
           "capacity": { "type": "integer", "minimum": 1 },
           "rsvpCount": { "type": "integer", "minimum": 0 },
           "publicToken": { "type": "string", "minLength": 8 },
           "checkedIn": { "type": "boolean" },
-          "hasRsvp": { "type": "boolean" }
+          "hasRsvp": { "type": "boolean" },
+          "organizerId": { "type": "string" },
+          "category": { "$ref": "#/components/schemas/EventCategory" },
+          "imageUrl": { "type": "string", "format": "uri" },
+          "timezone": { "type": "string" },
+          "recurrence": { "$ref": "#/components/schemas/EventRecurrence" },
+          "status": { "$ref": "#/components/schemas/EventStatus" },
+          "checkInCode": {
+            "type": "string",
+            "minLength": 4,
+            "description": "Código curto exibido no QR code de check-in do evento."
+          }
+        }
+      },
+      "EventPageResponse": {
+        "type": "object",
+        "required": ["items", "pagination"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Event" }
+          },
+          "pagination": { "$ref": "#/components/schemas/PaginationMeta" }
+        }
+      },
+      "EventInput": {
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "address",
+          "city",
+          "state",
+          "lat",
+          "lng",
+          "startsAt",
+          "capacity",
+          "category",
+          "timezone"
+        ],
+        "properties": {
+          "title": { "type": "string", "minLength": 3 },
+          "description": { "type": "string", "minLength": 10 },
+          "address": { "type": "string", "minLength": 3 },
+          "city": { "type": "string", "minLength": 2 },
+          "state": { "type": "string", "minLength": 2, "maxLength": 2 },
+          "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+          "lng": { "type": "number", "minimum": -180, "maximum": 180 },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "endsAt": { "type": "string", "format": "date-time" },
+          "capacity": { "type": "integer", "minimum": 1 },
+          "category": { "$ref": "#/components/schemas/EventCategory" },
+          "timezone": { "type": "string" },
+          "imageUrl": { "type": "string", "format": "uri" },
+          "recurrence": { "$ref": "#/components/schemas/EventRecurrence" }
+        }
+      },
+      "CheckInInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 4,
+            "description": "Código lido do QR code do evento; identifica o evento na leitura offline."
+          }
+        }
+      },
+      "EventAttendee": {
+        "type": "object",
+        "required": ["id", "name", "source", "status", "registeredAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "phone": { "type": "string" },
+          "source": { "type": "string", "enum": ["member", "public"] },
+          "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+          "registeredAt": { "type": "string", "format": "date-time" },
+          "checkedInAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Rsvp": {
+        "type": "object",
+        "required": ["id", "eventId", "memberId", "status", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "eventId": { "type": "string" },
+          "memberId": { "type": "string" },
+          "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "cancelledAt": { "type": "string", "format": "date-time" },
+          "checkedInAt": { "type": "string", "format": "date-time" }
         }
       },
       "PublicRsvpInput": {
@@ -757,6 +1919,127 @@
         "properties": {
           "email": { "type": "string", "format": "email" },
           "password": { "type": "string", "minLength": 6 }
+        }
+      },
+      "RegisterInput": {
+        "type": "object",
+        "required": ["name", "email", "password", "consent"],
+        "properties": {
+          "name": { "type": "string", "minLength": 3 },
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "minLength": 8 },
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "description": "Consentimento explícito com a política de privacidade (LGPD)."
+          }
+        }
+      },
+      "PasswordResetRequestInput": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": { "type": "string", "format": "email" }
+        }
+      },
+      "PasswordResetConfirmInput": {
+        "type": "object",
+        "required": ["token", "password"],
+        "properties": {
+          "token": { "type": "string", "minLength": 10 },
+          "password": { "type": "string", "minLength": 8 }
+        }
+      },
+      "VerifyEmailInput": {
+        "type": "object",
+        "required": ["token"],
+        "properties": {
+          "token": { "type": "string", "minLength": 10 }
+        }
+      },
+      "ChangePasswordInput": {
+        "type": "object",
+        "required": ["currentPassword", "password"],
+        "properties": {
+          "currentPassword": { "type": "string", "minLength": 1 },
+          "password": { "type": "string", "minLength": 8 }
+        }
+      },
+      "MediaUploadInput": {
+        "type": "object",
+        "required": ["fileName", "contentType", "data"],
+        "properties": {
+          "fileName": { "type": "string" },
+          "contentType": { "type": "string" },
+          "data": {
+            "type": "string",
+            "description": "Conteúdo da imagem em data URL (base64)."
+          }
+        }
+      },
+      "AvatarUploadInput": {
+        "type": "object",
+        "required": ["fileName", "contentType", "data"],
+        "properties": {
+          "fileName": { "type": "string" },
+          "contentType": { "type": "string" },
+          "data": {
+            "type": "string",
+            "description": "Conteúdo do avatar em data URL (base64)."
+          }
+        }
+      },
+      "MediaUploadResponse": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "url": { "type": "string", "format": "uri" }
+        }
+      },
+      "NotificationPreferencesInput": {
+        "type": "object",
+        "required": ["pushEnabled"],
+        "properties": {
+          "pushEnabled": { "type": "boolean" }
+        }
+      },
+      "NotificationPreferences": {
+        "type": "object",
+        "required": ["pushEnabled", "updatedAt"],
+        "properties": {
+          "pushEnabled": { "type": "boolean" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PersonalDataExport": {
+        "type": "object",
+        "required": ["generatedAt", "member", "posts", "events", "rsvps", "engagement"],
+        "properties": {
+          "generatedAt": { "type": "string", "format": "date-time" },
+          "member": { "$ref": "#/components/schemas/Member" },
+          "posts": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Post" }
+          },
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Event" }
+          },
+          "rsvps": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Rsvp" }
+          },
+          "engagement": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EngagementEvent" }
+          }
+        }
+      },
+      "MemberRoleUpdateInput": {
+        "type": "object",
+        "required": ["role"],
+        "properties": {
+          "role": { "$ref": "#/components/schemas/MemberRole" }
         }
       },
       "Session": {

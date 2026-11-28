@@ -1,16 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { appConfig } from '@/core/config/appConfig'
-import { fetchMapMembers } from '../services/memberMap.service'
+import { fetchMapMembers, type MapBounds } from '../services/memberMap.service'
 
 export const mapKeys = {
   all: ['members'] as const,
-  map: ['members', 'map'] as const,
+  map: (bounds?: MapBounds) => ['members', 'map', bounds ?? 'all'] as const,
 }
 
-export function useMapMembers() {
+/**
+ * Militantes exibidos no mapa.
+ * Quando `bounds` é informado, apenas os pontos da área visível são buscados.
+ */
+export function useMapMembers(bounds?: MapBounds, options?: { enabled?: boolean }) {
   return useQuery({
-    queryKey: mapKeys.map,
-    queryFn: fetchMapMembers,
+    queryKey: mapKeys.map(bounds),
+    queryFn: () => fetchMapMembers(bounds),
+    enabled: options?.enabled ?? true,
     staleTime: appConfig.query.staleTimeMs,
+    placeholderData: (previous) => previous,
   })
 }

@@ -1,8 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import Alert from '@mui/material/Alert'
-import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Dialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogTitle from '@mui/material/DialogTitle'
 import FormControl from '@mui/material/FormControl'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import FormLabel from '@mui/material/FormLabel'
@@ -15,11 +18,11 @@ import Typography from '@mui/material/Typography'
 import MyLocationIcon from '@mui/icons-material/MyLocation'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useDebouncedValue } from '@/core/hooks/useDebouncedValue'
+import { useGeocodeSearch } from '@/core/hooks/useGeocodeSearch'
+import { useUnsavedChanges } from '@/core/hooks/useUnsavedChanges'
 import { onboardingSchema } from '@/core/schemas'
-import { searchAddress } from '@/core/services/geocoding.service'
 import { useAuthStore } from '@/core/stores/auth.store'
-import type { GeocodingResult, MapPrecision } from '@/core/types/domain'
+import type { MapPrecision } from '@/core/types/domain'
 import { MiniMap } from '@/features/map/components/MiniMap'
 import { useUpdateProfile } from '@/features/profile/hooks/useProfile'
 import { PageHeader } from '@/core/components/PageHeader'
@@ -40,40 +43,41 @@ export function OnboardingPage() {
   const [lng, setLng] = useState(member?.lng ?? -47.88)
   const [precision, setPrecision] = useState<MapPrecision>(member?.mapPrecision ?? 'district')
   const [addressLabel, setAddressLabel] = useState('')
-  const [query, setQuery] = useState('')
-  const [options, setOptions] = useState<GeocodingResult[]>([])
-  const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const geocode = useGeocodeSearch()
+  const initialValues = useRef({
+    name: member?.name ?? '',
+    bio: member?.bio ?? '',
+    avatarUrl: member?.avatarUrl ?? '',
+    city: member?.city ?? '',
+    state: member?.state ?? '',
+    lat: member?.lat ?? -15.79,
+    lng: member?.lng ?? -47.88,
+    precision: member?.mapPrecision ?? ('district' as MapPrecision),
+  })
+  const isDirty =
+    name !== initialValues.current.name ||
+    bio !== initialValues.current.bio ||
+    avatarUrl !== initialValues.current.avatarUrl ||
+    city !== initialValues.current.city ||
+    state !== initialValues.current.state ||
+    lat !== initialValues.current.lat ||
+    lng !== initialValues.current.lng ||
+    precision !== initialValues.current.precision
 
-  const debouncedQuery = useDebouncedValue(query, 400)
-
-  useEffect(() => {
-    let active = true
-    if (debouncedQuery.trim().length < 3) {
-      setOptions([])
-      return
-    }
-    setSearching(true)
-    searchAddress(debouncedQuery)
-      .then((results) => {
-        if (active) setOptions(results)
-      })
-      .catch(() => {
-        if (active) setOptions([])
-      })
-      .finally(() => {
-        if (active) setSearching(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [debouncedQuery])
+  useUnsavedChanges(isDirty)
 
   if (!member) return null
 
   const handleLocate = () => {
-    if (!navigator.geolocation) return
+    if (!navigator.geolocation) {
+      setError(t('map.locationUnsupported'))
+      return
+    }
+
+    setError(null)
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -81,9 +85,15 @@ export function OnboardingPage() {
         setLng(position.coords.longitude)
         setLocating(false)
       },
-      () => {
+      (locationError) => {
+        setError(
+          locationError.code === locationError.PERMISSION_DENIED
+            ? t('map.locationDenied')
+            : locationError.code === locationError.TIMEOUT
+              ? t('map.locationTimeout')
+              : t('map.locationFailed'),
+        )
         setLocating(false)
-        setError('Não foi possível obter sua localização. Selecione no mapa.')
       },
       { timeout: 10_000 },
     )
@@ -168,22 +178,63 @@ export function OnboardingPage() {
           </Box>
 
           <Box>
-            <Autocomplete
-              options={options}
-              loading={searching}
-              filterOptions={(items) => items}
-              getOptionLabel={(option) => option.label}
-              inputValue={query}
-              onInputChange={(_event, value) => setQuery(value)}
-              onChange={(_event, value) => {
-                if (!value) return
-                setLat(value.lat)
-                setLng(value.lng)
-                setAddressLabel(value.label)
-              }}
-              noOptionsText={t('common.empty')}
-              renderInput={(params) => <TextField {...params} label={t('onboarding.address')} />}
-            />
+            <Stack spacing={1}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <TextField
+                  label={t('onboarding.address')}
+                  value={geocode.query}
+                  onChange={(event) => geocode.setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void geocode.search()
+                    }
+                  }}
+                  sx={{ flex: 1 }}
+                />
+                <Button
+                  type="button"
+                  variant="outlined"
+                  onClick={() => void geocode.search()}
+                  disabled={geocode.isSearching || geocode.query.trim().length < 3}
+                >
+                  {t('map.search')}
+                </Button>
+              </Stack>
+              {geocode.error ? (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button
+                      type="button"
+                      color="inherit"
+                      size="small"
+                      onClick={() => void geocode.search()}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  }
+                >
+                  {geocode.error}
+                </Alert>
+              ) : null}
+              {geocode.results.map((result) => (
+                <Button
+                  type="button"
+                  key={`${result.label}-${result.lat}-${result.lng}`}
+                  variant="text"
+                  onClick={() => {
+                    setLat(result.lat)
+                    setLng(result.lng)
+                    setAddressLabel(result.label)
+                    geocode.clear()
+                  }}
+                  sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                >
+                  {result.label}
+                </Button>
+              ))}
+            </Stack>
           </Box>
 
           <Box>
@@ -197,6 +248,7 @@ export function OnboardingPage() {
             >
               <Typography variant="subtitle2">{t('onboarding.location')}</Typography>
               <Button
+                type="button"
                 size="small"
                 startIcon={<MyLocationIcon />}
                 onClick={handleLocate}
@@ -236,16 +288,55 @@ export function OnboardingPage() {
 
           {error ? <Alert severity="error">{error}</Alert> : null}
 
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            disabled={updateProfileMutation.isPending}
-          >
-            {updateProfileMutation.isPending ? t('common.loading') : t('onboarding.finish')}
-          </Button>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            <Button
+              type="submit"
+              variant="contained"
+              size="large"
+              disabled={updateProfileMutation.isPending}
+            >
+              {updateProfileMutation.isPending ? t('common.loading') : t('onboarding.finish')}
+            </Button>
+            <Button
+              type="button"
+              color="inherit"
+              size="large"
+              onClick={() => {
+                if (isDirty) setConfirmingDiscard(true)
+                else navigate('/feed')
+              }}
+            >
+              {t('common.discardChanges')}
+            </Button>
+          </Stack>
         </Stack>
       </Paper>
+
+      <Dialog
+        open={confirmingDiscard}
+        onClose={() => setConfirmingDiscard(false)}
+        aria-labelledby="discard-onboarding-title"
+        aria-describedby="discard-onboarding-description"
+      >
+        <DialogTitle id="discard-onboarding-title">{t('common.discardTitle')}</DialogTitle>
+        <DialogContent>
+          <Typography id="discard-onboarding-description">
+            {t('common.discardDescription')}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmingDiscard(false)}>{t('common.keepEditing')}</Button>
+          <Button
+            color="error"
+            onClick={() => {
+              setConfirmingDiscard(false)
+              navigate('/feed')
+            }}
+          >
+            {t('common.discardChanges')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

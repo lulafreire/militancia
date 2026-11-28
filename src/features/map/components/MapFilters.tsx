@@ -23,11 +23,7 @@ interface MapFiltersProps {
   onTogglePerformance: () => void
 }
 
-const ROLE_OPTIONS: Array<{ value: MemberRole; label: string }> = [
-  { value: 'militante', label: 'Militante' },
-  { value: 'coordenador', label: 'Coordenador(a)' },
-  { value: 'admin', label: 'Admin' },
-]
+const ROLE_OPTIONS: MemberRole[] = ['militante', 'coordenador', 'admin']
 
 export function MapFilters({
   cities,
@@ -79,8 +75,8 @@ export function MapFilters({
             aria-label={t('map.roles')}
           >
             {ROLE_OPTIONS.map((option) => (
-              <ToggleButton key={option.value} value={option.value}>
-                {option.label}
+              <ToggleButton key={option} value={option}>
+                {t(`directory.roles.${option}`)}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>

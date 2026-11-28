@@ -1,20 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import Alert from '@mui/material/Alert'
-import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import CircularProgress from '@mui/material/CircularProgress'
 import Paper from '@mui/material/Paper'
+import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/core/components/PageHeader'
 import { LoadingState } from '@/core/components/LoadingState'
 import { ErrorState } from '@/core/components/ErrorState'
-import { useDebouncedValue } from '@/core/hooks/useDebouncedValue'
-import { searchAddress } from '@/core/services/geocoding.service'
+import { useGeocodeSearch } from '@/core/hooks/useGeocodeSearch'
 import { useMapFiltersStore } from '@/core/stores/mapFilters.store'
-import type { GeocodingResult } from '@/core/types/domain'
 import { useMapMembers } from './hooks/useMapMembers'
-import { generatePerformanceMembers } from './services/memberMap.service'
+import { generatePerformanceMembers, type MapBounds } from './services/memberMap.service'
 import { MapFilters } from './components/MapFilters'
 import { MapView } from './components/MapView'
 import type { MapFlyTarget } from './types'
@@ -23,41 +24,22 @@ const PERFORMANCE_COUNT = 480
 
 export function MapPage() {
   const { t } = useTranslation()
-  const membersQuery = useMapMembers()
+  const [searchParams] = useSearchParams()
   const cities = useMapFiltersStore((state) => state.cities)
   const roles = useMapFiltersStore((state) => state.roles)
   const precision = useMapFiltersStore((state) => state.precision)
+  const query = useMapFiltersStore((state) => state.query)
+  const setQuery = useMapFiltersStore((state) => state.setQuery)
 
   const [performanceMode, setPerformanceMode] = useState(false)
   const [locating, setLocating] = useState(false)
   const [flyTarget, setFlyTarget] = useState<MapFlyTarget | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchOptions, setSearchOptions] = useState<GeocodingResult[]>([])
-  const [searching, setSearching] = useState(false)
+  const [locationError, setLocationError] = useState<string | null>(null)
+  const [bounds, setBounds] = useState<MapBounds | undefined>(undefined)
+  const geocode = useGeocodeSearch()
 
-  const debouncedSearch = useDebouncedValue(searchQuery, 450)
-
-  useEffect(() => {
-    let active = true
-    if (debouncedSearch.trim().length < 3) {
-      setSearchOptions([])
-      return
-    }
-    setSearching(true)
-    searchAddress(debouncedSearch)
-      .then((results) => {
-        if (active) setSearchOptions(results)
-      })
-      .catch(() => {
-        if (active) setSearchOptions([])
-      })
-      .finally(() => {
-        if (active) setSearching(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [debouncedSearch])
+  // Carrega apenas os pontos da área visível (P1-06).
+  const membersQuery = useMapMembers(bounds)
 
   const allMembers = useMemo(() => {
     const base = membersQuery.data ?? []
@@ -71,9 +53,14 @@ export function MapPage() {
         const matchesCity = cities.length === 0 || cities.includes(member.city)
         const matchesRole = roles.length === 0 || roles.includes(member.role)
         const matchesPrecision = precision === 'all' || member.mapPrecision === precision
-        return matchesCity && matchesRole && matchesPrecision
+        const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR')
+        const matchesQuery =
+          normalizedQuery.length === 0 ||
+          member.name.toLocaleLowerCase('pt-BR').includes(normalizedQuery) ||
+          member.city.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
+        return matchesCity && matchesRole && matchesPrecision && matchesQuery
       }),
-    [allMembers, cities, roles, precision],
+    [allMembers, cities, roles, precision, query],
   )
 
   const cityOptions = useMemo(
@@ -84,8 +71,28 @@ export function MapPage() {
     [membersQuery.data],
   )
 
+  const handleViewportChange = useCallback((next: MapBounds) => {
+    setBounds((current) => {
+      if (
+        current &&
+        Math.abs(current.west - next.west) < 0.01 &&
+        Math.abs(current.south - next.south) < 0.01 &&
+        Math.abs(current.east - next.east) < 0.01 &&
+        Math.abs(current.north - next.north) < 0.01
+      ) {
+        return current
+      }
+      return next
+    })
+  }, [])
+
   const handleLocate = () => {
-    if (!navigator.geolocation) return
+    if (!navigator.geolocation) {
+      setLocationError(t('map.locationUnsupported'))
+      return
+    }
+
+    setLocationError(null)
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -97,10 +104,21 @@ export function MapPage() {
         })
         setLocating(false)
       },
-      () => setLocating(false),
+      (error) => {
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? t('map.locationDenied')
+            : error.code === error.TIMEOUT
+              ? t('map.locationTimeout')
+              : t('map.locationFailed'),
+        )
+        setLocating(false)
+      },
       { timeout: 10_000 },
     )
   }
+
+  const focusedMemberId = searchParams.get('militante')
 
   return (
     <Box>
@@ -113,21 +131,84 @@ export function MapPage() {
         {t('map.privacyNote')}
       </Alert>
 
+      {locationError ? (
+        <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setLocationError(null)}>
+          {locationError}
+        </Alert>
+      ) : null}
+
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        <Autocomplete
-          options={searchOptions}
-          loading={searching}
-          filterOptions={(items) => items}
-          getOptionLabel={(option) => option.label}
-          inputValue={searchQuery}
-          onInputChange={(_event, value) => setSearchQuery(value)}
-          onChange={(_event, value) => {
-            if (!value) return
-            setFlyTarget({ lat: value.lat, lng: value.lng, zoom: 12, nonce: Date.now() })
-          }}
-          noOptionsText={t('common.empty')}
-          renderInput={(params) => <TextField {...params} label={t('map.searchAddress')} />}
-        />
+        <Stack spacing={1.5}>
+          <TextField
+            label={t('map.searchMembers')}
+            placeholder={t('map.searchMembersPlaceholder')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            size="small"
+          />
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            <TextField
+              label={t('map.searchAddress')}
+              value={geocode.query}
+              onChange={(event) => geocode.setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void geocode.search()
+                }
+              }}
+              sx={{ flex: 1 }}
+            />
+            <Button
+              variant="outlined"
+              onClick={() => void geocode.search()}
+              disabled={geocode.isSearching || geocode.query.trim().length < 3}
+              startIcon={geocode.isSearching ? <CircularProgress size={16} /> : null}
+            >
+              {t('map.search')}
+            </Button>
+          </Stack>
+
+          {geocode.error ? (
+            <Alert
+              severity="error"
+              action={
+                <Button
+                  type="button"
+                  color="inherit"
+                  size="small"
+                  onClick={() => void geocode.search()}
+                >
+                  {t('common.retry')}
+                </Button>
+              }
+            >
+              {geocode.error}
+            </Alert>
+          ) : null}
+
+          {geocode.results.length > 0 ? (
+            <Stack spacing={0.5} aria-label={t('map.searchResults')}>
+              {geocode.results.map((result) => (
+                <Button
+                  key={`${result.label}-${result.lat}-${result.lng}`}
+                  variant="text"
+                  onClick={() => {
+                    setFlyTarget({ lat: result.lat, lng: result.lng, zoom: 12, nonce: Date.now() })
+                    geocode.clear()
+                  }}
+                  sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                >
+                  {result.label}
+                </Button>
+              ))}
+              <Typography variant="caption" color="text.secondary">
+                {t('map.geocoderAttribution')}
+              </Typography>
+            </Stack>
+          ) : null}
+        </Stack>
       </Paper>
 
       <MapFilters
@@ -138,17 +219,32 @@ export function MapPage() {
         onTogglePerformance={() => setPerformanceMode((current) => !current)}
       />
 
-      {membersQuery.isLoading ? <LoadingState minHeight={480} /> : null}
+      {membersQuery.isLoading ? <LoadingState variant="map" minHeight={480} /> : null}
       {membersQuery.isError ? <ErrorState onRetry={() => void membersQuery.refetch()} /> : null}
 
       {membersQuery.data ? (
         <>
           <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 3, overflow: 'hidden' }}>
-            <MapView members={displayedMembers} flyToTarget={flyTarget} height={560} />
+            <MapView
+              members={displayedMembers}
+              flyToTarget={flyTarget}
+              height={560}
+              onViewportChange={handleViewportChange}
+            />
           </Box>
+          {displayedMembers.length === 0 ? (
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              {t('map.noMembersForQuery')}
+            </Typography>
+          ) : null}
           {performanceMode ? (
             <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              Modo de teste: {displayedMembers.length} marcadores (OpenStreetMap + supercluster)
+              {t('map.performanceMode', { count: displayedMembers.length })}
+            </Typography>
+          ) : null}
+          {focusedMemberId ? (
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              {t('directory.openProfile')}: {focusedMemberId}
             </Typography>
           ) : null}
         </>

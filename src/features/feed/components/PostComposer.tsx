@@ -10,6 +10,7 @@ import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate'
 import CloseIcon from '@mui/icons-material/Close'
 import SendIcon from '@mui/icons-material/Send'
 import { useTranslation } from 'react-i18next'
+import { uploadPostImages } from '../services/feed.service'
 import { useCreatePost } from '../hooks/useFeed'
 import {
   ImageUploadError,
@@ -78,16 +79,26 @@ export function PostComposer() {
 
   const handlePublish = () => {
     if (!canPublish) return
-    createPost.mutate(
-      { content: trimmed, imageUrls: images },
-      {
-        onSuccess: () => {
-          setContent('')
-          setImages([])
-          setImageError(null)
-        },
-      },
-    )
+    // As fotos são enviadas ao storage antes da publicação: no modo real isso
+    // vira `POST /media`; no mock, ficam persistidas no IndexedDB do navegador
+    // (disponíveis depois de recarregar a página).
+    setPreparing(true)
+    void uploadPostImages(images)
+      .then((urls) => {
+        createPost.mutate(
+          { content: trimmed, imageUrls: urls },
+          {
+            onSuccess: () => {
+              setContent('')
+              setImages([])
+              setImageError(null)
+            },
+            onError: () => setImageError(t('common.error')),
+          },
+        )
+      })
+      .catch(() => setImageError(t('common.error')))
+      .finally(() => setPreparing(false))
   }
 
   return (

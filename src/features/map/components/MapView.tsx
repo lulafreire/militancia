@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
 import LockIcon from '@mui/icons-material/Lock'
@@ -13,6 +14,7 @@ import MapGL, {
 } from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import Supercluster, { type BBox, type ClusterProperties } from 'supercluster'
+import { Link as RouterLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { appConfig, getMapStyle } from '@/core/config/appConfig'
 import { EngagementChip } from '@/core/components/EngagementChip'
@@ -24,13 +26,28 @@ interface MapViewProps {
   members: MapMember[]
   flyToTarget?: MapFlyTarget | null
   height?: number
+  /** Notifica os limites da área visível (para carregar só a viewport). */
+  onViewportChange?: (bounds: {
+    west: number
+    south: number
+    east: number
+    north: number
+  }) => void
+  /** Exibe o link para o perfil no popup (padrão: true). */
+  showProfileLink?: boolean
 }
 
 interface MarkerProperties {
   memberId: string
 }
 
-export function MapView({ members, flyToTarget, height = 560 }: MapViewProps) {
+export function MapView({
+  members,
+  flyToTarget,
+  height = 560,
+  onViewportChange,
+  showProfileLink = true,
+}: MapViewProps) {
   const { t } = useTranslation()
   const theme = useTheme()
   const mapRef = useRef<MapRef | null>(null)
@@ -76,18 +93,30 @@ export function MapView({ members, flyToTarget, height = 560 }: MapViewProps) {
     [index, bbox, zoomLevel],
   )
 
-  const syncViewport = () => {
+  const syncViewport = useCallback(() => {
     const map = mapRef.current
     if (!map) return
     const bounds = map.getBounds()
-    setBbox([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
+    const nextBbox: BBox = [
+      bounds.getWest(),
+      bounds.getSouth(),
+      bounds.getEast(),
+      bounds.getNorth(),
+    ]
+    setBbox(nextBbox)
     setZoomLevel(map.getZoom())
-  }
+    onViewportChange?.({
+      west: nextBbox[0],
+      south: nextBbox[1],
+      east: nextBbox[2],
+      north: nextBbox[3],
+    })
+  }, [onViewportChange])
 
   useEffect(() => {
     setSelected(null)
     syncViewport()
-  }, [members])
+  }, [members, syncViewport])
 
   useEffect(() => {
     if (!flyToTarget) return
@@ -124,8 +153,9 @@ export function MapView({ members, flyToTarget, height = 560 }: MapViewProps) {
             return (
               <Marker key={`cluster-${clusterId}`} longitude={lng} latitude={lat} anchor="center">
                 <Box
+                  component="button"
+                  type="button"
                   data-testid="map-marker"
-                  role="button"
                   aria-label={`${count} ${t('map.members')} agrupados`}
                   onClick={(event) => {
                     event.stopPropagation()
@@ -136,9 +166,20 @@ export function MapView({ members, flyToTarget, height = 560 }: MapViewProps) {
                       duration: 600,
                     })
                   }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    const expansionZoom = index.getClusterExpansionZoom(clusterId)
+                    mapRef.current?.easeTo({
+                      center: [lng, lat],
+                      zoom: Math.min(expansionZoom, appConfig.map.maxZoom),
+                      duration: 600,
+                    })
+                  }}
                   sx={{
                     width: 38,
                     height: 38,
+                    padding: 0,
                     borderRadius: '50%',
                     bgcolor: 'primary.main',
                     color: 'primary.contrastText',
@@ -163,22 +204,26 @@ export function MapView({ members, flyToTarget, height = 560 }: MapViewProps) {
           if (!member) return null
 
           return (
-            <Marker
-              key={member.id}
-              longitude={member.lng}
-              latitude={member.lat}
-              anchor="bottom"
-              onClick={(event) => {
-                event.originalEvent.stopPropagation()
-                setSelected(member)
-              }}
-            >
+            <Marker key={member.id} longitude={member.lng} latitude={member.lat} anchor="bottom">
               <Box
+                component="button"
+                type="button"
                 data-testid="map-marker"
                 aria-label={`${t('map.members')}: ${member.name}`}
+                aria-pressed={selected?.id === member.id}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setSelected(member)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  setSelected(member)
+                }}
                 sx={{
                   width: 28,
                   height: 28,
+                  padding: 0,
                   borderRadius: '50% 50% 50% 0',
                   transform: 'rotate(-45deg)',
                   bgcolor: member.coordinatesObfuscated ? 'secondary.main' : 'primary.main',
@@ -223,6 +268,16 @@ export function MapView({ members, flyToTarget, height = 560 }: MapViewProps) {
                   />
                 ) : null}
               </Box>
+              {showProfileLink ? (
+                <Button
+                  component={RouterLink}
+                  to={`/diretorio/${selected.id}`}
+                  size="small"
+                  sx={{ mt: 1 }}
+                >
+                  {t('directory.openProfile')}
+                </Button>
+              ) : null}
             </Box>
           </Popup>
         ) : null}

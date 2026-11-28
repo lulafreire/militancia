@@ -1,0 +1,70 @@
+# Changelog
+
+Todas as mudanças relevantes deste projeto são registradas neste arquivo.
+
+O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
+versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
+
+## [Não publicado]
+
+### Adicionado
+
+- **Feed completo (P1-01):** paginação incremental com `useInfiniteQuery`, edição, exclusão e
+  denúncia de publicações, busca textual e atualização otimista de curtidas e comentários.
+- **Gestão de eventos (P1-02):** CRUD de eventos no painel admin, filtros por período/cidade e
+  busca, lista de inscritos com exportação CSV, adicionar ao calendário (`.ics`), QR code de
+  check-in e exibição de `endsAt`/local.
+- **Painel administrativo operacional (P1-03):** gestão de papéis, moderação de conteúdo, CRUD de
+  eventos, métricas com filtro de período e registro de auditoria.
+- **Perfil e direitos LGPD (P1-04):** upload/remoção de avatar, troca de senha, exportação dos
+  próprios dados, exclusão de conta, preferências de push e atalho de precisão do mapa.
+- **Diretório escalável (P1-05):** página pública do militante, paginação, busca/filtros no
+  servidor e facetas de cidades.
+- **Mapa em escala (P1-06):** busca textual filtrando marcadores, link do popup para o perfil e
+  feedback de falha de geolocalização.
+- **Fluxos de autenticação (P1-07):** cadastro, recuperação/redefinição de senha e verificação de
+  e-mail (o envio de e-mail depende do backend).
+- **SEO (P1-08):** `robots.txt` e `sitemap.xml` gerados no build a partir de `VITE_SITE_URL`,
+  Open Graph/Twitter por evento público e rotas indexáveis centralizadas.
+- **PWA avançado (P1-09):** prompt de "nova versão disponível", fila de mutações offline com
+  sincronização ao voltar a rede, handler de clique em push e fallback offline dedicado.
+- **Internacionalização (P1-10):** pacote `en` carregado sob demanda, seletor de idioma
+  persistido e remoção de textos fixos nas telas.
+- **Observabilidade e DevOps (P1-11):** Sentry sob demanda, Web Vitals,
+  `scripts/prepare-deploy.mjs`, configs de publicação para Vercel/Firebase/Netlify,
+  `deploy/nginx.conf` (servidor próprio), `CHANGELOG.md` e `LICENSE`.
+- Contrato OpenAPI elevado para `1.1.0`, cobrindo todos os endpoints usados pelo front, com teste
+  de contrato que impede divergência.
+
+### Alterado
+
+- **Camada HTTP reescrita sobre `fetch` nativo:** `apiClient` mantém a mesma superfície
+  (`get`/`post`/`put`/`patch`/`delete`/`request`, resposta `{ data }`), mas o axios foi removido do
+  bundle inicial. Erros passam por `HttpError` (`src/core/services/httpError.ts`) e a requisição
+  por `src/core/services/httpFetch.ts` (timeout, `credentials: 'include'`, query string, body JSON).
+- **Bundle inicial:** 238,3 kB gzip → **217,9 kB gzip** (limite de 230 kB), com o orçamento
+  validado no CI.
+- `POST /posts` e `GET /events` passaram a devolver envelope paginado no contrato OpenAPI.
+- Banco de mocks carregado sob demanda (`import()` dinâmico) e pacote de tradução `en` separado
+  do `pt-BR` inicial.
+- **Suíte de testes:** 267 → **771 testes** em 99 arquivos, com cobertura em
+  **91,10% statements / 80,51% branches / 91,02% functions / 92,67% lines** (gate de 70%).
+
+### Corrigido
+
+- Sessões persistidas que não eram revalidadas ao abrir o app.
+- Check-in aceito sem RSVP confirmado.
+- No-show aplicado fora da janela do evento.
+- Vazamento da coordenada exata quando a cidade/estado do militante era desconhecido.
+- Textos fixos remanescentes em telas de admin, perfil, diretório, eventos e mapa.
+- Placeholders de tradução com chave simples (`{email}`) que não eram interpolados pelo i18next
+  (passaram a usar `{{email}}`/`{{name}}`/`{{event}}`).
+
+### Removido
+
+- Dependência `axios` (substituída pela API `fetch` nativa).
+
+## [0.1.0] - 2026-11-22
+
+- Primeira versão do MVP demonstrável: feed, eventos, diretório, mapa, onboarding, perfil,
+  painel administrativo, PWA, i18n pt-BR, mocks em memória e contrato OpenAPI publicado.

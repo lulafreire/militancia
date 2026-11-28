@@ -52,17 +52,21 @@ describe('mockDb — regras de engajamento', () => {
   it('cancelar RSVP não estorna pontos', () => {
     const before = mockDb.getMember('m5')!.engagementPoints
 
-    const confirmed = mockDb.toggleRsvp('e1', 'm5')
+    const confirmed = mockDb.confirmRsvp('e1', 'm5')
     expect(confirmed.hasRsvp).toBe(true)
     expect(mockDb.getMember('m5')!.engagementPoints).toBe(before + 5)
 
-    const cancelled = mockDb.toggleRsvp('e1', 'm5')
+    const repeated = mockDb.confirmRsvp('e1', 'm5')
+    expect(repeated.hasRsvp).toBe(true)
+    expect(mockDb.getMember('m5')!.engagementPoints).toBe(before + 5)
+
+    const cancelled = mockDb.cancelRsvp('e1', 'm5')
     expect(cancelled.hasRsvp).toBe(false)
     expect(mockDb.getMember('m5')!.engagementPoints).toBe(before + 5)
   })
 
   it('registra no-show após o fim do evento, exceto para quem fez check-in', () => {
-    const confirmed = mockDb.toggleRsvp('e6', 'm6')
+    const confirmed = mockDb.confirmRsvp('e6', 'm6')
     expect(confirmed.hasRsvp).toBe(true)
     const afterRsvp = mockDb.getMember('m6')!.engagementPoints
 
@@ -85,7 +89,7 @@ describe('mockDb — regras de engajamento', () => {
     // Quem fez check-in não leva no-show.
     const event = mockDb.getEvent('e6', 'm7')!
     const duringEvent = new Date(new Date(event.startsAt).getTime() + 60 * 60 * 1000)
-    mockDb.toggleRsvp('e6', 'm7')
+    mockDb.confirmRsvp('e6', 'm7')
     mockDb.checkIn('e6', 'm7', duringEvent)
     const checkedIn = mockDb.getMember('m7')!.engagementPoints
     mockDb.processEndedEvents(future)
@@ -100,22 +104,41 @@ describe('mockDb — regras de engajamento', () => {
     expect(() => mockDb.checkIn('e1', 'm8')).toThrow('Confirme sua presença')
 
     // RSVP feito, mas o evento ainda não começou.
-    mockDb.toggleRsvp('e2', 'm9')
+    mockDb.confirmRsvp('e2', 'm9')
     expect(() => mockDb.checkIn('e2', 'm9')).toThrow('ainda não está disponível')
-    mockDb.toggleRsvp('e2', 'm9') // cancela para não deixar RSVP órfão
+    mockDb.cancelRsvp('e2', 'm9') // cancela para não deixar RSVP órfão
 
     // Durante o evento: check-in liberado e idempotente.
     const event = mockDb.getEvent('e3', 'm10')!
-    mockDb.toggleRsvp('e3', 'm10')
+    mockDb.confirmRsvp('e3', 'm10')
     const duringEvent = new Date(new Date(event.startsAt).getTime() + 60 * 60 * 1000)
     expect(mockDb.checkIn('e3', 'm10', duringEvent).checkedIn).toBe(true)
     expect(mockDb.checkIn('e3', 'm10', duringEvent).checkedIn).toBe(true)
 
     // Depois do prazo: rejeitado.
     const late = new Date(new Date(event.startsAt).getTime() + 6 * 60 * 60 * 1000)
-    mockDb.toggleRsvp('e3', 'm11')
+    mockDb.confirmRsvp('e3', 'm11')
     expect(() => mockDb.checkIn('e3', 'm11', late)).toThrow('prazo de check-in terminou')
-    mockDb.toggleRsvp('e3', 'm11') // cancela
+    mockDb.cancelRsvp('e3', 'm11') // cancela
+  })
+
+  it('não aplica no-show antes do fim da janela de check-in de evento sem endsAt', () => {
+    const event = mockDb.getEvent('e6', 'm20')!
+    const startsAt = new Date(event.startsAt).getTime()
+    const duringEvent = new Date(startsAt + 60 * 60 * 1000)
+    const afterWindow = new Date(startsAt + 4 * 60 * 60 * 1000)
+
+    mockDb.confirmRsvp('e6', 'm20')
+    mockDb.processEndedEvents(duringEvent)
+    expect(
+      mockDb.getEngagementHistory('m20').filter((event) => event.type === 'no-show'),
+    ).toHaveLength(0)
+
+    mockDb.checkIn('e6', 'm20', duringEvent)
+    mockDb.processEndedEvents(afterWindow)
+    expect(
+      mockDb.getEngagementHistory('m20').filter((event) => event.type === 'no-show'),
+    ).toHaveLength(0)
   })
 
   it('RSVP público registra consentimento e bloqueia e-mail duplicado', () => {

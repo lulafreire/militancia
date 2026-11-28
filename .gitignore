@@ -28,3 +28,6 @@ dev-dist
 coverage
 playwright-report
 test-results
+
+# Pacotes de release gerados por scripts/prepare-deploy.mjs
+release

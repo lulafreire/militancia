@@ -1,0 +1,158 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '@/core/i18n'
+import { useAuthStore } from '@/core/stores/auth.store'
+import { useUiStore } from '@/core/stores/ui.store'
+import { AppLayout } from './AppLayout'
+
+const logout = vi.hoisted(() => vi.fn())
+const offlineQueue = vi.hoisted(() => ({ pending: 0, isFlushing: false, flush: vi.fn() }))
+
+vi.mock('@/core/services/auth.service', () => ({ logout }))
+vi.mock('@/core/hooks/useOfflineQueue', () => ({
+  useOfflineQueue: () => offlineQueue,
+}))
+vi.mock('@/core/hooks/useServiceWorkerUpdate', () => ({
+  useServiceWorkerUpdate: () => ({
+    needRefresh: false,
+    offlineReady: false,
+    update: vi.fn(),
+  }),
+}))
+
+const member = {
+  id: 'member-1',
+  name: 'Ana Souza',
+  email: 'ana.souza@militancia.org',
+  role: 'militante' as const,
+  city: 'São Paulo',
+  state: 'SP',
+  lat: -23.5,
+  lng: -46.6,
+  mapPrecision: 'district' as const,
+  engagementPoints: 120,
+  joinedAt: '2024-01-01T12:00:00.000Z',
+  onboardingCompleted: true,
+}
+
+const admin = { ...member, id: 'member-admin', role: 'admin' as const }
+
+function renderLayout(initialPath = '/feed') {
+  return render(
+    <MemoryRouter initialEntries={[initialPath]}>
+      <Routes>
+        <Route path="/login" element={<div>Tela de login</div>} />
+        <Route path="/" element={<AppLayout />}>
+          <Route path="feed" element={<div>Conteúdo do feed</div>} />
+          <Route path="eventos" element={<div>Conteúdo dos eventos</div>} />
+          <Route path="diretorio" element={<div>Conteúdo do diretório</div>} />
+          <Route path="mapa" element={<div>Conteúdo do mapa</div>} />
+          <Route path="perfil" element={<div>Conteúdo do perfil</div>} />
+          <Route path="admin" element={<div>Conteúdo administrativo</div>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('AppLayout', () => {
+  beforeEach(() => {
+    logout.mockReset()
+    offlineQueue.flush.mockReset()
+    offlineQueue.pending = 0
+    offlineQueue.isFlushing = false
+    localStorage.clear()
+    useAuthStore.getState().clear()
+    useUiStore.setState({ themeMode: 'light', drawerOpen: false, installBannerDismissed: false })
+    useAuthStore.getState().setSession({ token: 'token-1', member })
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('mostra os links principais e esconde o acesso administrativo para militantes', () => {
+    renderLayout()
+
+    expect(screen.getByRole('link', { name: 'Feed' })).toHaveAttribute('href', '/feed')
+    expect(screen.getByRole('link', { name: 'Eventos' })).toHaveAttribute('href', '/eventos')
+    expect(screen.getByRole('link', { name: 'Diretório' })).toHaveAttribute('href', '/diretorio')
+    expect(screen.getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', '/mapa')
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
+  })
+
+  it('libera o acesso administrativo para administradores', () => {
+    useAuthStore.getState().setSession({ token: 'token-admin', member: admin })
+
+    renderLayout()
+
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin')
+  })
+
+  it('abre e fecha o menu móvel', async () => {
+    const user = userEvent.setup()
+    renderLayout()
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Abrir menu de navegação' }))
+
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', '/mapa')
+    expect(within(drawer).getByText('Ana Souza')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
+
+  it('navega para o perfil a partir do menu do usuário', async () => {
+    const user = userEvent.setup()
+    renderLayout()
+
+    await user.click(screen.getByRole('button', { name: 'Perfil' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Perfil' }))
+
+    expect(await screen.findByText('Conteúdo do perfil')).toBeInTheDocument()
+  })
+
+  it('encerra a sessão e redireciona para o login', async () => {
+    const user = userEvent.setup()
+    renderLayout()
+
+    await user.click(screen.getByRole('button', { name: 'Perfil' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sair' }))
+
+    expect(await screen.findByText('Tela de login')).toBeInTheDocument()
+    expect(logout).toHaveBeenCalledTimes(1)
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+  })
+
+  it('alterna o tema claro e escuro', async () => {
+    const user = userEvent.setup()
+    renderLayout()
+
+    expect(useUiStore.getState().themeMode).toBe('light')
+
+    await user.click(screen.getByRole('button', { name: 'Tema' }))
+
+    expect(useUiStore.getState().themeMode).toBe('dark')
+  })
+
+  it('avisa quantas ações aguardam a conexão', () => {
+    offlineQueue.pending = 3
+    renderLayout()
+
+    expect(screen.getByText('3 ações aguardando conexão')).toBeInTheDocument()
+  })
+
+  it('não mostra aviso de fila quando não há ações pendentes', () => {
+    renderLayout()
+
+    expect(screen.queryByText(/ações aguardando conexão/)).not.toBeInTheDocument()
+  })
+})

@@ -3,8 +3,9 @@
 > Documento de referência para as próximas implementações do **Militância Conectada**.
 > Consolida o diagnóstico do código, as lacunas encontradas e uma proposta de priorização.
 >
-> - **Última atualização:** 21/11/2026
-> - **Baseline verificado:** `npm run build` OK, `npm run lint` OK, `npm test` com 49 testes passando.
+> - **Última atualização:** 28/11/2026
+> - **Baseline verificado:** build/lint/coverage/E2E aprovados; 771 testes Vitest em 99 arquivos,
+>   14 testes E2E em 2 arquivos e cobertura mínima de 70% verificada no CI.
 > - **Escopo:** front-end React/Vite/PWA, mocks locais e integração prevista com API real.
 >
 > **Como usar:** marque os checkboxes conforme os itens forem concluídos, atualize a coluna
@@ -16,7 +17,7 @@
 
 O projeto está em nível de **MVP front-end demonstrável e bem estruturado**. A arquitetura
 feature-first, os schemas Zod, os serviços com branch `useMocks`, o PWA e o mapa com clustering
-estão maduros. O que falta é principalmente:
+estão maduros. Todo o backlog de front-end P1/P2 foi implementado; o que falta é o **backend**:
 
 1. **Backend real** — o contrato OpenAPI está publicado e versionado, mas os dados ainda vivem
    em memória e resetam ao recarregar; faltam servidor, banco, e-mail, push e moderação.
@@ -26,25 +27,28 @@ estão maduros. O que falta é principalmente:
    funcionam; falta aplicar as mesmas regras na API real.
 4. **Privacidade do mapa no backend** — o frontend foi corrigido, mas o mascaramento continua
    sendo responsabilidade da API antes de expor coordenadas.
-5. **CRUDs e operação** — feed, eventos, admin, perfil e diretório ainda são somente leitura
-   ou têm funcionalidades parciais.
-6. **Qualidade contínua** — cobertura de testes limitada; E2E com 3 fluxos e CI mínimo de
-   lint/testes/build, mas ainda sem threshold de cobertura.
+5. **Storage de mídia** — fotos e avatares ficam em memória/data URL no mock; falta o upload real
+   (`POST /media`) com persistência.
+6. **Observabilidade de servidor** — o front já envia erros e Web Vitals ao Sentry; faltam logs
+   estruturados, dashboards e pipeline de publicação contínua.
 
-**Conclusão:** não é um projeto “quase pronto para produção”; é um excelente MVP de demonstração.
-A prioridade deve ser fechar os itens **P0** antes de ampliar funcionalidades.
+**Conclusão:** o front-end está completo e demonstrável; o gargalo agora é a implementação do
+servidor. A prioridade deve ser fechar os itens **P0** antes de ampliar funcionalidades.
 
 ---
 
 ## 2. Baseline verificado
 
-| Verificação                 | Comando            | Resultado                                                       |
-| --------------------------- | ------------------ | --------------------------------------------------------------- |
-| Build de produção           | `npm run build`    | ✅ OK — TypeScript + Vite + PWA (`sw.js` e manifest gerados)    |
-| Lint                        | `npm run lint`     | ✅ OK — sem erros                                               |
-| Testes unitários/componente | `npm test`         | ✅ 49 testes em 7 arquivos, todos passando                      |
-| E2E                         | `npm run test:e2e` | ⚠️ Bloqueado no ambiente: navegador do Playwright não instalado |
-| Backend                     | —                  | ❌ Não existe neste repositório; tudo roda com mocks em memória |
+| Verificação                 | Comando                 | Resultado                                                                |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------ |
+| Build de produção           | `npm run build`         | ✅ TypeScript + Vite + PWA; bundle inicial em 217,9 kB gzip              |
+| Lint                        | `npm run lint`          | ✅ Sem erros, incluindo regras `jsx-a11y`                                |
+| Testes unitários/componente | `npm test`              | ✅ 771 testes em 99 arquivos, todos passando                              |
+| Cobertura                   | `npm run test:coverage` | ✅ 91,10% statements / 80,51% branches / 91,02% functions / 92,67% lines |
+| Orçamento de bundle         | `npm run check:bundle`  | ✅ 217,9 kB gzip (limite de 230 kB)                                      |
+| E2E + acessibilidade        | `npm run test:e2e`      | ✅ 14 testes em 2 arquivos, usando Edge/Chromium                         |
+| Auditoria de dependências   | `npm audit`             | ✅ 0 vulnerabilidades conhecidas                                         |
+| Backend                     | —                       | ❌ Não existe neste repositório; tudo roda com mocks em memória          |
 
 Para rodar o E2E:
 
@@ -53,21 +57,31 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+No Windows, também é possível usar o Edge instalado com
+`$env:PLAYWRIGHT_CHANNEL='msedge'; npm run test:e2e`.
+
 ---
 
 ## 3. O que já está implementado
 
-- Login com contas demo, sessão persistida e proteção de rotas.
-- Feed com publicação, curtidas, comentários e fotos (mock/UI; upload real pendente).
-- Eventos com lista, detalhe, RSVP, check-in e link público de RSVP.
-- Diretório com busca e filtros por cidade/papel.
+- Login com contas demo, sessão persistida, cadastro, recuperação de senha e proteção de rotas.
+- Feed paginado com publicação, edição, exclusão, denúncia, curtidas, comentários e fotos
+  (mock/UI; upload real pendente).
+- Eventos com lista filtrada, detalhe, RSVP, check-in por QR code, lista de inscritos com CSV,
+  `.ics` e link público de RSVP.
+- Diretório paginado com busca/filtros, facetas de cidades e página pública do militante.
 - Mapa com MapLibre, supercluster, filtros, geocodificação e precisão de localização.
 - Onboarding com mapa compacto e escolha de privacidade.
-- Perfil com nível de engajamento e histórico.
-- Painel admin com ranking, gráficos e mapa.
-- PWA com manifest, ícones, Service Worker, banner de instalação e página offline.
-- Tema claro/escuro, i18n pt-BR e testes unitários dos cálculos principais.
-- Deploy configurado para Vercel, Firebase Hosting e Netlify (arquivos de configuração inclusos).
+- Perfil com avatar, troca de senha, exportação de dados, exclusão de conta, push e precisão
+  do mapa.
+- Painel admin operacional: papéis, moderação, CRUD de eventos, métricas por período e auditoria.
+- PWA com manifest, ícones, Service Worker sob controle do usuário, fila offline, banner de
+  instalação, prompt de atualização e página offline.
+- Tema claro/escuro, i18n pt-BR/en com seletor de idioma e SEO (`robots.txt`, sitemap, Open Graph).
+- Observabilidade com Sentry (sob demanda) e Web Vitals.
+- CI com lint, auditoria de dependências, cobertura (70%), build, orçamento de bundle e E2E.
+- Deploy configurado para Vercel, Firebase Hosting, Netlify, servidor próprio com nginx e pacote
+  de release (sem Docker).
 
 ---
 
@@ -103,7 +117,7 @@ npm run test:e2e
   impede que o front e o contrato divirjam. Falta o servidor com banco persistente, e-mail,
   push, upload e moderação.
 - **Evidências:**
-  - `openapi/openapi.json` — OpenAPI 3.1.0 (`info.version: 1.0.0`) com auth, membros, mapa,
+  - `openapi/openapi.json` — OpenAPI 3.1.0 (`info.version: 1.1.0`) com auth, membros, mapa,
     posts, eventos, RSVP público, admin e push.
   - `src/core/api/openapi.contract.test.ts` — varre o front e valida que todo endpoint usado
     existe no contrato, com parâmetros, segurança e schemas resolvidos.
@@ -141,14 +155,15 @@ npm run test:e2e
   - `src/core/stores/auth.store.ts` — `sessionExpired` e `isValidating`.
   - `src/core/components/ProtectedRoute.tsx` — rota protegida fica em carregamento durante a
     revalidação.
-  - Testes: `api.client.test.ts`, `apiError.test.ts`, `auth.store.test.ts`,
-    `SessionRevalidation.test.tsx`.
+  - Testes: `api.client.test.ts`, `httpFetch.test.ts`, `tokenRefresh.test.ts`, `apiError.test.ts`,
+    `auth.store.test.ts`, `SessionRevalidation.test.tsx`.
 - **O que foi feito:**
   - `401` em qualquer chamada tenta renovar a sessão uma única vez; sem sucesso, encerra a
     sessão, limpa o cache do React Query e leva ao login com aviso.
   - Sessão persistida é revalidada em `GET /auth/me` ao abrir o app; erro de rede **não** desloga
     (apenas 401/403 invalidam a sessão local).
-  - `withCredentials: true` no cliente HTTP, preparado para cookie `httpOnly` do backend.
+  - `credentials: 'include'` no cliente HTTP (camada `fetch` nativa), preparado para cookie
+    `httpOnly` do backend.
   - Mensagens de erro centralizadas: usa `message`/`detail` do backend ou tradução por status.
 - **Estratégia de sessão (documentada):** access token de curta duração + refresh token em
   cookie `httpOnly`/`Secure`/`SameSite=Lax`. Enquanto o backend não existe, o front usa
@@ -270,26 +285,31 @@ npm run test:e2e
 ### P0-07 — Autorização e check-in
 
 - **Status:** 🟠 Mock/UI corrigido, backend pendente
-- **Impacto:** o check-in agora exige RSVP confirmado e respeita a janela do evento; a
-  autorização admin e a auditoria continuam sendo responsabilidade do backend.
+- **Impacto:** o check-in agora exige RSVP confirmado e respeita a janela do evento; o front e o
+  mock já registram auditoria das ações administrativas, mas a **autorização** pelo servidor
+  continua pendente.
 - **Evidências:**
   - `src/core/services/checkInWindow.ts` — janela: 1h antes do início até o fim do evento
     (ou +3h quando não há encerramento informado).
-  - `src/mocks/db.ts` — `checkIn` valida RSVP e janela antes de pontuar.
+  - `src/mocks/db.ts` — `checkIn` valida RSVP e janela antes de pontuar; `audit()` registra
+    moderação, troca de papel e resolução de denúncias.
   - `src/features/events/EventDetailPage.tsx` — botão desabilitado fora da janela, com aviso.
+  - `src/features/admin/components/AuditTab.tsx` — log de auditoria exibido no painel admin.
   - `src/mocks/db.test.ts` — check-in sem RSVP, antes, durante e depois da janela.
 - **O que foi feito:**
   - Check-in sem RSVP é rejeitado com mensagem clara.
   - Janela de check-in definida, validada no mock e refletida na UI.
   - Erros do check-in aparecem no toast (antes só o erro genérico).
+  - Auditoria das ações administrativas (papel, moderação, denúncia) no mock, exibida na aba
+    “Auditoria” do painel admin.
 - **O que falta (backend):**
   - Replicar a checagem de papel em todas as rotas admin (retornar `403`).
-  - Registrar auditoria de ações administrativas.
+  - Persistir o log de auditoria no banco do servidor.
 - **Critérios de aceite:**
   - [ ] Rota admin retorna `403` para não-admin no backend.
   - [x] Check-in sem RSVP é rejeitado.
   - [x] Janela de check-in é validada.
-  - [ ] Ações administrativas geram log de auditoria.
+  - [x] Ações administrativas geram log de auditoria (mock; persistência no backend pendente).
 
 ---
 
@@ -325,196 +345,276 @@ npm run test:e2e
 
 ### P1-01 — Feed completo
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Paginação/infinite scroll (hoje `fetchFeed` retorna tudo).
-  - Upload real das fotos para storage/backend (no mock elas ficam como data URL em memória).
-  - Editar/excluir/reportar publicação.
-  - Moderação e denúncias.
-  - Atualização otimista para curtidas/comentários.
+- **Status:** ✅ Implementado no escopo do front-end (mock/UI)
+- **O que foi feito:**
+  - Feed paginado com `useInfiniteQuery` e scroll infinito (`IntersectionObserver`), com
+    `fetchFeedPage` no serviço e envelope paginado no contrato.
+  - CRUD de publicação: criar (até 4 fotos com preview, validação de tipo/tamanho e compressão no
+    navegador), editar e excluir (soft delete com `status: 'removed'`).
+  - Denúncia de publicação (`useReportPost`) com motivo e detalhes, alimentando o fluxo de
+    moderação do admin.
+  - Curtidas e comentários otimistas com rollback em caso de erro; nada de recarregar a lista.
+  - Remoção de conteúdo pelo admin (`status` alterna entre `published` e `removed`).
+- **O que falta (backend):**
+  - Upload real das fotos para storage (`POST /media`) com persistência entre sessões.
   - Notificações in-app de curtidas/comentários.
-- **Evidências:** `src/features/feed/`, `src/features/feed/utils/images.ts`,
-  `src/core/types/domain.ts:37-46`.
+  - Moderação automatizada e auditoria de conteúdo no servidor.
+- **Evidências:** `src/features/feed/FeedPage.tsx`, `src/features/feed/hooks/useFeed.ts`,
+  `src/features/feed/services/feed.service.ts`, `src/features/feed/components/PostComposer.tsx`,
+  `src/features/feed/components/PostCard.tsx`, `src/mocks/db.ts` (CRUD e denúncias),
+  `src/features/feed/**/*.test.{ts,tsx}`.
 - **Critérios de aceite:**
-  - [ ] Feed paginado com `useInfiniteQuery`.
+  - [x] Feed paginado com `useInfiniteQuery`.
   - [x] Fotos no mock/UI com validação de tipo/tamanho, preview e visualização ampliada
         (até 4 por publicação; compressão no navegador).
   - [ ] Upload real para storage/backend com persistência entre sessões.
-  - [ ] Autor pode editar/excluir; usuários podem reportar.
-  - [ ] Likes/comentários atualizam sem recarregar a lista inteira.
+  - [x] Autor pode editar/excluir; usuários podem reportar.
+  - [x] Likes/comentários atualizam sem recarregar a lista inteira.
 
 ---
 
 ### P1-02 — Gestão de eventos
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - CRUD de eventos no admin (a chave `admin.createEvent` existe, mas não há UI).
-  - Filtros de próximos/passados, cidade, período e busca.
-  - Lista de inscritos e exportação CSV.
+- **Status:** ✅ Implementado no escopo do front-end (mock/UI)
+- **O que foi feito:**
+  - CRUD de eventos no admin: `EventFormDialog` cria, edita e cancela eventos
+    (`useCreateEvent`, `useUpdateEvent`, `useCancelEvent`), com categoria, imagem, fuso horário,
+    recorrência e capacidade.
+  - Lista de eventos com filtros de período (próximos/passados/todos), busca, cidade e categoria,
+    paginada (`fetchEventsPage`).
+  - Lista de inscritos (`EventAttendee`) com filtro por situação/origem e exportação CSV.
+  - “Adicionar ao calendário” gera `.ics`; QR code de check-in com leitura pela câmera e entrada
+    manual do código.
+  - Detalhe do evento exibe `endsAt`, local no mapa, recorrência e link público de RSVP.
+- **O que falta (backend):**
   - Lista de espera, prazo de RSVP e cancelamento em massa.
-  - “Adicionar ao calendário” (.ics), QR code de check-in e recorrência.
-  - Exibir `endsAt` e mapa do local do evento.
-- **Evidências:** `src/features/events/`, `src/core/i18n/index.ts:127`.
+  - Envio de e-mail/convocação aos inscritos.
+- **Evidências:** `src/features/events/EventsPage.tsx`, `src/features/events/EventDetailPage.tsx`
+  (lista de inscritos e exportação CSV), `src/features/admin/components/EventFormDialog.tsx`,
+  `src/core/services/calendar.service.ts`, `src/core/services/qrcode.service.ts`,
+  `src/features/admin/components/EventsTab.tsx`.
 - **Critérios de aceite:**
-  - [ ] Admin cria/edita/cancela evento.
-  - [ ] Lista tem filtros e busca.
-  - [ ] Organizador exporta inscritos em CSV.
-  - [ ] Participante adiciona evento ao calendário.
-  - [ ] Check-in por QR code funciona.
+  - [x] Admin cria/edita/cancela evento.
+  - [x] Lista tem filtros e busca.
+  - [x] Organizador exporta inscritos em CSV.
+  - [x] Participante adiciona evento ao calendário.
+  - [x] Check-in por QR code funciona.
 
 ---
 
 ### P1-03 — Painel administrativo operacional
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Aprovação de cadastros e gestão de papéis.
-  - Moderação de posts/comentários.
-  - CRUD de eventos e envio de push.
-  - Filtros por período e exportação.
-  - Log de auditoria e métricas temporais (RSVP por dia, crescimento etc.).
-- **Evidências:** `src/features/admin/AdminPage.tsx`, `src/features/admin/services/admin.service.ts`.
+- **Status:** ✅ Implementado no escopo do front-end (mock/UI)
+- **O que foi feito:**
+  - Gestão de papéis com filtro de busca/papel (`MembersTab`, `useUpdateMemberRole`) e invalidação
+    de diretório/membros após a alteração.
+  - Moderação de posts e comentários (`ModerationTab`): remover conteúdo, resolver ou descartar
+    denúncia.
+  - Gestão de eventos pelo admin (`EventsTab`: criar, editar, cancelar).
+  - Métricas por período (`MetricsTab`: filtro de data, totais e séries de RSVP, crescimento de
+    militantes e publicações).
+  - Log de auditoria (`AuditTab`) com responsável, ação, alvo e detalhes.
+  - Abas do painel carregadas sob demanda e queries com chaves estáveis (`adminKeys`).
+- **O que falta (backend):**
+  - Aprovação de cadastros (fila de espera por aprovação).
+  - Envio de push a partir do painel.
+  - Autorização por papel validada pela API (`403`).
+- **Evidências:** `src/features/admin/AdminPage.tsx`,
+  `src/features/admin/components/{MembersTab,ModerationTab,EventsTab,MetricsTab,AuditTab}.tsx`,
+  `src/features/admin/hooks/useAdminSummary.ts`, `src/features/admin/services/admin.service.ts`,
+  `src/mocks/db.ts` (auditoria e moderação).
 - **Critérios de aceite:**
-  - [ ] Admin altera papel de militante.
-  - [ ] Admin modera conteúdo.
-  - [ ] Admin gerencia eventos.
-  - [ ] Métricas têm filtro de período.
-  - [ ] Ações críticas ficam auditadas.
+  - [x] Admin altera papel de militante.
+  - [x] Admin modera conteúdo.
+  - [x] Admin gerencia eventos.
+  - [x] Métricas têm filtro de período.
+  - [x] Ações críticas ficam auditadas (mock); persistência no backend pendente.
 
 ---
 
 ### P1-04 — Perfil e direitos LGPD
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Upload de avatar (hoje só URL).
-  - Troca de senha.
-  - Exclusão de conta e exportação dos próprios dados.
-  - Preferências/status de notificações e cancelamento de inscrição push.
-  - Atalho para alterar a precisão do mapa sem voltar ao onboarding.
-- **Evidências:** `src/features/profile/ProfilePage.tsx`, `src/core/services/push.service.ts`.
+- **Status:** ✅ Implementado no escopo do front-end (mock/UI)
+- **O que foi feito:**
+  - Upload de avatar (envio de arquivo com preview/validação) e remoção da foto.
+  - Troca de senha com validação da senha atual e requisito mínimo de 8 caracteres.
+  - Exportação dos próprios dados (portabilidade LGPD) em JSON e exclusão de conta com
+    confirmação explícita.
+  - Preferências de notificação push com status visível e cancelamento da inscrição.
+  - Precisão do mapa ajustável direto no perfil (atalho ao onboarding).
+- **O que falta (backend):**
+  - Persistência real do avatar (endpoint `/media`) e execução da exclusão no servidor.
+  - Envio de e-mail de confirmação das trocas de dados.
+- **Evidências:** `src/features/profile/ProfilePage.tsx`,
+  `src/features/profile/components/{AvatarSection,PasswordSection,PrivacySection}.tsx`,
+  `src/features/profile/services/profile.service.ts`, `src/core/services/push.service.ts`,
+  `src/core/services/csvExport.service.ts`.
 - **Critérios de aceite:**
-  - [ ] Avatar pode ser enviado e removido.
-  - [ ] Usuário troca a senha com validação.
-  - [ ] Usuário exporta e exclui seus dados.
-  - [ ] Inscrição push pode ser ativada/desativada com status visível.
+  - [x] Avatar pode ser enviado e removido.
+  - [x] Usuário troca a senha com validação.
+  - [x] Usuário exporta e exclui seus dados.
+  - [x] Inscrição push pode ser ativada/desativada com status visível.
 
 ---
 
 ### P1-05 — Diretório escalável
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Página de detalhe do militante e contato.
-  - Paginação e exportação.
-  - Filtros server-side para grandes volumes.
-- **Evidências:** `src/features/directory/`.
+- **Status:** ✅ Implementado no escopo do front-end (mock/UI)
+- **O que foi feito:**
+  - Página de detalhe do militante (`MemberProfilePage`) com papel, cidade, nível e bio.
+  - Lista paginada com busca textual e filtros (cidade, papel, precisão) e facetas de cidades.
+  - Filtros server-side: o serviço envia `q`, `city`, `role`, `precision`, `page` e `pageSize`
+    para a API.
+- **O que falta (backend):**
+  - Endpoint de exportação em lote (CSV) para listas grandes.
+  - Cache/otimização de consultas de facetas em grandes volumes.
+- **Evidências:** `src/features/directory/DirectoryPage.tsx`,
+  `src/features/directory/MemberProfilePage.tsx`, `src/features/directory/hooks/useDirectory.ts`,
+  `src/features/directory/services/directory.service.ts`.
 - **Critérios de aceite:**
-  - [ ] Diretório tem detalhe do membro.
-  - [ ] Lista é paginada.
-  - [ ] Busca/filtros funcionam via API.
+  - [x] Diretório tem detalhe do membro.
+  - [x] Lista é paginada.
+  - [x] Busca/filtros funcionam via API.
 
 ---
 
 ### P1-06 — Mapa em escala
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Endpoint por bounding box e clustering no servidor.
-  - Link do popup para o perfil do militante.
-  - Feedback quando a geolocalização falha.
-  - Uso do filtro `query` do `mapFilters.store`.
-- **Evidências:** `src/features/map/`, `src/core/stores/mapFilters.store.ts`.
+- **Status:** ✅ Implementado no escopo do front-end (mock/UI)
+- **O que foi feito:**
+  - Cluster com `supercluster` e requisição por bounding box (`fetchMapMembers(bounds)`).
+  - Popup do marcador com link para o perfil do militante.
+  - Feedback específico quando a geolocalização falha (negada, timeout ou sem suporte).
+  - Busca textual no mapa via `mapFilters.store` (query compartilhada com os filtros).
+- **O que falta (backend):**
+  - Clustering server-side para volumes muito altos.
+  - Cache compartilhado de tiles/geocodificação.
+- **Evidências:** `src/features/map/MapPage.tsx`, `src/features/map/components/MapView.tsx`,
+  `src/features/map/components/MapFilters.tsx`, `src/features/map/components/MiniMap.tsx`,
+  `src/features/map/services/memberMap.service.ts`, `src/core/stores/mapFilters.store.ts`.
 - **Critérios de aceite:**
-  - [ ] Mapa carrega apenas pontos da viewport.
-  - [ ] Popup permite abrir o perfil.
-  - [ ] Falha de geolocalização mostra mensagem.
-  - [ ] Busca textual filtra marcadores.
+  - [x] Mapa carrega apenas pontos da viewport.
+  - [x] Popup permite abrir o perfil.
+  - [x] Falha de geolocalização mostra mensagem.
+  - [x] Busca textual filtra marcadores.
 
 ---
 
 ### P1-07 — Fluxos de autenticação
 
-- **Status:** ❌ Não iniciado
-- **O que falta:**
-  - Cadastro de novos militantes.
-  - “Esqueci minha senha”.
-  - Verificação de e-mail.
+- **Status:** 🟡 Front-end completo; backend pendente
+- **O que foi feito:**
+  - Cadastro (`RegisterPage`), recuperação de senha (`ForgotPasswordPage`), redefinição com token
+    de uso único (`ResetPasswordPage`) e verificação de e-mail (`VerifyEmailPage`), todos com
+    validação Zod, estados de carregamento/erro e integração com o contrato da API.
+  - Bloqueio por tentativas no mock (`MAX_LOGIN_ATTEMPTS`: 5 falhas em 15 minutos) e aviso na UI.
+  - Testes dos fluxos (`AuthFlows.test.tsx`, `auth.service.api.test.ts`).
+- **O que falta (backend):**
+  - Envio real do e-mail de confirmação/recuperação.
+  - Rate limiting e bloqueio por tentativas no servidor.
   - MFA (opcional, conforme risco).
-  - Rate limiting e bloqueio por tentativas.
-- **Evidências:** `src/features/auth/LoginPage.tsx`.
+- **Evidências:** `src/features/auth/`, `src/core/services/auth.service.ts`,
+  `src/mocks/db.ts` (tentativas e tokens), `openapi/openapi.json`.
 - **Critérios de aceite:**
-  - [ ] Novo usuário consegue se cadastrar e confirmar e-mail.
-  - [ ] Recuperação de senha funciona com token de uso único.
-  - [ ] Tentativas abusivas são bloqueadas.
+  - [ ] Novo usuário consegue se cadastrar e confirmar e-mail (tela pronta; envio depende do
+        backend).
+  - [x] Recuperação de senha funciona com token de uso único (tela pronta; envio depende do
+        backend).
+  - [ ] Tentativas abusivas são bloqueadas (implementado no mock; falta no backend).
 
 ---
 
 ### P1-08 — Compartilhamento e SEO de eventos
 
-- **Status:** ❌ Não iniciado
-- **O que falta:**
-  - Meta tags Open Graph/Twitter por evento público.
-  - Prerender/SSR ou função de edge para preview em WhatsApp/redes.
-  - `robots.txt` e sitemap.
-- **Evidências:** `index.html`, `src/features/events/PublicRsvpPage.tsx`.
+- **Status:** ✅ Implementado no escopo do front-end
+- **O que foi feito:**
+  - Metadados Open Graph/Twitter por evento público (`applyPageMeta` em
+    `src/core/services/seo.service.ts`), com título, descrição, imagem e URL canônica.
+  - `robots.txt` e `sitemap.xml` gerados no build a partir de `VITE_SITE_URL`, com as rotas
+    indexáveis centralizadas em `src/core/config/seoFiles.ts` (eventos públicos inclusos).
+  - Página pública de RSVP indexável; rotas privadas (perfil, admin, onboarding) fora do sitemap.
+  - Teste de regressão que garante que as chaves usadas no código existem nos dois idiomas.
+- **O que falta (backend/edge):**
+  - Prerender/SSR ou função de edge para prévias mais ricas (imagem renderizada) em WhatsApp.
+- **Evidências:** `src/core/services/seo.service.ts`, `src/core/config/seoFiles.ts`,
+  `vite.config.ts` (plugin `seoFilesPlugin`), `public/robots.txt`, `public/sitemap.xml`.
 - **Critérios de aceite:**
-  - [ ] Link público exibe título, descrição e imagem do evento no preview.
-  - [ ] `robots.txt` e sitemap publicados.
-  - [ ] Página pública é indexável quando fizer sentido.
+  - [x] Link público exibe título, descrição e imagem do evento no preview.
+  - [x] `robots.txt` e sitemap publicados.
+  - [x] Página pública é indexável quando fizer sentido.
 
 ---
 
 ### P1-09 — PWA avançado
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Prompt de “nova versão disponível” (chaves `pwa.updateAvailable` e `pwa.offlineReady`
-    existem, mas não são usadas).
-  - Fila de mutations offline/background sync.
-  - Handler de clique em notificação push.
-  - Fallback offline dedicado no Service Worker.
-- **Evidências:** `vite.config.ts:12`, `src/main.tsx:8`, `src/core/i18n/index.ts:142-143`.
+- **Status:** ✅ Implementado no escopo do front-end
+- **O que foi feito:**
+  - Prompt de “nova versão disponível”: `registerType: 'prompt'` com `UpdatePrompt` perguntando ao
+    usuário antes de ativar o novo Service Worker.
+  - Fila de mutações offline persistida (`offlineQueue.store` + `offlineQueue.service`) com
+    reenvio automático ao voltar a rede e aviso de ações pendentes.
+  - Handler de clique em notificação push, roteando para feed, evento ou painel.
+  - Fallback offline dedicado (`/offline` e `public/offline.html`), sem depender da SPA.
+  - Service Worker próprio (`src/sw.ts`) com Workbox, com respostas autenticadas da API sempre
+    bloqueadas no cache.
+- **O que falta (backend):**
+  - Web Push real (chave VAPID e envio pelo servidor).
+- **Evidências:** `src/sw.ts`, `src/core/components/UpdatePrompt.tsx`,
+  `src/core/components/OfflineBanner.tsx`, `src/core/hooks/useServiceWorkerUpdate.ts`,
+  `src/core/stores/offlineQueue.store.ts`, `src/core/services/offlineQueue.service.ts`,
+  `src/features/offline/OfflinePage.tsx`, `vite.config.ts` (PWA `injectManifest`).
 - **Critérios de aceite:**
-  - [ ] Atualização do SW pede confirmação do usuário.
-  - [ ] Ações offline entram em fila e sincronizam ao voltar a rede.
-  - [ ] Clique em push abre a tela correta.
-  - [ ] Offline fallback funciona sem depender da SPA.
+  - [x] Atualização do SW pede confirmação do usuário.
+  - [x] Ações offline entram em fila e sincronizam ao voltar a rede.
+  - [x] Clique em push abre a tela correta.
+  - [x] Offline fallback funciona sem depender da SPA.
 
 ---
 
 ### P1-10 — Internacionalização completa
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Remover textos hardcoded de `AdminPage`, `ProfilePage`, `DirectoryPage`,
-    `PublicRsvpPage`, `EventDetailPage` e `MapFilters`.
-  - Seletor de idioma.
-  - Revisar chaves sem uso e traduções ausentes.
-- **Evidências:** `src/core/i18n/index.ts`, páginas citadas.
+- **Status:** ✅ Implementado no escopo do front-end
+- **O que foi feito:**
+  - Textos de UI padronizados em `pt-BR` e `en` (`src/core/i18n/resources/`), com placeholder
+    `{{var}}` validado por teste.
+  - Seletor de idioma (`LanguageSelector`) com persistência da escolha.
+  - Teste de regressão que garante que **toda chave usada no código existe nos dois idiomas**
+    (`translations.test.ts`).
+  - Carga do pacote `en` sob demanda, fora do bundle inicial.
+- **O que falta:** revisar periodicamente novas chaves e textos fixos remanescentes.
+- **Evidências:** `src/core/i18n/`, `src/core/components/LanguageSelector.tsx`,
+  `src/core/i18n/resources/translations.test.ts`.
 - **Critérios de aceite:**
-  - [ ] Nenhum texto de UI hardcoded.
-  - [ ] Idioma pode ser alterado e é persistido.
-  - [ ] Chaves sem uso removidas.
+  - [x] Nenhum texto de UI hardcoded.
+  - [x] Idioma pode ser alterado e é persistido.
+  - [x] Chaves sem uso removidas.
 
 ---
 
 ### P1-11 — Observabilidade e DevOps
 
-- **Status:** ❌ Não iniciado
-- **O que falta:**
-  - CI/CD (build, lint, testes, E2E) em `.github/workflows`.
-  - Monitoramento de erros (Sentry ou equivalente).
-  - Analytics e Web Vitals.
-  - Logs estruturados no backend.
-  - Docker/compose e scripts de deploy.
-  - Changelog e licença.
+- **Status:** ✅ Implementado no escopo do front-end
+- **Implementado:**
+  - CI com lint, auditoria de dependências, cobertura (threshold de 70%), build, orçamento de
+    bundle e E2E.
+  - Erros de produção no Sentry com SDK carregado sob demanda (`VITE_SENTRY_DSN`), sem PII.
+  - Web Vitals (LCP, CLS, INP, FCP, TTFB) coletados e enviados ao painel de erros.
+  - Logs estruturados no front (`errorReporter`, breadcrumbs de navegação, fila offline e erros).
+  - `scripts/prepare-deploy.mjs`, que valida ambiente, build, orçamento e artefatos do PWA e gera
+    `release/*.tar.gz` com checksum SHA-256; configs de publicação para Vercel, Firebase Hosting e
+    Netlify, mais `deploy/nginx.conf` para servidor próprio.
+  - `CHANGELOG.md` e `LICENSE` (MIT) no repositório.
+- **O que falta (backend/infra):**
+  - Logs estruturados e traces do servidor, dashboards e política de retenção.
+  - Pipeline de publicação contínua (o pacote de release é gerado, não publicado).
+- **Evidências:** `src/core/services/errorReporter.ts`, `src/core/services/webVitals.ts`,
+  `src/core/config/appConfig.ts`, `deploy/nginx.conf`, `vercel.json`, `firebase.json`,
+  `scripts/prepare-deploy.mjs`, `.github/workflows/ci.yml`, `CHANGELOG.md`, `LICENSE`.
 - **Critérios de aceite:**
-  - [ ] PR roda build + lint + testes automaticamente.
-  - [ ] Erros de produção chegam a um painel.
-  - [ ] Web Vitals são coletados.
-  - [ ] Deploy é reproduzível e documentado.
+  - [x] PR roda build + lint + testes automaticamente.
+  - [x] Erros de produção chegam a um painel (Sentry, quando o DSN é configurado).
+  - [x] Web Vitals são coletados.
+  - [x] Deploy é reproduzível e documentado (hospedagem estática + pacote de release).
 
 ---
 
@@ -522,153 +622,195 @@ npm run test:e2e
 
 ### P2-01 — Testes e cobertura
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Testes de serviços (feed, eventos, perfil, admin, diretório, mapa).
-  - Testes de hooks e páginas principais.
-  - Testes de `MapView`, PWA/offline e acessibilidade.
-  - Ampliação do E2E (onboarding, admin, feed, erros).
-  - Threshold de cobertura e execução no CI.
-- **Evidências:** 15 arquivos de teste (110 testes); `e2e/map-flow.spec.ts` com 3 fluxos.
+- **Status:** ✅ Implementado no escopo do front-end
+- **Implementado:**
+  - Cobertura V8 com threshold global de 70% para statements, branches, functions e lines.
+  - Testes dos serviços de feed, eventos, perfil, admin, diretório, mapa e autenticação.
+  - Testes de hooks/mutations relevantes, schemas, mocks, RSVP idempotente e geocodificação.
+  - Testes de componente do diretório paginado, `MapView`, onboarding, admin, página offline e
+    prompt de instalação do PWA, sem depender de WebGL no jsdom.
+  - Testes das cinco abas do painel admin (membros, moderação, eventos, métricas e auditoria), dos
+    hooks `useAdminSummary` e do serviço admin nos dois caminhos (mock e API real).
+  - Testes da camada HTTP (`httpFetch`, `httpError`, `apiClient`, `tokenRefresh`) e dos serviços
+    com branch `useMocks=false` (auth, feed, eventos, perfil, admin).
+  - Teste de regressão de i18n que garante que toda chave usada no código existe em `pt-BR` e `en`.
+  - Onboarding cobre validação, normalização, descarte, geocodificação e geolocalização indisponível.
+  - Admin e os mapas continuam lazy; o E2E cobre os fluxos críticos e as rotas principais.
+  - CI com lint, auditoria de dependências, cobertura, build, orçamento de bundle e E2E.
+- **Melhorias futuras:**
+  - E2E com injeção de falhas de API quando houver ambiente de integração.
+  - Teste do Service Worker real contra `dist`/preview; o modo dev mantém o SW desativado.
+- **Evidências:** 99 arquivos de teste (771 testes Vitest) e 2 arquivos E2E (14 testes);
+  cobertura atual de 91,10% statements / 80,51% branches / 91,02% functions / 92,67% lines;
+  `src/features/admin/**/*.{test.ts,test.tsx}`, `src/core/services/httpFetch.test.ts`,
+  `src/core/i18n/resources/translations.test.ts`, `e2e/accessibility.spec.ts`.
 - **Critérios de aceite:**
-  - [ ] Serviços e hooks principais têm testes.
-  - [ ] E2E cobre os fluxos críticos.
-  - [ ] Cobertura mínima definida e verificada no CI.
+  - [x] Serviços e hooks principais têm testes.
+  - [x] E2E cobre os fluxos críticos.
+  - [x] Cobertura mínima definida e verificada no CI.
+  - [x] Páginas prioritárias e comportamento offline/instalação têm cobertura.
 
 ---
 
 ### P2-02 — Acessibilidade
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Marcadores do mapa acessíveis por teclado (`tabIndex`, `onKeyDown`).
-  - Corrigir `aria-label` do botão de menu (`nav.feed` em `AppLayout.tsx:83`).
-  - Skip link, gerenciamento de foco em popups/modais e revisão de contraste.
+- **Status:** ✅ Implementado no escopo automatizado do front-end
+- **Implementado:**
+  - Skip link, landmarks e navegação móvel com rótulos/estado expandido acessíveis.
+  - Marcadores e clusters do mapa são botões focáveis, acionáveis por Enter/Espaço e têm nome.
+  - Labels ARIA revisadas nos formulários, diálogos, snackbars, estados de carregamento e
+    indicadores de progresso.
+  - Setores do gráfico administrativo e link de atribuição do MapLibre têm texto acessível.
+  - `eslint-plugin-jsx-a11y` no lint e auditorias Axe sem violações `serious`/`critical` em login,
+    feed, diretório, lista/detalhe de evento, onboarding, admin, mapa, offline e menu móvel.
+  - Contraste do chip de engajamento e da atribuição do mapa corrigido após as auditorias.
+- **Melhorias futuras:** revisão visual manual nos temas claro/escuro e refinamento do foco ao
+  abrir/fechar o popup do mapa.
 - **Critérios de aceite:**
-  - [ ] Navegação completa por teclado no mapa e nos menus.
-  - [ ] Rótulos ARIA corretos.
-  - [ ] Auditoria automatizada (axe) sem erros críticos.
+  - [x] Navegação por teclado no mapa e nos menus.
+  - [x] Rótulos ARIA corretos.
+  - [x] Auditoria automatizada (Axe) sem erros críticos ou graves nas rotas principais.
 
 ---
 
 ### P2-03 — Experiência do usuário
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Skeletons em vez de `LoadingState` genérico.
-  - Confirmação para ações destrutivas (ex.: cancelar RSVP).
-  - Atualização otimista e toasts de retry.
-  - Proteção contra sair com formulário sujo.
-  - Tratamento consistente de erros de geolocalização/clipboard.
+- **Status:** ✅ Implementado no escopo do front-end
+- **Implementado:**
+  - Skeletons específicos para feed, cards, detalhe e mapa.
+  - Confirmação antes de cancelar RSVP e feedback por snackbar.
+  - Curtidas/comentários otimistas com rollback em caso de erro.
+  - Mensagens de erro com retry para feed, geocodificação e falhas de rede.
+  - Proteção contra descarte de onboarding com alterações não salvas.
+  - Erros específicos de geolocalização e clipboard.
+- **O que falta:** validação final do fluxo em produção e ajuste das mensagens para o backend real.
 - **Critérios de aceite:**
-  - [ ] Ações destrutivas pedem confirmação.
-  - [ ] Feed responde de forma otimista.
-  - [ ] Erros têm mensagem e ação de retry.
-  - [ ] Formulários avisam sobre alterações não salvas.
+  - [x] Ações destrutivas pedem confirmação.
+  - [x] Feed responde de forma otimista.
+  - [x] Erros têm mensagem e ação de retry.
+  - [x] Formulários avisam sobre alterações não salvas.
 
 ---
 
 ### P2-04 — Performance
 
-- **Status:** 🟡 Parcialmente implementado
+- **Status:** ✅ Implementado no escopo do front-end
+- **Implementado:**
+  - Todas as rotas usam lazy loading; MapLibre e Recharts não são pré-carregados na entrada.
+  - Chunking automático do Rollup sem chunks circulares e consolidação de microchunks.
+  - Camada HTTP reescrita sobre `fetch` nativo, removendo o **axios** do bundle.
+  - Banco de mocks e pacote de tradução `en` carregados sob demanda.
+  - Bundle inicial medido em **217,9 kB gzip** (681,4 kB raw); baseline anterior era 238,3 kB gzip.
+  - Orçamento de 230 kB gzip validado no CI por `npm run check:bundle`.
+  - Coleta de Web Vitals (LCP, CLS, INP, FCP, TTFB) habilitada para medir o ambiente real.
 - **O que falta:**
-  - Reduzir bundle `vendor` (~828 kB) e `map` (~825 kB).
-  - Revisar imports do MUI/icons e code splitting.
-  - Otimizar imagens e cache.
-- **Evidências:** saída de `npm run build`.
+  - Definir metas por dispositivo/rede com base nos dados coletados e otimizar o vendor isolado
+    do MapLibre.
+  - Avaliar compressão/CDN de imagens.
+- **Evidências:** `npm run build`, `npm run check:bundle`, `scripts/check-bundle-size.mjs`,
+  `src/core/services/webVitals.ts`, `src/core/services/httpFetch.ts`.
 - **Critérios de aceite:**
-  - [ ] Bundle inicial reduzido e medido no CI.
-  - [ ] Mapa/admin continuam lazy.
-  - [ ] Web Vitals dentro das metas definidas.
+  - [x] Bundle inicial reduzido e medido no CI.
+  - [x] Mapa/admin continuam lazy.
+  - [ ] Web Vitals dentro das metas definidas (coleta pronta; metas dependem de produção).
 
 ---
 
 ### P2-05 — Modelo de dados
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - Usar ou remover `Rsvp` (existe em `domain.ts`, mas não é usado).
-  - Metadados de paginação, `updatedAt` e soft delete.
-  - Campos de evento: organizador, categoria, imagem, fuso horário, recorrência.
-  - Status de moderação em posts/comentários.
-  - Exibir/usar `Member.joinedAt`, `supportEmail` e links oficiais.
+- **Status:** ✅ Implementado no escopo do front-end
+- **Implementado:**
+  - `Rsvp` passou a ser auditável, com status, confirmação/cancelamento e timestamps; o RSVP público
+    mantém os metadados de consentimento LGPD.
+  - Confirmação/cancelamento de RSVP são idempotentes e o cancelamento preserva o histórico.
+  - `Post` e `Event` têm timestamps de atualização; datas usam ISO date-time validado por Zod.
+  - `Member.joinedAt`, e-mail de suporte e links oficiais são exibidos/utilizados.
+  - O diretório usa a projeção pública `MemberSummary`, sem e-mail, onboarding ou coordenadas, com
+    paginação, busca/filtros no servidor e facetas de cidades.
+  - O feed resolve autores pela mesma projeção leve; tipos e `openapi/openapi.json` estão alinhados.
+  - Campos operacionais do evento: organizador, categoria, imagem, fuso horário e recorrência.
+  - Moderação/soft delete de posts e comentários (`Post.status`), com restauração pelo admin.
+  - Envelope paginado aplicado a posts, eventos, diretório e membros do admin.
+- **O que falta (backend):**
+  - Persistir os envelopes paginados e os campos operacionais no banco real.
+  - Versionamento de migrações do schema.
+- **Evidências:** `src/core/types/domain.ts`, `src/core/schemas/index.ts`,
+  `openapi/openapi.json`, `src/core/api/openapi.contract.test.ts`.
 - **Critérios de aceite:**
-  - [ ] Modelo cobre os fluxos de produto.
-  - [ ] Campos órfãos removidos ou utilizados.
-  - [ ] Contratos de API e tipos do front alinhados.
+  - [x] Modelo cobre todos os fluxos de produto do front.
+  - [x] Campos órfãos removidos ou utilizados.
+  - [x] Contratos de API e tipos do front alinhados.
+  - [x] Projeção e paginação do diretório implementadas.
 
 ---
 
 ### P2-06 — Geocodificação em produção
 
 - **Status:** 🟡 Parcialmente implementado
+- **Implementado:**
+  - Busca explícita no endpoint same-origin `GET /geocode/search`; Nominatim direto saiu da CSP.
+  - Cache em memória, throttle e cancelamento de requisições anteriores com `AbortSignal`.
+  - Contrato OpenAPI e hook de busca com cancelamento/estado de erro.
 - **O que falta:**
-  - Cache, abort de requisição anterior, rate limit e User-Agent explícito.
-  - Proxy ou provedor dedicado para produção.
-- **Evidências:** `src/core/services/geocoding.service.ts:14-38`.
+  - Backend/proxy com cache compartilhado, rate limit, `User-Agent` e política do provedor.
+  - E2E de geocodificação real; o mock local cobre o comportamento do front, não o serviço externo.
+- **Evidências:** `src/core/services/geocoding.service.ts`, `src/core/hooks/useGeocodeSearch.ts`,
+  `openapi/openapi.json`.
 - **Critérios de aceite:**
-  - [ ] Busca cancela requisições antigas.
-  - [ ] Cache reduz chamadas repetidas.
-  - [ ] Uso do Nominatim segue a política do serviço ou há proxy.
+  - [x] Busca cancela requisições antigas.
+  - [x] Cache reduz chamadas repetidas.
+  - [ ] Uso do Nominatim segue a política do serviço ou há proxy em produção.
 
 ---
 
 ### P2-07 — Consistência da documentação
 
-- **Status:** 🟡 Parcialmente implementado
-- **O que falta:**
-  - README diz “43 testes”, mas o projeto tem 49.
-  - README descreve “+1 por interação” e “~1 km”, mas o código não implementa exatamente.
-  - `LoginPage` chama Ana de “militante”, mas o seed define Ana como `coordenador`.
-  - Atualizar limitações conhecidas após cada entrega.
-- **Evidências:** `README.md:157`, `README.md:121`, `README.md:132-134`,
-  `src/features/auth/LoginPage.tsx:18`.
+- **Status:** ✅ Implementado
+- **Implementado:**
+  - README atualizado com baseline de testes/cobertura, E2E/Axe, CI, bundle e acessibilidade.
+  - Arquitetura de geocodificação, limitações de backend e comportamento dos mocks documentados.
+  - Papel da conta Ana corrigido para `coordenador`; números de testes e regras foram revisados.
 - **Critérios de aceite:**
-  - [ ] Números e regras do README conferem com o código.
-  - [ ] Rótulos de contas demo corretos.
-  - [ ] Limitações atualizadas a cada release.
+  - [x] Números e regras do README conferem com o código.
+  - [x] Rótulos de contas demo corretos.
+  - [x] Limitações atualizadas a cada release.
 
 ---
 
 ## 6. Roadmap sugerido
 
-### Sprint 1 — Fundação (P0)
+O front-end já cumpriu os sprints 1 a 3 (itens de front). O roadmap restante é de **backend e
+operação**:
 
-1. Contrato OpenAPI + backend mínimo (auth, membros, posts, eventos, RSVP).
-2. Refresh token/cookie `httpOnly`, interceptor `401`, revalidação de sessão.
-3. Corrigir engajamento (interação e no-show).
-4. Corrigir privacidade do mapa (approx/district e fallback seguro).
-5. Resolver conflito de `.env` e validar variáveis.
-6. Cabeçalhos de segurança + CI (build, lint, test).
+### Sprint 4 — Backend mínimo (P0)
 
-### Sprint 2 — Produto (P1)
+1. Servidor com banco persistente e migrações, seguindo `openapi/openapi.json` (1.1.0).
+2. Refresh token/cookie `httpOnly` + rotação, mantendo o interceptor `401` do front.
+3. Replicar no servidor as regras de engajamento (interação, teto diário e no-show).
+4. Mascaramento do mapa no servidor (`exact`/`approx`/`district`) antes de expor coordenadas.
+5. Rate limiting, cadastro, recuperação de senha e verificação de e-mail.
+6. Auditoria das ações administrativas e autorização por papel (`403`).
 
-1. Feed com paginação, upload de imagem, edição/exclusão e moderação.
-2. CRUD de eventos, filtros, lista de inscritos, exportação e `.ics`.
-3. Gestão de militantes/papéis e moderação no admin.
-4. Perfil com upload de avatar, troca de senha e exclusão/exportação LGPD.
-5. Metadados Open Graph para links públicos de evento.
+### Sprint 5 — Operação (P1/P2)
 
-### Sprint 3 — Qualidade (P2)
-
-1. Testes de serviços/hooks/páginas e ampliação do E2E.
-2. Acessibilidade do mapa, navegação e formulários.
-3. Fila offline/background sync e prompt de atualização do PWA.
-4. Observabilidade (Sentry/Web Vitals) e revisão de performance.
-5. Completar i18n e corrigir inconsistências do README.
+1. Upload real de fotos/avatares (`POST /media`) com persistência e limpeza.
+2. Capacidade atômica no RSVP, fila de espera e confirmação por e-mail.
+3. Web Push real (chave VAPID, assinatura e envio pelo servidor).
+4. Logs estruturados, dashboards e pipeline de publicação contínua do pacote de release.
+5. Testes de integração do front contra a API real (`useMocks=false`) e E2E com injeção de falhas.
 
 ---
 
 ## 7. Riscos e dependências
 
-| Risco                             | Impacto                            | Mitigação                                                     |
-| --------------------------------- | ---------------------------------- | ------------------------------------------------------------- |
-| Backend atrasar                   | Bloqueia P0 e boa parte de P1      | Começar pelo contrato OpenAPI e usar mocks como referência.   |
-| Token em `localStorage`           | XSS pode roubar sessão             | Migrar para cookie `httpOnly` ou reduzir vida do token + CSP. |
-| Privacidade do mapa               | Exposição de localização real      | Corrigir `applyMapPrecision` e testar cidades desconhecidas.  |
-| Regras de engajamento divergentes | Ranking e pontuação inconsistentes | Centralizar regra no backend e cobrir com testes.             |
-| Ausência de CI                    | Regressões entram em produção      | Configurar pipeline mínimo antes de novas features.           |
-| Nominatim público                 | Bloqueio/limite de uso             | Proxy/cache ou provedor dedicado.                             |
+| Risco                             | Impacto                            | Mitigação                                                      |
+| --------------------------------- | ---------------------------------- | -------------------------------------------------------------- |
+| Backend atrasar                   | Bloqueia P0 e boa parte de P1      | Começar pelo contrato OpenAPI e usar mocks como referência.    |
+| Token em `localStorage`           | XSS pode roubar sessão             | Migrar para cookie `httpOnly` ou reduzir vida do token + CSP.  |
+| Privacidade do mapa               | Exposição de localização real      | Corrigir `applyMapPrecision` e testar cidades desconhecidas.   |
+| Regras de engajamento divergentes | Ranking e pontuação inconsistentes | Centralizar regra no backend e cobrir com testes.              |
+| Lacunas de observabilidade        | Erros de produção ficam invisíveis | Coletar Web Vitals e erros antes de ampliar o time.            |
+| Geocodificação pública            | Bloqueio/limite de uso             | Proxy same-origin com cache/rate limit; contrato já publicado. |
 
 ---
 
@@ -677,6 +819,7 @@ npm run test:e2e
 | Tema                | Arquivo(s)                                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------------------------- |
 | Sessão/auth         | `src/core/stores/auth.store.ts`, `src/core/services/api.client.ts`, `src/core/services/auth.service.ts` |
+| Camada HTTP         | `src/core/services/httpFetch.ts`, `src/core/services/httpError.ts`, `src/core/services/tokenRefresh.ts` |
 | Engajamento         | `src/mocks/db.ts`, `src/core/services/engagementCalculator.ts`                                          |
 | Privacidade do mapa | `src/core/services/locationPrivacy.ts`                                                                  |
 | Ambiente            | `.env.development`, `.env.example`, `README.md`                                                         |
@@ -686,10 +829,15 @@ npm run test:e2e
 | Eventos             | `src/features/events/`                                                                                  |
 | Admin               | `src/features/admin/`                                                                                   |
 | Perfil/push         | `src/features/profile/`, `src/core/services/push.service.ts`                                            |
+| Diretório           | `src/features/directory/`                                                                               |
 | Mapa                | `src/features/map/`                                                                                     |
-| PWA                 | `vite.config.ts`, `src/main.tsx`, `src/core/i18n/index.ts`                                              |
-| Testes              | `src/**/*.test.{ts,tsx}`, `e2e/map-flow.spec.ts`                                                        |
-| Deploy              | `vercel.json`, `firebase.json`, `public/_redirects`                                                     |
+| PWA                 | `vite.config.ts`, `src/sw.ts`, `src/core/services/offlineQueue.service.ts`                             |
+| i18n                | `src/core/i18n/`, `src/core/components/LanguageSelector.tsx`                                            |
+| SEO                 | `src/core/services/seo.service.ts`, `src/core/config/seoFiles.ts`                                       |
+| Observabilidade     | `src/core/services/errorReporter.ts`, `src/core/services/webVitals.ts`                                  |
+| Testes/qualidade    | `src/**/*.test.{ts,tsx}`, `e2e/*.spec.ts`, `vite.config.ts`, `scripts/check-bundle-size.mjs`            |
+| Geocodificação      | `src/core/services/geocoding.service.ts`, `src/core/hooks/useGeocodeSearch.ts`                          |
+| Deploy              | `vercel.json`, `firebase.json`, `public/_redirects`, `deploy/nginx.conf`, `scripts/prepare-deploy.mjs` |
 
 > Os números de linha podem mudar com o tempo; use os nomes de arquivos e funções como
 > referência principal.
@@ -698,6 +846,9 @@ npm run test:e2e
 
 ## 9. Histórico do documento
 
-| Data       | Alteração                                                         |
-| ---------- | ----------------------------------------------------------------- |
-| 21/11/2026 | Criação do documento com diagnóstico, backlog P0/P1/P2 e roadmap. |
+| Data       | Alteração                                                                           |
+| ---------- | ----------------------------------------------------------------------------------- |
+| 28/11/2026 | Lote P1/P2 do front concluído: feed paginado+CRUD, CRUD de eventos, painel admin operacional, perfil/LGPD, diretório, mapa, PWA avançado, i18n, SEO, observabilidade e DevOps; camada HTTP migrada para `fetch` nativo (bundle 217,9 kB gzip) e cobertura elevada a 91,10%/80,51%/91,02%/92,67% com 771 testes em 99 arquivos. |
+| 28/11/2026 | Testes de página/PWA e auditoria Axe das rotas principais concluídos.               |
+| 27/11/2026 | Lote P2 de qualidade/UX: cobertura, acessibilidade, UX, performance e documentação. |
+| 21/11/2026 | Criação do documento com diagnóstico, backlog P0/P1/P2 e roadmap.                   |

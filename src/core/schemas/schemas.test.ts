@@ -4,6 +4,7 @@ import {
   eventSchema,
   loginSchema,
   memberSchema,
+  memberSummarySchema,
   onboardingSchema,
   postSchema,
   publicRsvpFormSchema,
@@ -19,6 +20,17 @@ describe('schemas x dados mockados', () => {
     for (const member of membersSeed) {
       expect(memberSchema.safeParse(member).success, member.id).toBe(true)
     }
+  })
+
+  it('valida a projeção pública dos militantes', () => {
+    const summary = memberSummarySchema.parse(membersSeed[0])
+
+    expect(summary.id).toBe('m1')
+    expect(summary).not.toHaveProperty('email')
+    expect(summary).not.toHaveProperty('lat')
+    expect(summary).not.toHaveProperty('lng')
+    expect(summary).not.toHaveProperty('joinedAt')
+    expect(summary).not.toHaveProperty('onboardingCompleted')
   })
 
   it('valida os eventos', () => {
@@ -43,6 +55,9 @@ describe('schemas x dados mockados', () => {
       likedByMe: false,
       comments: [],
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: 'published',
+      reportsCount: 0,
     })
     expect(result.success).toBe(true)
   })
@@ -56,6 +71,9 @@ describe('schemas x dados mockados', () => {
       likedByMe: false,
       comments: [],
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: 'published',
+      reportsCount: 0,
     })
     expect(result.success).toBe(false)
   })
@@ -70,6 +88,9 @@ describe('schemas x dados mockados', () => {
       likedByMe: false,
       comments: [],
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: 'published',
+      reportsCount: 0,
     })
     expect(result.success).toBe(false)
   })

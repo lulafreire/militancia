@@ -1,64 +1,138 @@
-import axios from 'axios'
 import { appConfig } from '@/core/config/appConfig'
-import { delay } from '@/core/services/api.client'
+import { apiClient } from '@/core/services/api.client'
+import { isAbortError } from '@/core/services/httpError'
+import { geocodingResultListSchema } from '@/core/schemas'
 import type { GeocodingResult } from '@/core/types/domain'
 
-const NOMINATIM_URL = 'https://nominatim.openstreetmap.org'
-
-interface NominatimPlace {
-  display_name: string
-  lat: string
-  lon: string
+export interface GeocodingSearchOptions {
+  signal?: AbortSignal
+  limit?: number
 }
 
-async function searchNominatim(query: string): Promise<GeocodingResult[]> {
-  const { data } = await axios.get<NominatimPlace[]>(`${NOMINATIM_URL}/search`, {
-    params: {
-      q: query,
-      format: 'jsonv2',
-      countrycodes: 'br',
-      limit: 5,
-      'accept-language': 'pt-BR',
-    },
-    timeout: 10_000,
+interface CacheEntry {
+  expiresAt: number
+  results: GeocodingResult[]
+}
+
+const searchCache = new Map<string, CacheEntry>()
+let requestQueue: Promise<void> = Promise.resolve()
+let lastRequestStartedAt = 0
+
+function createAbortError(): DOMException {
+  return new DOMException('A busca de endereço foi cancelada.', 'AbortError')
+}
+
+function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve()
+  if (signal?.aborted) return Promise.reject(createAbortError())
+
+  return new Promise((resolve, reject) => {
+    let timeout = 0
+    const handleAbort = () => {
+      window.clearTimeout(timeout)
+      reject(createAbortError())
+    }
+    timeout = window.setTimeout(() => {
+      signal?.removeEventListener('abort', handleAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', handleAbort, { once: true })
   })
-  return data.map((place) => ({
-    label: place.display_name,
-    lat: Number(place.lat),
-    lng: Number(place.lon),
-  }))
 }
 
-async function reverseNominatim(lat: number, lng: number): Promise<string | null> {
-  const { data } = await axios.get<{ display_name?: string }>(`${NOMINATIM_URL}/reverse`, {
-    params: { lat, lon: lng, format: 'jsonv2', 'accept-language': 'pt-BR' },
-    timeout: 10_000,
+function enqueueRequest<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const result = requestQueue.then(async () => {
+    const elapsed = Date.now() - lastRequestStartedAt
+    const wait = Math.max(0, appConfig.geocoding.minRequestIntervalMs - elapsed)
+    await abortableDelay(wait, signal)
+    if (signal?.aborted) throw createAbortError()
+    lastRequestStartedAt = Date.now()
+    return operation()
   })
-  return data.display_name ?? null
+
+  requestQueue = result.then(
+    () => undefined,
+    () => undefined,
+  )
+  return result
 }
 
-// Busca de endereço (Nominatim/OSM, sem chave de API).
-export async function searchAddress(query: string): Promise<GeocodingResult[]> {
+function cacheKey(query: string, limit: number): string {
+  return `${query.trim().toLocaleLowerCase('pt-BR')}|${limit}`
+}
+
+function readCache(key: string): GeocodingResult[] | undefined {
+  const entry = searchCache.get(key)
+  if (!entry) return undefined
+  if (entry.expiresAt <= Date.now()) {
+    searchCache.delete(key)
+    return undefined
+  }
+  return entry.results.map((result) => ({ ...result }))
+}
+
+function writeCache(key: string, results: GeocodingResult[]): void {
+  if (searchCache.size >= appConfig.geocoding.maxCachedQueries) {
+    const oldestKey = searchCache.keys().next().value as string | undefined
+    if (oldestKey) searchCache.delete(oldestKey)
+  }
+  searchCache.set(key, {
+    expiresAt: Date.now() + appConfig.geocoding.cacheTtlMs,
+    results: results.map((result) => ({ ...result })),
+  })
+}
+
+/** Limpa o cache em memória; usado em testes e ao trocar a sessão. */
+export function clearGeocodingCache(): void {
+  searchCache.clear()
+}
+
+export function isGeocodingAbortError(error: unknown): boolean {
+  return isAbortError(error)
+}
+
+/**
+ * Busca de endereços pelo proxy da API. O browser não chama o Nominatim diretamente:
+ * o backend deve aplicar o provedor, o cache compartilhado, o rate limit e a política de uso.
+ */
+export async function searchAddress(
+  query: string,
+  options: GeocodingSearchOptions = {},
+): Promise<GeocodingResult[]> {
   const trimmed = query.trim()
+  const limit = Math.min(Math.max(options.limit ?? 5, 1), 10)
   if (trimmed.length < 3) return []
+  if (options.signal?.aborted) throw createAbortError()
+
+  const key = cacheKey(trimmed, limit)
+  const cached = readCache(key)
+  if (cached) return cached
 
   if (appConfig.useMocks) {
-    await delay(120)
-    const q = trimmed.toLowerCase()
-    return MOCK_PLACES.filter(
-      (place) => place.label.toLowerCase().includes(q) || place.city.toLowerCase().includes(q),
-    ).map(({ city: _city, ...result }) => result)
+    await abortableDelay(120, options.signal)
+    const normalized = trimmed.toLocaleLowerCase('pt-BR')
+    const results = MOCK_PLACES.filter(
+      (place) =>
+        place.label.toLocaleLowerCase('pt-BR').includes(normalized) ||
+        place.city.toLocaleLowerCase('pt-BR').includes(normalized),
+    )
+      .slice(0, limit)
+      .map(({ city: _city, ...result }) => result)
+    writeCache(key, results)
+    return results
   }
 
-  return searchNominatim(trimmed)
-}
-
-export async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
-  if (appConfig.useMocks) {
-    await delay(100)
-    return `Local selecionado (${lat.toFixed(3)}, ${lng.toFixed(3)})`
-  }
-  return reverseNominatim(lat, lng)
+  const response = await enqueueRequest(
+    () =>
+      apiClient.get('/geocode/search', {
+        params: { q: trimmed, limit },
+        signal: options.signal,
+      }),
+    options.signal,
+  )
+  const results = geocodingResultListSchema.parse(response.data)
+  writeCache(key, results)
+  return results
 }
 
 interface MockPlace extends GeocodingResult {
@@ -106,7 +180,7 @@ const MOCK_PLACES: MockPlace[] = [
     label: 'Praça do Ferreira, Centro, Fortaleza - CE',
     city: 'Fortaleza',
     lat: -3.7275,
-    lng: -38.5274,
+    lng: -38.5011,
   },
   {
     label: 'Praça Tiradentes, Centro, Curitiba - PR',

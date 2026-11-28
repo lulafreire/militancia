@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Alert from '@mui/material/Alert'
 import AppBar from '@mui/material/AppBar'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -13,6 +14,7 @@ import ListItemIcon from '@mui/material/ListItemIcon'
 import ListItemText from '@mui/material/ListItemText'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
+import Stack from '@mui/material/Stack'
 import Toolbar from '@mui/material/Toolbar'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
@@ -35,6 +37,9 @@ import { useUiStore } from '@/core/stores/ui.store'
 import { InitialsAvatar } from '@/core/components/InitialsAvatar'
 import { InstallBanner } from '@/core/components/InstallBanner'
 import { OfflineBanner } from '@/core/components/OfflineBanner'
+import { UpdatePrompt } from '@/core/components/UpdatePrompt'
+import { LanguageSelector } from '@/core/components/LanguageSelector'
+import { useOfflineQueue } from '@/core/hooks/useOfflineQueue'
 
 const NAV_ITEMS = [
   { key: 'feed', path: '/feed', icon: RssFeedIcon },
@@ -54,6 +59,7 @@ export function AppLayout() {
   const toggleTheme = useUiStore((state) => state.toggleTheme)
   const drawerOpen = useUiStore((state) => state.drawerOpen)
   const setDrawerOpen = useUiStore((state) => state.setDrawerOpen)
+  const { pending } = useOfflineQueue()
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
 
   const items = NAV_ITEMS.filter(
@@ -74,13 +80,37 @@ export function AppLayout() {
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Link
+        href="#conteudo-principal"
+        sx={{
+          position: 'fixed',
+          top: 8,
+          left: 8,
+          zIndex: (theme) => theme.zIndex.tooltip + 1,
+          px: 1.5,
+          py: 1,
+          borderRadius: 1,
+          bgcolor: 'background.paper',
+          color: 'primary.main',
+          fontWeight: 700,
+          textDecoration: 'none',
+          boxShadow: 3,
+          transform: 'translateY(-150%)',
+          transition: 'transform 120ms ease',
+          '&:focus': { transform: 'translateY(0)' },
+        }}
+      >
+        {t('common.skipToContent')}
+      </Link>
       <AppBar position="sticky" sx={{ bgcolor: 'background.paper', color: 'text.primary' }}>
         <Toolbar sx={{ gap: 1 }}>
           <IconButton
             edge="start"
             sx={{ display: { md: 'none' } }}
             onClick={() => setDrawerOpen(true)}
-            aria-label={t('nav.feed')}
+            aria-label={t('nav.openMenu')}
+            aria-controls="main-navigation-drawer"
+            aria-expanded={drawerOpen}
           >
             <MenuIcon />
           </IconButton>
@@ -158,8 +188,13 @@ export function AppLayout() {
         </Toolbar>
       </AppBar>
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
-        <Box sx={{ width: 268 }} role="presentation" onClick={() => setDrawerOpen(false)}>
+      <Drawer
+        id="main-navigation-drawer"
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        aria-label={t('nav.mainMenu')}
+      >
+        <Box sx={{ width: 268 }}>
           <Box sx={{ p: 2, display: 'flex', gap: 1.5, alignItems: 'center' }}>
             <InitialsAvatar name={member?.name ?? '?'} avatarUrl={member?.avatarUrl} size={44} />
             <Box sx={{ minWidth: 0 }}>
@@ -179,6 +214,7 @@ export function AppLayout() {
                 component={RouterLink}
                 to={item.path}
                 selected={isActive(item.path)}
+                onClick={() => setDrawerOpen(false)}
               >
                 <ListItemIcon>
                   <item.icon />
@@ -187,28 +223,79 @@ export function AppLayout() {
               </ListItemButton>
             ))}
           </List>
+          <Divider />
+          <Box sx={{ p: 2 }}>
+            <LanguageSelector label={t('language.change')} />
+          </Box>
         </Box>
       </Drawer>
 
-      <Container maxWidth="lg" sx={{ py: 3, flex: 1, width: '100%' }}>
+      <Container
+        component="main"
+        id="conteudo-principal"
+        tabIndex={-1}
+        maxWidth="lg"
+        sx={{ py: 3, flex: 1, width: '100%' }}
+      >
         <OfflineBanner />
         <InstallBanner />
+        <UpdatePrompt />
+        {pending > 0 ? (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t('pwa.pendingActions', { count: pending })}
+          </Alert>
+        ) : null}
         <Outlet />
       </Container>
 
       <Box component="footer" sx={{ borderTop: 1, borderColor: 'divider', py: 2 }}>
         <Container maxWidth="lg">
-          <Typography variant="caption" color="text.secondary">
-            {t('app.name')} · {appConfig.partyName} ·{' '}
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            alignItems={{ xs: 'flex-start', sm: 'center' }}
+            flexWrap="wrap"
+          >
+            <Typography variant="caption" color="text.secondary">
+              {t('app.name')} · {appConfig.partyName}
+            </Typography>
             <Link
               href={appConfig.officialLinks.site}
               target="_blank"
               rel="noreferrer"
               color="inherit"
+              variant="caption"
             >
-              {appConfig.officialLinks.site.replace('https://', '')}
+              Site
             </Link>
-          </Typography>
+            <Link
+              href={appConfig.officialLinks.instagram}
+              target="_blank"
+              rel="noreferrer"
+              color="inherit"
+              variant="caption"
+            >
+              Instagram
+            </Link>
+            <Link
+              href={appConfig.officialLinks.youtube}
+              target="_blank"
+              rel="noreferrer"
+              color="inherit"
+              variant="caption"
+            >
+              YouTube
+            </Link>
+            <Link
+              href={appConfig.officialLinks.whatsapp}
+              target="_blank"
+              rel="noreferrer"
+              color="inherit"
+              variant="caption"
+            >
+              WhatsApp
+            </Link>
+          </Stack>
         </Container>
       </Box>
     </Box>

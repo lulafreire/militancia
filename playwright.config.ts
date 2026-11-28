@@ -10,6 +10,9 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
+  // O mapa executa WebGL e recebe bastante CPU; um worker evita falsos timeouts
+  // quando a auditoria axe roda em paralelo.
+  workers: 1,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:5173',

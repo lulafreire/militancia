@@ -7,16 +7,17 @@ import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, Link as RouterLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { appConfig } from '@/core/config/appConfig'
 import { loginSchema } from '@/core/schemas'
 import { getApiErrorMessage } from '@/core/services/apiError'
 import { login } from '@/core/services/auth.service'
 import { useAuthStore } from '@/core/stores/auth.store'
+import { LanguageSelector } from '@/core/components/LanguageSelector'
 
 const DEMO_ACCOUNTS = [
-  { label: 'Ana (militante)', email: 'ana.souza@militancia.org' },
+  { label: 'Ana (coordenador)', email: 'ana.souza@militancia.org' },
   { label: 'Elisa (admin)', email: 'elisa.rocha@militancia.org' },
   { label: 'Diego (onboarding)', email: 'diego.ferreira@militancia.org' },
 ]
@@ -55,13 +56,18 @@ export function LoginPage() {
         replace: true,
       })
     } catch (loginError) {
-      setError(
-        appConfig.useMocks
-          ? loginError instanceof Error
-            ? loginError.message
-            : t('auth.wrongCredentials')
-          : getApiErrorMessage(loginError, 'auth.backendUnavailable'),
-      )
+      const status = (loginError as { response?: { status?: number } })?.response?.status
+      if (status === 429) {
+        setError(t('auth.rateLimited'))
+      } else {
+        setError(
+          appConfig.useMocks
+            ? loginError instanceof Error
+              ? loginError.message
+              : t('auth.wrongCredentials')
+            : getApiErrorMessage(loginError, 'auth.backendUnavailable'),
+        )
+      }
     } finally {
       setSubmitting(false)
     }
@@ -152,6 +158,17 @@ export function LoginPage() {
               />
             ))}
           </Box>
+
+          <Stack direction="row" spacing={1} justifyContent="space-between" alignItems="center">
+            <Button component={RouterLink} to="/cadastro" variant="text" size="small">
+              {t('auth.register')}
+            </Button>
+            <Button component={RouterLink} to="/esqueci-senha" variant="text" size="small">
+              {t('auth.forgotPassword')}
+            </Button>
+          </Stack>
+
+          <LanguageSelector label={t('language.change')} />
         </Stack>
       </Paper>
     </Box>
