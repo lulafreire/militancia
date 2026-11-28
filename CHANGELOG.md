@@ -7,6 +7,31 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Adicionado
+
+- Seção "Repositório e releases" no `README.md` com o link do repositório, da release vigente e do
+  fluxo de trabalho adotado (branch + PR + CI verde em `main`).
+
+### Alterado
+
+- `vercel.json` passa a declarar `installCommand`, `buildCommand` e `outputDirectory` explicitamente,
+  para que a publicação não dependa da detecção automática do framework.
+- `.github/dependabot.yml` ignora saltos de major incompatíveis (`@mui/icons-material` 9,
+  `@testing-library/jest-dom` 8 e `eslint-plugin-react-hooks` 7), com a justificativa registrada no
+  arquivo.
+- Dependências atualizadas pelo Dependabot: `supercluster` 8.0.1 → 9.1.0, `globals` 16.5.0 → 17.14.0,
+  `actions/setup-node` v4 → v7 e `actions/checkout` v4 → v7.
+- Suíte com **772 testes** em 99 arquivos; cobertura **91,10% statements / 80,51% branches /
+  91,03% functions / 92,68% lines** (gate de 70%).
+
+### Corrigido
+
+- **Ids duplicados nos mocks:** `createPost`, `createComment`, `createEvent`, `register` e o
+  token público de RSVP usavam apenas `Date.now()`, que colide quando dois registros nascem no
+  mesmo milissegundo (frequente em CI). Agora há uma sequência monotônica, e um teste de regressão
+  trava o relógio para garantir ids únicos — sem isso, uma denúncia podia incrementar a publicação
+  errada e derrubar a suíte.
+
 ## [0.2.0] - 2026-11-28
 
 ### Adicionado

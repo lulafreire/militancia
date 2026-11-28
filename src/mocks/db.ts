@@ -37,6 +37,15 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
+// Sequência monotônica para garantir ids únicos. `Date.now()` sozinho colide
+// quando dois registros são criados no mesmo milissegundo (comum em CI), o que
+// faz um `find` por id retornar o registro errado.
+let idSequence = 0
+function nextId(prefix: string): string {
+  idSequence += 1
+  return `${prefix}-${Date.now().toString(36)}-${idSequence.toString(36)}`
+}
+
 // Estado em memória dos mocks (reiniciado a cada carregamento da página).
 const members: Member[] = clone(membersSeed)
 const posts: Post[] = clone(postsSeed)
@@ -262,7 +271,7 @@ export const mockDb = {
       throw new Error('É necessário aceitar a política de privacidade')
     }
     const member: Member = {
-      id: `m-${Date.now()}`,
+      id: nextId('m'),
       name: input.name.trim(),
       email,
       role: 'militante',
@@ -437,7 +446,7 @@ export const mockDb = {
 
   createPost(authorId: string, input: { content: string; imageUrls?: string[] }): Post {
     const post: Post = {
-      id: `post-${Date.now()}`,
+      id: nextId('post'),
       authorId,
       content: input.content.trim(),
       ...(input.imageUrls?.length ? { imageUrls: input.imageUrls.slice(0, 4) } : {}),
@@ -547,7 +556,7 @@ export const mockDb = {
     const post = posts.find((item) => item.id === postId)
     if (!post) throw new Error('Publicação não encontrada')
     post.comments.push({
-      id: `comment-${Date.now()}`,
+      id: nextId('comment'),
       authorId,
       content: content.trim(),
       createdAt: new Date().toISOString(),
@@ -620,7 +629,7 @@ export const mockDb = {
   createEvent(organizerId: string, input: CreateEventInput): Event {
     const timestamp = new Date().toISOString()
     const event: Event = {
-      id: `e-${Date.now()}`,
+      id: nextId('e'),
       title: input.title.trim(),
       description: input.description.trim(),
       address: input.address.trim(),
@@ -634,7 +643,7 @@ export const mockDb = {
       updatedAt: timestamp,
       capacity: input.capacity,
       rsvpCount: 0,
-      publicToken: `pub-${Date.now().toString(36)}`,
+      publicToken: nextId('pub'),
       checkedIn: false,
       hasRsvp: false,
       organizerId,

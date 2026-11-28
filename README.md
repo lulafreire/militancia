@@ -11,6 +11,19 @@ Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar s
 >
 > 📋 **Backlog e análise de pendências:** [`PENDENCIAS.md`](./PENDENCIAS.md)
 
+### Repositório e releases
+
+| Item                | Valor                                                                    |
+| ------------------- | ------------------------------------------------------------------------ |
+| Repositório        | <https://github.com/lulafreire/militancia> (público)                     |
+| Última release      | [`v0.2.0`](https://github.com/lulafreire/militancia/releases/tag/v0.2.0)  |
+| Branch padrão      | `main` (protegida: exige PR com CI verde, sem force push)                |
+| CI                 | GitHub Actions (lint, auditoria, cobertura, build, bundle, E2E)         |
+| Dependências       | Dependabot (semanal no npm, mensal nas Actions)                          |
+
+Fluxo de trabalho adotado: toda alteração passa por **branch + Pull Request**; o `main` só
+aceita merge com o check `Lint, testes e build` verde, histórico linear e sem force push.
+
 ---
 
 ## Stack
@@ -313,7 +326,7 @@ eles são reiniciados ao recarregar e não são compartilhados entre celular e c
 ## Testes
 
 ```bash
-npm test                         # 771 testes em 99 arquivos (Vitest)
+npm test                         # 772 testes em 99 arquivos (Vitest)
 npm run test:coverage            # cobertura V8 com threshold de 70% em todas as métricas
 npx playwright install chromium  # uma vez, se o Chromium não estiver instalado
 npm run test:e2e                 # 14 testes em 2 arquivos, incluindo auditoria Axe
@@ -326,7 +339,7 @@ RSVP público, menu móvel e auditoria Axe de login, feed, diretório, eventos, 
 mapa e offline (sem violações `serious` ou `critical`).
 
 O coverage report fica em `coverage/` e o baseline atual é **91,10% statements, 80,51% branches,
-91,02% functions e 92,67% lines**. O CI executa lint, auditoria de dependências, cobertura,
+91,03% functions e 92,68% lines**. O CI executa lint, auditoria de dependências, cobertura,
 build, orçamento de bundle e E2E com Chromium.
 
 ## Deploy
