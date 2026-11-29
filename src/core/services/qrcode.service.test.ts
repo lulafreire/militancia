@@ -22,9 +22,9 @@ describe('qrcode.service', () => {
   })
 
   it('monta a URL de check-in com código e evento', () => {
-    const url = buildCheckInUrl('https://militancia.example.org', 'e1', 'CHK0001')
+    const url = buildCheckInUrl('https://militancia.lulafreire.com.br', 'e1', 'CHK0001')
 
-    expect(url).toBe('https://militancia.example.org/eventos/e1?code=CHK0001&event=e1')
+    expect(url).toBe('https://militancia.lulafreire.com.br/eventos/e1?code=CHK0001&event=e1')
   })
 
   it('codifica caracteres especiais na URL de check-in', () => {

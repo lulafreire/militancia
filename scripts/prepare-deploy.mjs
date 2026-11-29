@@ -60,7 +60,7 @@ function buildProject() {
 // ---------------------------------------------------------------------------
 step('Validando configuração de ambiente')
 
-const siteUrl = (process.env.VITE_SITE_URL ?? 'https://militancia.example.org').trim()
+const siteUrl = (process.env.VITE_SITE_URL ?? 'https://militancia.lulafreire.com.br').trim()
 if (!/^https?:\/\//.test(siteUrl)) {
   fail(`VITE_SITE_URL inválida: "${siteUrl}". Use uma URL absoluta (https://...).`)
 }

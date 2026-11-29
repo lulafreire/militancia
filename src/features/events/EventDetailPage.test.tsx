@@ -33,10 +33,10 @@ const shareService = vi.hoisted(() => ({
   buildEventSharePayload: vi.fn((title: string, token: string) => ({
     title,
     text: `Participe do evento "${title}"`,
-    url: `https://militancia.example.org/eventos/${token}/publico`,
+    url: `https://militancia.lulafreire.com.br/eventos/${token}/publico`,
   })),
   buildPublicEventUrl: vi.fn(
-    (token: string) => `https://militancia.example.org/eventos/${token}/publico`,
+    (token: string) => `https://militancia.lulafreire.com.br/eventos/${token}/publico`,
   ),
   shareContent: vi.fn(async () => 'clipboard' as 'clipboard' | 'native'),
 }))
@@ -547,7 +547,7 @@ describe('EventDetailPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Copiar link' }))
 
     expect(writeText).toHaveBeenCalledWith(
-      'https://militancia.example.org/eventos/pub-e1-token/publico',
+      'https://militancia.lulafreire.com.br/eventos/pub-e1-token/publico',
     )
     await expectFeedback('Link copiado!')
   })

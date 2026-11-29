@@ -20,8 +20,8 @@ describe('seo.service', () => {
     applyPageMeta({
       title: 'Plenária Estadual',
       description: 'Encontro de militantes',
-      url: 'https://militancia.example.org/eventos/e1/publico',
-      image: 'https://militancia.example.org/og.png',
+      url: 'https://militancia.lulafreire.com.br/eventos/e1/publico',
+      image: 'https://militancia.lulafreire.com.br/og.png',
       type: 'article',
     })
 
@@ -34,8 +34,8 @@ describe('seo.service', () => {
     expect(metaContent('meta[property="og:locale"]')).toBe('pt_BR')
     expect(metaContent('meta[name="twitter:card"]')).toBe('summary_large_image')
     expect(metaContent('meta[name="twitter:title"]')).toBe('Plenária Estadual')
-    expect(metaContent('meta[property="og:image"]')).toBe('https://militancia.example.org/og.png')
-    expect(metaContent('meta[name="twitter:image"]')).toBe('https://militancia.example.org/og.png')
+    expect(metaContent('meta[property="og:image"]')).toBe('https://militancia.lulafreire.com.br/og.png')
+    expect(metaContent('meta[name="twitter:image"]')).toBe('https://militancia.lulafreire.com.br/og.png')
   })
 
   it('publica a URL canônica', () => {

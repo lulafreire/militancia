@@ -20,7 +20,7 @@ describe('arquivos de SEO', () => {
   })
 
   it('gera robots.txt bloqueando as áreas privadas e apontando o sitemap', () => {
-    const robots = buildRobotsTxt('https://militancia.example.org/')
+    const robots = buildRobotsTxt('https://militancia.lulafreire.com.br/')
 
     expect(robots).toContain('User-agent: *')
     expect(robots).toContain('Allow: /')
@@ -29,11 +29,11 @@ describe('arquivos de SEO', () => {
     // O `$` mantém as páginas públicas de RSVP indexáveis.
     expect(robots).toContain('Disallow: /eventos$')
     expect(robots).not.toContain('Disallow: /eventos\n')
-    expect(robots).toContain('Sitemap: https://militancia.example.org/sitemap.xml')
+    expect(robots).toContain('Sitemap: https://militancia.lulafreire.com.br/sitemap.xml')
   })
 
   it('gera sitemap.xml com as rotas públicas e sem duplicatas', () => {
-    const sitemap = buildSitemapXml('https://militancia.example.org', [
+    const sitemap = buildSitemapXml('https://militancia.lulafreire.com.br', [
       '/privacidade',
       '/privacidade',
       'privacidade',
@@ -42,19 +42,19 @@ describe('arquivos de SEO', () => {
 
     expect(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true)
     expect(sitemap).toContain(
-      '<loc>https://militancia.example.org/privacidade</loc>',
+      '<loc>https://militancia.lulafreire.com.br/privacidade</loc>',
     )
     expect(sitemap).toContain(
-      '<loc>https://militancia.example.org/eventos/pub-e1-spform2026/publico</loc>',
+      '<loc>https://militancia.lulafreire.com.br/eventos/pub-e1-spform2026/publico</loc>',
     )
     expect(sitemap.match(/<url>/g)).toHaveLength(2)
     expect(sitemap).toContain('</urlset>')
   })
 
   it('mantém a raiz com barra quando ela é publicada', () => {
-    const sitemap = buildSitemapXml('https://militancia.example.org', ['/'])
+    const sitemap = buildSitemapXml('https://militancia.lulafreire.com.br', ['/'])
 
-    expect(sitemap).toContain('<loc>https://militancia.example.org/</loc>')
+    expect(sitemap).toContain('<loc>https://militancia.lulafreire.com.br/</loc>')
   })
 
   it('publica pelo menos uma rota estática indexável', () => {

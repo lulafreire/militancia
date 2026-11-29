@@ -13,7 +13,7 @@ import {
 } from './src/core/config/seoFiles'
 import { eventsSeed } from './src/mocks/data/events'
 
-const DEFAULT_SITE_URL = 'https://militancia.example.org'
+const DEFAULT_SITE_URL = 'https://militancia.lulafreire.com.br'
 
 /** Rotas públicas de RSVP conhecidas no build (tokens dos eventos semeados). */
 const PUBLIC_EVENT_PATHS = eventsSeed.map(
