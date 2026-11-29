@@ -29,7 +29,7 @@ const event: Event = {
 describe('calendar.service', () => {
   it('gera um VCALENDAR válido com o evento', () => {
     const ics = buildIcs({
-      uid: 'e1@militancia.example.org',
+      uid: 'e1@militancia.lulafreire.com.br',
       title: 'Plenária',
       startsAt: event.startsAt,
       endsAt: event.endsAt,
@@ -41,7 +41,7 @@ describe('calendar.service', () => {
     expect(ics).toContain('BEGIN:VEVENT')
     expect(ics).toContain('DTSTART:20261204T190000Z')
     expect(ics).toContain('DTEND:20261204T220000Z')
-    expect(ics).toContain('UID:e1@militancia.example.org')
+    expect(ics).toContain('UID:e1@militancia.lulafreire.com.br')
     expect(ics).toContain('SUMMARY:Plenária')
   })
 
@@ -90,14 +90,14 @@ describe('calendar.service', () => {
   })
 
   it('converte o evento do domínio em um VEVENT', () => {
-    const input = eventToCalendarInput(event, 'https://militancia.example.org/eventos/e1')
+    const input = eventToCalendarInput(event, 'https://militancia.lulafreire.com.br/eventos/e1')
 
-    expect(input.uid).toBe('e1@militancia.example.org')
+    expect(input.uid).toBe('e1@militancia.lulafreire.com.br')
     expect(input.title).toBe(event.title)
     expect(input.location).toBe('Sede do partido — Rua das Palmeiras, 120 — São Paulo/SP')
     expect(input.startsAt).toBe(event.startsAt)
     expect(input.endsAt).toBe(event.endsAt)
-    expect(input.url).toBe('https://militancia.example.org/eventos/e1')
+    expect(input.url).toBe('https://militancia.lulafreire.com.br/eventos/e1')
   })
 
   it('gera um nome de arquivo slugificado', () => {

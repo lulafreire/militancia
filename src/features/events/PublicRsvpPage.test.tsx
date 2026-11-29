@@ -48,7 +48,7 @@ const event: Event = {
   checkedIn: false,
   hasRsvp: false,
   category: 'assembleia',
-  imageUrl: 'https://militancia.example.org/imagens/assembleia.jpg',
+  imageUrl: 'https://militancia.lulafreire.com.br/imagens/assembleia.jpg',
   timezone: 'America/Sao_Paulo',
   status: 'scheduled',
   checkInCode: 'CHK0001',
