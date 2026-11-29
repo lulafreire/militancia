@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Vulnerability de segurança
+    url: https://github.com/lulafreire/militancia/security/advisories/new
+    about: Reporte de forma privada — não abra issue para falhas de segurança.
+  - name: Ideias e discussões
+    url: https://github.com/lulafreire/militancia/discussions
+    about: Conversas abertas, ideias e perguntas sobre o projeto.
+  - name: Backlog e pendências
+    url: https://github.com/lulafreire/militancia/blob/main/PENDENCIAS.md
+    about: Consulte o backlog priorizado antes de propor uma melhoria.

@@ -1,0 +1,62 @@
+name: Funcionalidade
+description: Propor uma melhoria de produto
+title: '[Feature] '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de abrir: confira se a ideia já foi registrada em issue ou Discussion.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: Qual dificuldade isso resolve?
+      placeholder: Hoje o moderador precisa exportar o CSV para avisar os inscritos.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: O que você imagina, em termos de usuário.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+    validations:
+      required: false
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Escopo
+      options:
+        - Frontend (interface no navegador)
+        - Backend (API, banco, e-mail, push)
+        - Infraestrutura (CI, deploy, observabilidade)
+        - Documentação e governança
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Como saber que está pronto?
+      placeholder: O painel mostra o total de inscritos e o e-mail é disparado.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Verificações
+      options:
+        - label: Não há dados pessoais ou sensíveis na proposta
+          required: true

@@ -1,0 +1,29 @@
+# Revisores responsáveis por cada área.
+# Substitua @lulafreire pelo handle real de quem faz a revisão.
+
+# Padrão: qualquer revisão é bem-vinda
+* @lulafreire
+
+# Núcleo transversal: auth, camada HTTP, contratos e configuração
+/src/core/ @lulafreire
+/openapi/ @lulafreire
+
+# Segurança e privacidade
+/src/core/services/auth.service.ts @lulafreire
+/src/core/services/tokenRefresh.ts @lulafreire
+/src/core/services/locationPrivacy.ts @lulafreire
+/src/features/profile/ @lulafreire
+/src/features/legal/ @lulafreire
+
+# Pipeline, dependências e publicação
+/.github/ @lulafreire
+/scripts/ @lulafreire
+/vercel.json @lulafreire
+/package.json @lulafreire
+/package-lock.json @lulafreire
+
+# Documentação
+/README.md @lulafreire
+/PENDENCIAS.md @lulafreire
+/CHANGELOG.md @lulafreire
+/docs/ @lulafreire
