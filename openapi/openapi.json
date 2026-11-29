@@ -7,7 +7,7 @@
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
       "name": "Partido da Militância Popular",
-      "url": "https://militancia.example.org"
+      "url": "https://militancia.lulafreire.com.br"
     },
     "license": { "name": "Uso interno" }
   },

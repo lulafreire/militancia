@@ -14,6 +14,11 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Alterado
 
+- **Domínio canônico:** adotado `https://militancia.lulafreire.com.br` (subdomínio de
+  `lulafreire.com.br`) no lugar do placeholder `militancia.example.org`. O valor é o padrão em
+  `vite.config.ts`, `src/core/config/appConfig.ts` (URL canônica e e-mail de contato),
+  `src/core/services/calendar.service.ts` (UID dos eventos .ics), `scripts/prepare-deploy.mjs`,
+  `openapi/openapi.json`, `public/robots.txt` e `public/sitemap.xml`.
 - `vercel.json` passa a declarar `installCommand`, `buildCommand` e `outputDirectory` explicitamente,
   para que a publicação não dependa da detecção automática do framework.
 - `.github/dependabot.yml` ignora saltos de major incompatíveis (`@mui/icons-material` 9,
