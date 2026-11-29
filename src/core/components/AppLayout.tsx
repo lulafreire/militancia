@@ -40,6 +40,7 @@ import { OfflineBanner } from '@/core/components/OfflineBanner'
 import { UpdatePrompt } from '@/core/components/UpdatePrompt'
 import { LanguageSelector } from '@/core/components/LanguageSelector'
 import { useOfflineQueue } from '@/core/hooks/useOfflineQueue'
+import { initials } from '@/core/utils/format'
 
 const NAV_ITEMS = [
   { key: 'feed', path: '/feed', icon: RssFeedIcon },
@@ -162,7 +163,11 @@ export function AppLayout() {
           </Tooltip>
           <IconButton
             onClick={(event) => setMenuAnchor(event.currentTarget)}
-            aria-label={t('nav.profile')}
+            // O nome acessível precisa conter as iniciais visíveis do avatar:
+            // a regra "Label in Name" (WCAG 2.5.3) exige que todo texto visível
+            // do controle também esteja no nome acessível. Parênteses não valem
+            // (o axe os remove antes da comparação), por isso o espaço simples.
+            aria-label={`${t('nav.profile')} ${initials(member?.name ?? '?')}`}
           >
             <InitialsAvatar name={member?.name ?? '?'} avatarUrl={member?.avatarUrl} size={34} />
           </IconButton>

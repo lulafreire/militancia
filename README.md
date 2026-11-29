@@ -16,7 +16,7 @@ Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar s
 | Item                | Valor                                                                    |
 | ------------------- | ------------------------------------------------------------------------ |
 | Repositório        | <https://github.com/lulafreire/militancia> (público)                     |
-| Última release      | [`v0.2.0`](https://github.com/lulafreire/militancia/releases/tag/v0.2.0)  |
+| Última release      | [`v0.2.1`](https://github.com/lulafreire/militancia/releases/tag/v0.2.1)  |
 | Branch padrão      | `main` (protegida: exige PR com CI verde, sem force push)                |
 | CI                 | GitHub Actions (lint, auditoria, cobertura, build, bundle, E2E)         |
 | Dependências       | Dependabot (semanal no npm, mensal nas Actions)                          |
@@ -50,7 +50,7 @@ código (MUI 9, Vitest 5, React 19, TypeScript 7, `eslint-plugin-react-hooks` 7)
 ## Início rápido
 
 ```bash
-# Node >= 20.19
+# Node >= 22.12 (LTS)
 npm install
 npm run dev          # http://localhost:5173 (mocks automáticos sem API configurada)
 ```
@@ -308,7 +308,7 @@ quem confirmou presença não fez check-in; cancelar um RSVP não estorna pontos
 
 - Todas as páginas são carregadas sob demanda. O chunking automático do Rollup mantém MapLibre,
   Recharts e o restante das rotas fora do bundle inicial, sem dependências circulares.
-- O bundle inicial medido pelo CI tem **681,4 kB raw / 217,9 kB gzip**. O orçamento máximo é
+- O bundle inicial medido pelo CI tem **688,6 kB raw / 220,2 kB gzip**. O orçamento máximo é
   **230 kB gzip** e `npm run check:bundle` falha o pipeline se ele for ultrapassado.
 - Ganhos recentes: remoção do **axios** (camada HTTP reescrita sobre `fetch` nativo), banco de
   mocks carregado sob demanda e pacote de tradução `en` separado do `pt-BR` inicial.
@@ -343,7 +343,7 @@ formatação, login, feed otimista, onboarding, admin, página offline, prompt d
 RSVP público, menu móvel e auditoria Axe de login, feed, diretório, eventos, onboarding, admin,
 mapa e offline (sem violações `serious` ou `critical`).
 
-O coverage report fica em `coverage/` e o baseline atual é **91,10% statements, 80,51% branches,
+O coverage report fica em `coverage/` e o baseline atual é **91,10% statements, 80,54% branches,
 91,03% functions e 92,68% lines**. O CI executa lint, auditoria de dependências, cobertura,
 build, orçamento de bundle e E2E com Chromium.
 

@@ -10,11 +10,17 @@ interface InitialsAvatarProps {
 }
 
 // Avatar com foto (quando houver URL) e fallback para iniciais.
+//
+// A foto é exposta com o nome da pessoa (`alt`), porque em telas como o perfil
+// do militante ela é a imagem principal. Já as iniciais são decorativas
+// (`aria-hidden`): o nome sempre aparece ao lado e, quando o avatar está
+// dentro de um botão, o nome acessível já inclui as iniciais — do contrário a
+// regra "Label in Name" (WCAG 2.5.3) reprovaria o controle.
 export function InitialsAvatar({ name, avatarUrl, size = 40, sx }: InitialsAvatarProps) {
   return (
     <Avatar
       src={avatarUrl}
-      alt={name}
+      alt={avatarUrl ? name : ''}
       sx={[
         {
           width: size,
@@ -26,7 +32,7 @@ export function InitialsAvatar({ name, avatarUrl, size = 40, sx }: InitialsAvata
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      {initials(name)}
+      <span aria-hidden="true">{initials(name)}</span>
     </Avatar>
   )
 }

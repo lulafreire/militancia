@@ -114,7 +114,7 @@ describe('AppLayout', () => {
     const user = userEvent.setup()
     renderLayout()
 
-    await user.click(screen.getByRole('button', { name: 'Perfil' }))
+    await user.click(screen.getByRole('button', { name: /^Perfil/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Perfil' }))
 
     expect(await screen.findByText('Conteúdo do perfil')).toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('AppLayout', () => {
     const user = userEvent.setup()
     renderLayout()
 
-    await user.click(screen.getByRole('button', { name: 'Perfil' }))
+    await user.click(screen.getByRole('button', { name: /^Perfil/ }))
     await user.click(await screen.findByRole('menuitem', { name: 'Sair' }))
 
     expect(await screen.findByText('Tela de login')).toBeInTheDocument()

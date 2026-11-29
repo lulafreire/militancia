@@ -41,11 +41,11 @@ servidor. A prioridade deve ser fechar os itens **P0** antes de ampliar funciona
 
 | Verificação                 | Comando                 | Resultado                                                                |
 | --------------------------- | ----------------------- | ------------------------------------------------------------------------ |
-| Build de produção           | `npm run build`         | ✅ TypeScript + Vite + PWA; bundle inicial em 217,9 kB gzip              |
+| Build de produção           | `npm run build`         | ✅ TypeScript + Vite + PWA; bundle inicial em 220,2 kB gzip              |
 | Lint                        | `npm run lint`          | ✅ Sem erros, incluindo regras `jsx-a11y`                                |
 | Testes unitários/componente | `npm test`              | ✅ 772 testes em 99 arquivos, todos passando                              |
-| Cobertura                   | `npm run test:coverage` | ✅ 91,10% statements / 80,51% branches / 91,03% functions / 92,68% lines |
-| Orçamento de bundle         | `npm run check:bundle`  | ✅ 217,9 kB gzip (limite de 230 kB)                                      |
+| Cobertura                   | `npm run test:coverage` | ✅ 91,10% statements / 80,54% branches / 91,03% functions / 92,68% lines |
+| Orçamento de bundle         | `npm run check:bundle`  | ✅ 220,2 kB gzip (limite de 230 kB)                                      |
 | E2E + acessibilidade        | `npm run test:e2e`      | ✅ 14 testes em 2 arquivos, usando Edge/Chromium                         |
 | Auditoria de dependências   | `npm audit`             | ✅ 0 vulnerabilidades conhecidas                                         |
 | Backend                     | —                       | ❌ Não existe neste repositório; tudo roda com mocks em memória          |
@@ -641,7 +641,7 @@ No Windows, também é possível usar o Edge instalado com
   - E2E com injeção de falhas de API quando houver ambiente de integração.
   - Teste do Service Worker real contra `dist`/preview; o modo dev mantém o SW desativado.
 - **Evidências:** 99 arquivos de teste (772 testes Vitest) e 2 arquivos E2E (14 testes);
-  cobertura atual de 91,10% statements / 80,51% branches / 91,03% functions / 92,68% lines;
+  cobertura atual de 91,10% statements / 80,54% branches / 91,03% functions / 92,68% lines;
   `src/features/admin/**/*.{test.ts,test.tsx}`, `src/core/services/httpFetch.test.ts`,
   `src/core/i18n/resources/translations.test.ts`, `e2e/accessibility.spec.ts`.
 - **Critérios de aceite:**
@@ -700,7 +700,7 @@ No Windows, também é possível usar o Edge instalado com
   - Chunking automático do Rollup sem chunks circulares e consolidação de microchunks.
   - Camada HTTP reescrita sobre `fetch` nativo, removendo o **axios** do bundle.
   - Banco de mocks e pacote de tradução `en` carregados sob demanda.
-  - Bundle inicial medido em **217,9 kB gzip** (681,4 kB raw); baseline anterior era 238,3 kB gzip.
+  - Bundle inicial medido em **220,2 kB gzip** (688,6 kB raw); baseline anterior era 238,3 kB gzip.
   - Orçamento de 230 kB gzip validado no CI por `npm run check:bundle`.
   - Coleta de Web Vitals (LCP, CLS, INP, FCP, TTFB) habilitada para medir o ambiente real.
 - **O que falta:**
@@ -848,6 +848,9 @@ operação**:
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 29/11/2026 | Domínio canônico adotado: `https://militancia.lulafreire.com.br` (placeholder `militancia.example.org` removido do código, do SEO, do contrato OpenAPI e dos artefatos). Release `v0.2.1` com o pacote de artefatos e checksum. |
+| 29/11/2026 | Acessibilidade corrigida para a nova regra `label-content-name-mismatch` do axe-core 4.14 (WCAG 2.5.3 — Label in Name): nome acessível do botão de perfil passa a incluir as iniciais visíveis do avatar, os botões de curtir/comentar incluem a contagem e as iniciais do avatar ficaram decorativas (`aria-hidden`), mantendo a foto exposta com o nome da pessoa. |
+| 29/11/2026 | CI e ambiente migrados para Node 22 LTS (`engines.node >=22.12.0`) — a versão 20 do Node encerrou o suporte em abril/2026 e o `@axe-core/playwright` 4.14 exige Node 22.12+. |
 | 28/11/2026 | Publicação no GitHub (`lulafreire/militancia`): branch `main` protegida (CI obrigatório, sem force push), release `v0.2.0` com pacote de artefatos e checksum, Dependabot configurado e artefatos de Docker removidos do escopo. |
 | 28/11/2026 | Lote P1/P2 do front concluído: feed paginado+CRUD, CRUD de eventos, painel admin operacional, perfil/LGPD, diretório, mapa, PWA avançado, i18n, SEO, observabilidade e DevOps; camada HTTP migrada para `fetch` nativo (bundle 217,9 kB gzip) e cobertura elevada a 91,10%/80,51%/91,02%/92,67% com 771 testes em 99 arquivos. |
 | 28/11/2026 | Testes de página/PWA e auditoria Axe das rotas principais concluídos.               |
