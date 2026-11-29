@@ -209,7 +209,7 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
           onClick={() => toggleLike.mutate(post.id)}
           disabled={toggleLike.isPending}
           aria-pressed={post.likedByMe}
-          aria-label={t('feed.like')}
+          aria-label={`${t('feed.like')} ${post.likes}`}
         >
           {post.likes}
         </Button>
@@ -218,7 +218,7 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
           color="inherit"
           startIcon={<ChatBubbleOutlineIcon />}
           onClick={() => setShowComments((current) => !current)}
-          aria-label={t('feed.comments')}
+          aria-label={`${t('feed.comments')} ${post.comments.length}`}
         >
           {post.comments.length}
         </Button>

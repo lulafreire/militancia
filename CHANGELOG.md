@@ -7,6 +7,8 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.2.1] - 2026-11-29
+
 ### Adicionado
 
 - Seção "Repositório e releases" no `README.md` com o link do repositório, da release vigente e do
@@ -19,21 +21,34 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   `vite.config.ts`, `src/core/config/appConfig.ts` (URL canônica e e-mail de contato),
   `src/core/services/calendar.service.ts` (UID dos eventos .ics), `scripts/prepare-deploy.mjs`,
   `openapi/openapi.json`, `public/robots.txt` e `public/sitemap.xml`.
+- **Node 22 LTS:** o CI passa a usar Node 22 e o `engines.node` exige `>=22.12.0`. A versão 20 do
+  Node chegou ao fim da vida em abril de 2026 e o `@axe-core/playwright` 4.14 já exige Node 22.12+.
+- `@axe-core/playwright` 4.13.0 → 4.14.1, com o `axe-core` 4.14.1 resolvido no nível superior (a
+  versão 4.13.x ficava aninhada e não era usada pela auditoria de acessibilidade).
 - `vercel.json` passa a declarar `installCommand`, `buildCommand` e `outputDirectory` explicitamente,
   para que a publicação não dependa da detecção automática do framework.
 - `.github/dependabot.yml` ignora saltos de major incompatíveis (`@mui/icons-material` 9,
   `@testing-library/jest-dom` 8 e `eslint-plugin-react-hooks` 7), com a justificativa registrada no
   arquivo.
 - Dependências atualizadas pelo Dependabot: `supercluster` 8.0.1 → 9.1.0, `globals` 16.5.0 → 17.14.0,
-  `maplibre-gl` 6.15.0 → 6.19.0, `actions/setup-node` v4 → v7 e `actions/checkout` v4 → v7.
+  `maplibre-gl` 6.15.0 → 6.19.0, `@sentry/browser` 10.17.0 → 10.78.0,
+  `@tanstack/react-query` 5.90.2 → 5.108.4, `i18next` 26.3.4 → 26.7.2,
+  `eslint-plugin-react-refresh` 0.4.20 → 0.5.8, `actions/setup-node` v4 → v7 e
+  `actions/checkout` v4 → v7.
 - **Política de dependências:** o Dependabot passa a abrir PRs automáticos apenas para *minor* e
   *patch*; as *majors* ficam bloqueadas e são avaliadas manualmente (as majors em circulation
   quebram o `npm ci` por conflito de peers ou exigem migração de código).
-- Suíte com **772 testes** em 99 arquivos; cobertura **91,10% statements / 80,51% branches /
+- Suíte com **772 testes** em 99 arquivos; cobertura **91,10% statements / 80,54% branches /
   91,03% functions / 92,68% lines** (gate de 70%).
+- Bundle inicial em **220,2 kB gzip** (688,6 kB raw), dentro do orçamento de 230 kB.
 
 ### Corrigido
 
+- **Acessibilidade — "Label in Name" (WCAG 2.5.3):** a regra `label-content-name-mismatch`, nova no
+  axe-core 4.14, reprovava o E2E de acessibilidade porque o texto visível dos controles não estava
+  no nome acessível. Ajustes: o botão de perfil do cabeçalho inclui as iniciais visíveis do avatar
+  no `aria-label`, os botões de curtir/comentar incluem a contagem, e as iniciais do `InitialsAvatar`
+  passaram a ser decorativas (`aria-hidden`) — a foto continua exposta com o nome da pessoa.
 - **Ids duplicados nos mocks:** `createPost`, `createComment`, `createEvent`, `register` e o
   token público de RSVP usavam apenas `Date.now()`, que colide quando dois registros nascem no
   mesmo milissegundo (frequente em CI). Agora há uma sequência monotônica, e um teste de regressão

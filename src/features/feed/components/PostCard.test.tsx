@@ -123,8 +123,8 @@ describe('PostCard', () => {
 
     expect(screen.getByText('Conteúdo da publicação')).toBeInTheDocument()
     expect(screen.getByText('Ana Souza')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Curtir' })).toHaveTextContent('3')
-    expect(screen.getByRole('button', { name: 'Comentários' })).toHaveTextContent('0')
+    expect(screen.getByRole('button', { name: /^Curtir/ })).toHaveTextContent('3')
+    expect(screen.getByRole('button', { name: /^Comentários/ })).toHaveTextContent('0')
   })
 
   it('indica quando a publicação já foi editada', () => {
@@ -143,7 +143,7 @@ describe('PostCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Curtir' }))
+    await user.click(screen.getByRole('button', { name: /^Curtir/ }))
 
     expect(toggleLike.mutate).toHaveBeenCalledWith('post-1')
   })
@@ -168,10 +168,10 @@ describe('PostCard', () => {
 
     expect(screen.queryByLabelText('Escreva um comentário…')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
     expect(screen.getByLabelText('Escreva um comentário…')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
     expect(screen.queryByLabelText('Escreva um comentário…')).not.toBeInTheDocument()
   })
 
@@ -179,7 +179,7 @@ describe('PostCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
     await user.type(screen.getByLabelText('Escreva um comentário…'), '  Ótimo  ')
     await user.click(screen.getByRole('button', { name: 'Enviar' }))
 
@@ -193,7 +193,7 @@ describe('PostCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
     await user.type(screen.getByLabelText('Escreva um comentário…'), 'Bom dia{Enter}')
 
     expect(addComment.mutate).toHaveBeenCalledWith(
@@ -206,7 +206,7 @@ describe('PostCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled()
     await user.type(screen.getByLabelText('Escreva um comentário…'), '   ')
 
@@ -219,7 +219,7 @@ describe('PostCard', () => {
     addComment.mutate.mockImplementation((_variables, options) => options?.onSuccess?.(undefined))
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
     await user.type(screen.getByLabelText('Escreva um comentário…'), 'Comentário')
     await user.click(screen.getByRole('button', { name: 'Enviar' }))
 
@@ -231,7 +231,7 @@ describe('PostCard', () => {
     addComment.isError = true
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
     expect(
       screen.getByText('Não foi possível enviar o comentário. Tente novamente.'),
     ).toBeInTheDocument()
@@ -257,7 +257,7 @@ describe('PostCard', () => {
       }),
     })
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
 
     expect(screen.getByText('Comentário existente')).toBeInTheDocument()
     expect(screen.getByText(/Bruno Lima/)).toBeInTheDocument()
@@ -278,7 +278,7 @@ describe('PostCard', () => {
       }),
     })
 
-    await user.click(screen.getByRole('button', { name: 'Comentários' }))
+    await user.click(screen.getByRole('button', { name: /^Comentários/ }))
 
     expect(screen.getByText(/Militante/)).toBeInTheDocument()
   })
