@@ -74,7 +74,7 @@ export function buildIcs(input: CalendarEventInput): string {
 /** Converte um evento do domínio em um VEVENT. */
 export function eventToCalendarInput(event: Event, url?: string): CalendarEventInput {
   return {
-    uid: `${event.id}@militancia.example.org`,
+    uid: `${event.id}@militancia.lulafreire.com.br`,
     title: event.title,
     description: event.description,
     location: `${event.address} — ${event.city}/${event.state}`,

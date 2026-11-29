@@ -77,9 +77,9 @@ export const appConfig = {
   partyName: env.VITE_PARTY_NAME ?? 'Partido da Militância Popular',
   partyShortName: 'PMP',
   logoUrl: '/icons/icon-192.png',
-  supportEmail: 'contato@militancia.example.org',
+  supportEmail: 'contato@militancia.lulafreire.com.br',
   officialLinks: {
-    site: 'https://militancia.example.org',
+    site: 'https://militancia.lulafreire.com.br',
     instagram: 'https://instagram.com/militancia',
     youtube: 'https://youtube.com/@militancia',
     whatsapp: 'https://wa.me/5511999990000',
@@ -126,7 +126,7 @@ export const appConfig = {
     sentryEnvironment: env.VITE_SENTRY_ENVIRONMENT ?? env.MODE ?? 'production',
     sentryTracesSampleRate: env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? 0,
     /** URLs canônicas usadas em sitemap.xml, robots.txt e Open Graph. */
-    siteUrl: (env.VITE_SITE_URL ?? 'https://militancia.example.org').replace(/\/$/, ''),
+    siteUrl: (env.VITE_SITE_URL ?? 'https://militancia.lulafreire.com.br').replace(/\/$/, ''),
   },
   share: {
     siteName: 'Militância Conectada',

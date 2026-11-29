@@ -111,7 +111,7 @@ malformada) interrompem o startup com uma mensagem de erro clara.
 | `VITE_TILE_PROVIDER`    | `osm`                         | `osm` (sem chave) ou `maptiler`                   |
 | `VITE_MAPTILER_KEY`     | —                             | chave pública do MapTiler (opcional)              |
 | `VITE_VAPID_PUBLIC_KEY` | —                             | chave pública para Web Push (API real)            |
-| `VITE_SITE_URL`         | `https://militancia.example.org` | URL canônica: `robots.txt`, `sitemap.xml` e Open Graph. Na Vercel, use o domínio do projeto ou `https://militancia.vercel.app` |
+| `VITE_SITE_URL`         | `https://militancia.lulafreire.com.br` | URL canônica: `robots.txt`, `sitemap.xml` e Open Graph. Use o domínio publicado na Vercel |
 | `VITE_SENTRY_DSN`       | —                             | DSN do Sentry; vazio desliga o envio de erros     |
 | `VITE_SENTRY_ENVIRONMENT` | `production`                | ambiente exibido no painel de erros                |
 | `VITE_SENTRY_TRACES_SAMPLE_RATE` | `0`                  | fração de traces coletados (0–1)                  |
@@ -363,23 +363,30 @@ build, orçamento de bundle e E2E com Chromium.
 
 ### Publicar na Vercel
 
+Domínio canônico adotado: **https://militancia.lulafreire.com.br** (subdomínio de
+`lulafreire.com.br`).
+
 1. Importe o repositório `lulafreire/militancia` na Vercel (Framework Preset: **Vite**,
    Build Command: `npm run build`, Output Directory: `dist`).
-2. Defina as variáveis de ambiente do projeto (**Production**, **Preview** e **Development**):
+2. Aponte o domínio `militancia.lulafreire.com.br` para o projeto
+   (**Settings → Domains → Add**). A Vercel emite o certificado TLS automaticamente.
+3. Defina as variáveis de ambiente do projeto (**Production**, **Preview** e **Development**):
 
    | Variável | Valor |
    | -------- | ----- |
    | `VITE_USE_MOCKS` | `true` enquanto não houver API real |
-   | `VITE_SITE_URL` | URL canônica do site (ex.: `https://militancia.vercel.app` ou o domínio final) |
+   | `VITE_SITE_URL` | `https://militancia.lulafreire.com.br` |
    | `VITE_PARTY_NAME` | nome exibido no app |
    | `VITE_TILE_PROVIDER` | `osm` (sem chave) ou `maptiler` |
    | `VITE_SENTRY_DSN` | DSN do Sentry (opcional; vazio desliga o envio de erros) |
 
-3. A cada push em `main` a Vercel publica uma nova versão (a branch `main` exige o CI verde).
+4. A cada push em `main` a Vercel publica uma nova versão (a branch `main` exige o CI verde).
    O `vercel.json` já aplica o rewrite de SPA e mantém `sw.js` sem cache.
 
-> **Antes de publicar:** ajuste `VITE_SITE_URL` para a URL real. Ela alimenta `robots.txt`,
-> `sitemap.xml`, as tags Open Graph/Twitter e o link canônico das páginas públicas de RSVP.
+> `VITE_SITE_URL` alimenta `robots.txt`, `sitemap.xml`, as tags Open Graph/Twitter e o link
+> canônico das páginas públicas de RSVP. O mesmo valor já é o padrão em `vite.config.ts`,
+> `src/core/config/appConfig.ts` e `.env.example`, então o site funciona mesmo sem configurar a
+> variável no painel.
 
 ### Preparar o release
 

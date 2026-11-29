@@ -53,7 +53,7 @@ describe('páginas públicas', () => {
         screen.getByText(/Partido da Militância Popular é responsável pelos dados pessoais/),
       ).toBeInTheDocument()
       expect(
-        screen.getByText('Dúvidas sobre privacidade: contato@militancia.example.org'),
+        screen.getByText('Dúvidas sobre privacidade: contato@militancia.lulafreire.com.br'),
       ).toBeInTheDocument()
     })
 

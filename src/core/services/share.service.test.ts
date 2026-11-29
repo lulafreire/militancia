@@ -8,7 +8,7 @@ import {
 const payload: SharePayload = {
   title: 'Evento',
   text: 'Participe do evento',
-  url: 'https://militancia.example.org/eventos/abc/publico',
+  url: 'https://militancia.lulafreire.com.br/eventos/abc/publico',
 }
 
 function setNavigatorProperty(key: string, value: unknown) {

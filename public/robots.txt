@@ -14,4 +14,4 @@ Disallow: /verificar-email
 Disallow: /offline
 Disallow: /eventos$
 
-Sitemap: https://militancia.example.org/sitemap.xml
+Sitemap: https://militancia.lulafreire.com.br/sitemap.xml
