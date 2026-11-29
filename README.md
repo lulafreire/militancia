@@ -411,6 +411,9 @@ Sem DSN, o app segue funcionando e apenas registra os erros no console em desenv
 
 - `PENDENCIAS.md` — diagnóstico, backlog P0/P1/P2 e roadmap.
 - `CHANGELOG.md` — histórico de versões e das mudanças relevantes.
+- `CONTRIBUTING.md` — como contribuir: ambiente, fluxo de PR, convenções e verificações.
+- `SECURITY.md` — política de segurança e canal privado de reporte de vulnerabilidades.
+- `docs/adr/` — decisões de arquitetura (backend, domínio, publicação sem Docker).
 - `LICENSE` — licença MIT.
 
 ## Limitações conhecidas

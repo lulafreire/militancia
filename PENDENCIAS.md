@@ -35,6 +35,13 @@ estão maduros. Todo o backlog de front-end P1/P2 foi implementado; o que falta 
 **Conclusão:** o front-end está completo e demonstrável; o gargalo agora é a implementação do
 servidor. A prioridade deve ser fechar os itens **P0** antes de ampliar funcionalidades.
 
+**Decisões registradas (29/11/2026):** o backend será implementado como **funções serverless
+na Vercel com Postgres gerenciado**, sem Docker
+([`docs/adr/0001-backend-na-vercel-com-postgres.md`](./docs/adr/0001-backend-na-vercel-com-postgres.md)),
+e o domínio canônico será **`https://militancia.lulafreire.com.br`**
+([`docs/adr/0002-dominio-canonico-lulafreire.md`](./docs/adr/0002-dominio-canonico-lulafreire.md)).
+O mapa de execução por trilhas está na **seção 6**.
+
 ---
 
 ## 2. Baseline verificado
@@ -133,6 +140,11 @@ No Windows, também é possível usar o Edge instalado com
   - Garantir RSVP atômico (capacidade), unicidade de e-mail por evento e autorização por papel.
   - Implementar envio de e-mail, Web Push, upload de imagens e moderação.
   - Testes de integração do front contra a API real (`useMocks=false`).
+- **Decisão de stack (29/11/2026):** API como **funções serverless na Vercel** + **Postgres
+  gerenciado**, sem Docker — registrada em
+  [`docs/adr/0001-backend-na-vercel-com-postgres.md`](./docs/adr/0001-backend-na-vercel-com-postgres.md).
+  O provedor concreto do Postgres (Neon/Supabase) e do e-mail transacional ainda será escolhido,
+  considerando residência de dados (LGPD), custo no plano gratuito e ease de exportação.
 - **Critérios de aceite:**
   - [x] Contrato OpenAPI publicado e versionado.
   - [ ] API rodando com autenticação real e banco persistente.
@@ -780,24 +792,70 @@ No Windows, também é possível usar o Edge instalado com
 ## 6. Roadmap sugerido
 
 O front-end já cumpriu os sprints 1 a 3 (itens de front). O roadmap restante é de **backend e
-operação**:
+operação**, com a **Trilha A (go-live)** como condição de partida.
 
-### Sprint 4 — Backend mínimo (P0)
+### Visão geral das trilhas
 
-1. Servidor com banco persistente e migrações, seguindo `openapi/openapi.json` (1.1.0).
-2. Refresh token/cookie `httpOnly` + rotação, mantendo o interceptor `401` do front.
-3. Replicar no servidor as regras de engajamento (interação, teto diário e no-show).
-4. Mascaramento do mapa no servidor (`exact`/`approx`/`district`) antes de expor coordenadas.
-5. Rate limiting, cadastro, recuperação de senha e verificação de e-mail.
-6. Auditoria das ações administrativas e autorização por papel (`403`).
+| Trilha | Objetivo | Janela | Depende de |
+| ------ | -------- | ------ | ---------- |
+| **A — Go-live** | Publicar o app no domínio real com a Vercel operacional | 1–2 dias | ações do titular no painel Vercel e no DNS |
+| **B — Backend (P0)** | API real na Vercel + Postgres, fechando P0-01/02/06/07 | 3–4 semanas | ADR 0001 |
+| **C — Operação (P1/P2)** | Mídia, RSVP com capacidade, push, observabilidade, testes de integração | 4–6 semanas | Trilha B |
+| **D — Governança** | `SECURITY.md`, `CONTRIBUTING.md`, templates, `CODEOWNERS`, ADRs | contínua, sem bloqueio | — |
 
-### Sprint 5 — Operação (P1/P2)
+> **Regra de ouro:** enquanto o backend não existir, **não abrir novas features de front** — o
+> backlog de interface já está completo e o gargalo é servidor. Novas funcionalidades entram
+> depois de B7 (o front falando com a API real).
 
-1. Upload real de fotos/avatares (`POST /media`) com persistência e limpeza.
-2. Capacidade atômica no RSVP, fila de espera e confirmação por e-mail.
-3. Web Push real (chave VAPID, assinatura e envio pelo servidor).
-4. Logs estruturados, dashboards e pipeline de publicação contínua do pacote de release.
-5. Testes de integração do front contra a API real (`useMocks=false`) e E2E com injeção de falhas.
+### Trilha A — Go-live (1–2 dias)
+
+| # | Ação | Critério de saída | Responsável |
+| - | ---- | ----------------- | ----------- |
+| A1 | Vercel: reabilitar o deployment (`Settings → General → Deployment Enabled`) e revisar Billing | `militancia.vercel.app` deixa de responder `451 DEPLOYMENT_DISABLED` | titular |
+| A2 | Vercel: remover `lulafreire.com.br` e `www` do projeto; manter só o subdomínio | o projeto tem 1 domínio | titular |
+| A3 | DNS no host do apex: `CNAME militancia → <Recommended Value da Vercel>` | o subdomínio resolve para a Vercel | titular |
+| A4 | Variáveis `VITE_*` no painel (Production/Preview/Development) | build da Vercel idêntico ao local | titular |
+| A5 | Validar o domínio real: TLS, `robots.txt`, `sitemap.xml`, Open Graph e RSVP público | checagem automatizada a cada mudança | manutenção |
+| A6 | Confirmar o titular do MIT no `LICENSE` | copyright real | titular |
+| A7 | `npm ci` local no Node 22 (>= 22.12) | sem aviso `EBADENGINE` | manutenção |
+
+### Trilha B — Backend mínimo (P0)
+
+Sequência pensada para manter o front sempre verde: o contrato OpenAPI
+(`openapi/openapi.json` v1.1.0) é a fonte da verdade e o teste
+`src/core/api/openapi.contract.test.ts` impede divergência.
+
+| # | Entrega | Escopo | Depende de |
+| - | ------- | ------ | ---------- |
+| B1 | Escolha do provedor | Postgres gerenciado (Neon/Supabase) e e-mail transacional, com critério de residência de dados (LGPD) | ADR 0001 |
+| B2 | API base + banco | schema de `members`, `posts`, `events`, `rsvps`, `audit_log`; endpoints do contrato; seeds das contas demo; migrações versionadas | B1 |
+| B3 | Sessão real | refresh token em cookie `httpOnly` + rotação, mantendo o interceptor `401` do front (`src/core/services/tokenRefresh.ts`) | B2 |
+| B4 | Regras de negócio no servidor | replicar engajamento (`engagementCalculator`), teto diário, no-show e mascaramento do mapa (`locationPrivacy.ts`) | B2 |
+| B5 | Cadastro, recuperação de senha, e-mail e rate limiting | provedor de e-mail transacional | B3, B4 |
+| B6 | Autorização e auditoria | papéis → `403`; log de ações administrativas | B2, B3 |
+| B7 | Chave de API real | `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL`; suíte rodando contra a API | B3–B6 |
+
+### Trilha C — Operação (P1/P2)
+
+| # | Entrega | Ganho |
+| - | ------- | ----- |
+| C1 | Upload real de mídia (`POST /media`) com persistência | hoje fotos e avatares são data URL em memória |
+| C2 | Capacidade atômica no RSVP, fila de espera e confirmação por e-mail | evita overbooking |
+| C3 | Web Push real (chave VAPID, assinatura e envio pelo servidor) | hoje o envio é simulado |
+| C4 | Logs estruturados, dashboards e pipeline de publicação contínua do pacote | o release ainda é manual |
+| C5 | Testes de integração do front contra a API real (`useMocks=false`) e E2E com injeção de falhas | fecha o gap de cobertura do backend |
+| C6 | Proxy de geocodificação com cache compartilhado e rate limit (P2-06) | política do Nominatim atendida |
+
+### Trilha D — Governança e comunidade
+
+| # | Entrega | Status |
+| - | ------- | ------ |
+| D1 | `SECURITY.md` com canal privado de reporte (GitHub Private Vulnerability Reporting habilitado) | ✅ |
+| D2 | `CONTRIBUTING.md` com ambiente, fluxo de PR, convenções e verificações | ✅ |
+| D3 | `.github/PULL_REQUEST_TEMPLATE.md` e `.github/ISSUE_TEMPLATE/` (bug, funcionalidade, links) | ✅ |
+| D4 | `.github/CODEOWNERS` com revisão obrigatória em núcleo, segurança, pipeline e docs | ✅ |
+| D5 | `docs/adr/` com as decisões de arquitetura (backend, domínio, publicação sem Docker) | ✅ |
+| D6 | `CHANGELOG.md` por release e `PENDENCIAS.md` como backlog canônico | ✅ |
 
 ---
 
@@ -848,6 +906,7 @@ operação**:
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 29/11/2026 | Roadmap reescrito como **mapa de 4 trilhas** (A go-live, B backend P0, C operação, D governança), com a decisão de stack registrada: API serverless na **Vercel + Postgres gerenciado**, sem Docker (ADR 0001). Trilha D executada: `SECURITY.md`, `CONTRIBUTING.md`, templates de issue/PR, `CODEOWNERS` e `docs/adr/` (ADRs 0001–0003). Canal privado de vulnerabilidade habilitado no repositório. |
 | 29/11/2026 | Domínio canônico adotado: `https://militancia.lulafreire.com.br` (placeholder `militancia.example.org` removido do código, do SEO, do contrato OpenAPI e dos artefatos). Release `v0.2.1` com o pacote de artefatos e checksum. |
 | 29/11/2026 | Acessibilidade corrigida para a nova regra `label-content-name-mismatch` do axe-core 4.14 (WCAG 2.5.3 — Label in Name): nome acessível do botão de perfil passa a incluir as iniciais visíveis do avatar, os botões de curtir/comentar incluem a contagem e as iniciais do avatar ficaram decorativas (`aria-hidden`), mantendo a foto exposta com o nome da pessoa. |
 | 29/11/2026 | CI e ambiente migrados para Node 22 LTS (`engines.node >=22.12.0`) — a versão 20 do Node encerrou o suporte em abril/2026 e o `@axe-core/playwright` 4.14 exige Node 22.12+. |

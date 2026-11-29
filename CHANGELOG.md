@@ -7,6 +7,20 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Adicionado
+
+- **Governança do repositório:** `SECURITY.md` (canal privado de reporte de vulnerabilidades —
+  GitHub Private Vulnerability Reporting habilitado no repositório), `CONTRIBUTING.md`
+  (ambiente, fluxo de PR, convenções e verificações), `.github/PULL_REQUEST_TEMPLATE.md`,
+  templates de issue (`bug`, `funcionalidade` e links) e `.github/CODEOWNERS`.
+- **ADRs** em `docs/adr/`: 0001 backend na Vercel com Postgres gerenciado, 0002 domínio canônico
+  `militancia.lulafreire.com.br` e 0003 publicação sem Docker.
+
+### Alterado
+
+- `PENDENCIAS.md` — roadmap reescrito como **mapa de 4 trilhas** (A go-live, B backend P0,
+  C operação, D governança), com responsáveis, critérios de saída e dependências.
+
 ## [0.2.1] - 2026-11-29
 
 ### Adicionado

@@ -1,0 +1,81 @@
+name: Bug
+description: Relatar um defeito reproduzível no aplicativo
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de abrir: confirme que o defeito ainda acontece na `main` mais recente.
+        Se for uma **vulnerabilidade**, não use este formulário — veja
+        [SECURITY.md](../blob/main/SECURITY.md).
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição
+      description: O que aconteceu, em suas palavras.
+      placeholder: Ao abrir o feed, a lista de eventos não carrega.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Acessar /feed
+        2. Rolar até o fim da lista
+        3. Observar a mensagem de erro
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versão / origem
+      placeholder: 'v0.2.1, main ou o site publicado'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Modo de execução
+      options:
+        - Site publicado
+        - Mock local (npm run dev)
+        - API real (VITE_USE_MOCKS=false)
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Navegador e sistema
+      placeholder: 'Chrome 140 / Windows 11'
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Erros no console ou logs
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Verificações
+      options:
+        - label: Não há dados pessoais ou sensíveis no relatório
+          required: true
