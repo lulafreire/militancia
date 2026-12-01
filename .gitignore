@@ -31,3 +31,9 @@ test-results
 
 # Pacotes de release gerados por scripts/prepare-deploy.mjs
 release
+
+# Credenciais locais — nunca versionar
+vercel-token.txt
+*.token.txt
+.env.local
+.env.*.local

@@ -20,6 +20,12 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 - `PENDENCIAS.md` — roadmap reescrito como **mapa de 4 trilhas** (A go-live, B backend P0,
   C operação, D governança), com responsáveis, critérios de saída e dependências.
+- **Trilha A (go-live) — diagnóstico e ajustes na Vercel:** o domínio canônico
+  `militancia.lulafreire.com.br` foi adicionado ao projeto, as variáveis `VITE_*` foram
+  configuradas por ambiente e o runtime do projeto foi fixado em Node 22.x (igual ao CI). O
+  `PENDENCIAS.md` e o `README.md` registram o diagnóstico, a URL real do projeto
+  (`militancia-kappa.vercel.app` — o nome `militancia` já estava ocupado por outra conta) e os
+  registros DNS que faltam no provedor atual do apex.
 
 ## [0.2.1] - 2026-11-29
 

@@ -50,8 +50,13 @@ de novo — trocar o valor padrão, publicar release e reinstalar o certificado.
   brasileiros não permitem e exigem registro `A` com os IPs da Vercel ou `ALIAS`.
 - O certificado TLS é emitido pela Vercel automaticamente; a propagação pode levar de minutos
   a algumas horas.
-- Enquanto o subdomínio não estiver propagado, `militancia.vercel.app` continua sendo a URL
-  de fallback (e o `VITE_SITE_URL` do ambiente de preview pode apontar para lá).
+- Enquanto o subdomínio não estiver propagado, o alias `.vercel.app` do projeto continua sendo a
+  URL de fallback. **Atenção:** os domínios `*.vercel.app` são distribuídos por ordem de chegada
+  e o nome `militancia` já estava ocupado por outra conta — o projeto real responde em
+  `https://militancia-kappa.vercel.app`. `militancia.vercel.app` pertence a outro dono e
+  responde `451 DEPLOYMENT_DISABLED`. Os aliases do time (`militancia-nordeste-tecnologia-ne-ti
+  .vercel.app` e `militancia-git-main-…`) exigem login da Vercel por causa da proteção de
+  deployment; o domínio canônico fica público.
 
 ## Alternativas consideradas
 
