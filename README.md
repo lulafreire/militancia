@@ -398,7 +398,9 @@ Domínio canônico adotado: **https://militancia.lulafreire.com.br** (subdomíni
 > **URL do projeto na Vercel:** os domínios `*.vercel.app` são distribuídos por ordem de chegada
 > e o nome `militancia` já estava ocupado por outra conta. O projeto real responde em
 > `https://militancia-kappa.vercel.app` — `militancia.vercel.app` pertence a outro dono e
-> responde `451 DEPLOYMENT_DISABLED`.
+> responde `451 DEPLOYMENT_DISABLED`. Os aliases do time (`militancia-nordeste-tecnologia-ne-ti
+> .vercel.app` e `militancia-git-main-…`) exigem login da Vercel por causa da proteção de
+> deployment; o domínio canônico fica público.
 
 > `VITE_SITE_URL` alimenta `robots.txt`, `sitemap.xml`, as tags Open Graph/Twitter e o link
 > canônico das páginas públicas de RSVP. O mesmo valor já é o padrão em `vite.config.ts`,

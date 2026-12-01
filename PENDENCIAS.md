@@ -830,8 +830,10 @@ operação**, com a **Trilha A (go-live)** como condição de partida.
 - **O deployment nunca esteve desabilitado.** O `451 DEPLOYMENT_DISABLED` observado em
   `militancia.vercel.app` é de **outra conta**: os domínios `*.vercel.app` são distribuídos por
   ordem de chegada e o nome `militancia` já estava ocupado. O projeto real responde **200** em
-  `https://militancia-kappa.vercel.app` (e `militancia-nordeste-tecnologia-ne-ti.vercel.app`).
-  **Não use `militancia.vercel.app` como endereço de referência.**
+  `https://militancia-kappa.vercel.app` — **é essa a URL pública de referência**. Os demais
+  aliases (`militancia-nordeste-tecnologia-ne-ti.vercel.app`, `militancia-git-main-…`) exigem
+  login da Vercel por causa da proteção de deployment (`all_except_custom_domains`); o domínio
+  canônico fica público. **Não use `militancia.vercel.app` como endereço de referência.**
 - O projeto tem **apenas dois domínios**: `militancia.lulafreire.com.br` (adicionado em
   01/12/2026, já atribuído ao deploy de produção) e `militancia-kappa.vercel.app`. O apex
   `lulafreire.com.br` e o `www` **nunca** foram adicionados ao projeto — o site principal
