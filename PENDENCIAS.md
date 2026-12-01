@@ -809,15 +809,53 @@ operação**, com a **Trilha A (go-live)** como condição de partida.
 
 ### Trilha A — Go-live (1–2 dias)
 
-| # | Ação | Critério de saída | Responsável |
-| - | ---- | ----------------- | ----------- |
-| A1 | Vercel: reabilitar o deployment (`Settings → General → Deployment Enabled`) e revisar Billing | `militancia.vercel.app` deixa de responder `451 DEPLOYMENT_DISABLED` | titular |
-| A2 | Vercel: remover `lulafreire.com.br` e `www` do projeto; manter só o subdomínio | o projeto tem 1 domínio | titular |
-| A3 | DNS no host do apex: `CNAME militancia → <Recommended Value da Vercel>` | o subdomínio resolve para a Vercel | titular |
-| A4 | Variáveis `VITE_*` no painel (Production/Preview/Development) | build da Vercel idêntico ao local | titular |
-| A5 | Validar o domínio real: TLS, `robots.txt`, `sitemap.xml`, Open Graph e RSVP público | checagem automatizada a cada mudança | manutenção |
-| A6 | Confirmar o titular do MIT no `LICENSE` | copyright real | titular |
-| A7 | `npm ci` local no Node 22 (>= 22.12) | sem aviso `EBADENGINE` | manutenção |
+**Status (01/12/2026):** ✅ A1, A2, A4 e A7 concluídos pela equipe; 🟡 A3 e A5 dependem de uma
+única ação de DNS pelo titular; ⏳ A6 pendente.
+
+| # | Ação | Critério de saída | Responsável | Status |
+| - | ---- | ----------------- | ----------- | ------ |
+| A1 | Diagnóstico do projeto na Vercel | deployment respondendo | manutenção | ✅ |
+| A2 | Garantir que só o subdomínio está no projeto | o projeto tem 1 domínio | manutenção | ✅ |
+| A3 | DNS no host do apex: `CNAME militancia → <Recommended Value da Vercel>` | o subdomínio resolve para a Vercel | titular | 🟡 |
+| A4 | Variáveis `VITE_*` no painel (Production/Preview/Development) | build da Vercel idêntico ao local | manutenção | ✅ |
+| A5 | Validar o domínio real: TLS, `robots.txt`, `sitemap.xml`, Open Graph e RSVP público | checagem automatizada a cada mudança | manutenção | 🟡 |
+| A6 | Confirmar o titular do MIT no `LICENSE` | copyright real | titular | ⏳ |
+| A7 | `npm ci` local no Node 22 (>= 22.12) | sem aviso `EBADENGINE` | manutenção | ✅ |
+
+**Diagnóstico na Vercel (01/12/2026):**
+
+- O projeto é `militancia` (`prj_XAAFxiyKtS2Zuiirbfrua6Cev8ym`), na equipe
+  `nordeste-tecnologia-ne-ti`, plano **Hobby**, com GitHub conectado (cada push em `main` publica
+  uma nova versão).
+- **O deployment nunca esteve desabilitado.** O `451 DEPLOYMENT_DISABLED` observado em
+  `militancia.vercel.app` é de **outra conta**: os domínios `*.vercel.app` são distribuídos por
+  ordem de chegada e o nome `militancia` já estava ocupado. O projeto real responde **200** em
+  `https://militancia-kappa.vercel.app` (e `militancia-nordeste-tecnologia-ne-ti.vercel.app`).
+  **Não use `militancia.vercel.app` como endereço de referência.**
+- O projeto tem **apenas dois domínios**: `militancia.lulafreire.com.br` (adicionado em
+  01/12/2026, já atribuído ao deploy de produção) e `militancia-kappa.vercel.app`. O apex
+  `lulafreire.com.br` e o `www` **nunca** foram adicionados ao projeto — o site principal
+  continua no servidor próprio (LiteSpeed, `82.180.153.77`).
+- O apex `lulafreire.com.br` pertence à equipe na Vercel, mas o DNS é externo (nameservers
+  `apollo/athena.dns-parking.com`), então o registro do subdomínio é criado no painel do
+  provedor de DNS atual.
+- Variáveis configuradas: `VITE_USE_MOCKS=true`, `VITE_SITE_URL`, `VITE_PARTY_NAME`,
+  `VITE_TILE_PROVIDER=osm` (production/preview/development) e `VITE_SENTRY_ENVIRONMENT` por
+  ambiente. Runtime do projeto fixado em **Node 22.x**, igual ao CI.
+- Validação feita no alias `.vercel.app`: raiz **200**, rota pública de RSVP **200**,
+  `robots.txt` e `sitemap.xml` com a URL canônica, `manifest.webmanifest` e `sw.js` **200**, CSP e
+  demais headers de segurança presentes.
+
+**Registros DNS a criar no provedor atual (Hostinger/dns-parking):**
+
+| Tipo | Nome | Valor |
+| ---- | ---- | ----- |
+| `CNAME` | `militancia` | `cname.vercel-dns.com` (ou o *Recommended Value* exibido em *Settings → Domains*) |
+| `TXT` | `_vercel` | `vc-domain-verify=lulafreire.com.br,0c7483659409a47dbad2` |
+
+O TXT é a verificação de posse do apex (o registro tem validade limitada e pode ser reemitido pela
+Vercel). Depois que os registros propagarem, a Vercel emite o TLS automaticamente e o alias
+`militancia.lulafreire.com.br` passa a servir o último deploy de produção.
 
 ### Trilha B — Backend mínimo (P0)
 

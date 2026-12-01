@@ -370,7 +370,18 @@ Domínio canônico adotado: **https://militancia.lulafreire.com.br** (subdomíni
    Build Command: `npm run build`, Output Directory: `dist`).
 2. Aponte o domínio `militancia.lulafreire.com.br` para o projeto
    (**Settings → Domains → Add**). A Vercel emite o certificado TLS automaticamente.
-3. Defina as variáveis de ambiente do projeto (**Production**, **Preview** e **Development**):
+3. Crie os registros DNS no provedor atual do apex (`lulafreire.com.br` usa os nameservers
+   `apollo/athena.dns-parking.com`):
+
+   | Tipo | Nome | Valor |
+   | ---- | ---- | ----- |
+   | `CNAME` | `militancia` | `cname.vercel-dns.com` (ou o *Recommended Value* exibido em *Settings → Domains*) |
+   | `TXT` | `_vercel` | valor de verificação exibido pela Vercel (`vc-domain-verify=…`) |
+
+   > O apex `lulafreire.com.br` e o `www` **permanecem no servidor próprio** — não os mova para a
+   > Vercel. Só o subdomínio `militancia` aponta para a Vercel.
+
+4. Defina as variáveis de ambiente do projeto (**Production**, **Preview** e **Development**):
 
    | Variável | Valor |
    | -------- | ----- |
@@ -378,10 +389,16 @@ Domínio canônico adotado: **https://militancia.lulafreire.com.br** (subdomíni
    | `VITE_SITE_URL` | `https://militancia.lulafreire.com.br` |
    | `VITE_PARTY_NAME` | nome exibido no app |
    | `VITE_TILE_PROVIDER` | `osm` (sem chave) ou `maptiler` |
+   | `VITE_SENTRY_ENVIRONMENT` | `production`, `preview` ou `development` |
    | `VITE_SENTRY_DSN` | DSN do Sentry (opcional; vazio desliga o envio de erros) |
 
-4. A cada push em `main` a Vercel publica uma nova versão (a branch `main` exige o CI verde).
+5. A cada push em `main` a Vercel publica uma nova versão (a branch `main` exige o CI verde).
    O `vercel.json` já aplica o rewrite de SPA e mantém `sw.js` sem cache.
+
+> **URL do projeto na Vercel:** os domínios `*.vercel.app` são distribuídos por ordem de chegada
+> e o nome `militancia` já estava ocupado por outra conta. O projeto real responde em
+> `https://militancia-kappa.vercel.app` — `militancia.vercel.app` pertence a outro dono e
+> responde `451 DEPLOYMENT_DISABLED`.
 
 > `VITE_SITE_URL` alimenta `robots.txt`, `sitemap.xml`, as tags Open Graph/Twitter e o link
 > canônico das páginas públicas de RSVP. O mesmo valor já é o padrão em `vite.config.ts`,
