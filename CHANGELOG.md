@@ -7,6 +7,20 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Mudado
+
+- **Região da API:** a função serverless passa a executar em `gru1` (São Paulo), declarado em
+  `vercel.json`. Por padrão a Vercel executa em `iad1` (Washington, D.C.), o que faria cada
+  consulta ao banco atravessar o oceano. Com a função e o Neon em São Paulo
+  (`aws-sa-east-1`), não há travessia internacional por consulta e os dados residem no
+  Brasil. O front estático continua servido pela CDN global — a escolha afeta apenas a API.
+
+### Corrigido
+
+- **ADR 0001:** o id da região do Neon estava como `sao-east`; o correto é `aws-sa-east-1`
+  (São Paulo). O ADR passa a registrar também o alinhamento de região e o fato de que a
+  região do Neon é **fixada na criação do projeto** e não pode ser alterada depois.
+
 ## [0.3.0] - 2026-12-02
 
 Release de **fundação do backend**: a API passa a existir como código, publicada na Vercel no
