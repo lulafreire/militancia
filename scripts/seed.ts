@@ -16,6 +16,7 @@
 // TypeScript diretamente, sem etapa de build).
 
 import pg from 'pg'
+import { normalizeDatabaseUrl } from '../server/lib/database-url.mjs'
 import { membersSeed } from '../src/mocks/data/members.ts'
 import { postsSeed } from '../src/mocks/data/posts.ts'
 import { eventsSeed } from '../src/mocks/data/events.ts'
@@ -254,7 +255,7 @@ async function main() {
   }
 
   const pool = new Pool({
-    connectionString,
+    connectionString: normalizeDatabaseUrl(connectionString),
     max: 1,
     connectionTimeoutMillis: 15_000,
     application_name: 'militancia-seed',

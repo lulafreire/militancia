@@ -21,6 +21,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
+import { normalizeDatabaseUrl } from '../server/lib/database-url.mjs'
 
 const { Pool } = pg
 
@@ -148,7 +149,7 @@ async function main() {
 
   const migrations = readMigrations()
   const pool = new Pool({
-    connectionString,
+    connectionString: normalizeDatabaseUrl(connectionString),
     max: 1,
     connectionTimeoutMillis: 15_000,
     application_name: 'militancia-migrate',
