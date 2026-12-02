@@ -9,6 +9,16 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Mudado
 
+- **Logomarca e ícones do app:** a marca passa a ser o ícone `flag-fill` do
+  [Bootstrap Icons](https://github.com/twbs/icons) (MIT), no lugar da estrela desenhada por
+  código. A fonte da marca fica versionada em `assets/logo/flag-fill.svg`, com atribuição e
+  licença no próprio arquivo, e `npm run icons` rasteriza o SVG para os PNGs do PWA
+  (`favicon`, `icon-192`, `icon-512`, `maskable-192`, `maskable-512` e `apple-touch-icon`).
+  Para isso, `scripts/lib/svg-path.mjs` implementa o *parsing* do atributo `d` (comandos
+  relativos, curvas e arcos elípticos), o achatamento das curvas e o preenchimento por
+  *scanline* com antialiasing — apenas com módulos nativos do Node, **sem** `sharp`, `canvas`
+  ou `resvg`. O caminho de atualização de dependências do Dependabot não altera a marca:
+  o path é versionado no repositório.
 - **Região da API:** a função serverless passa a executar em `gru1` (São Paulo), declarado em
   `vercel.json`. Por padrão a Vercel executa em `iad1` (Washington, D.C.), o que faria cada
   consulta ao banco atravessar o oceano. Com a função e o Neon em São Paulo
