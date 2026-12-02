@@ -35,9 +35,12 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 ### Mudado
 
 - **`GET /api/health` verifica o banco:** quando `DATABASE_URL` está configurada, o endpoint
-  executa um `select 1` (com limite de 3 s) e responde `503` se o banco estiver
-  inacessível — passa a servir como *readiness probe* da API. Sem `DATABASE_URL`, segue
-  respondendo `200` com `database: "not_configured"` (ambiente local e testes).
+  executa um `select 1` (com limite de **10 s**, igual ao `connectionTimeoutMillis` do pool)
+  e responde `503` se o banco estiver inacessível — passa a servir como *readiness probe* da
+  API. Sem `DATABASE_URL`, segue respondendo `200` com `database: "not_configured"` (ambiente
+  local e testes). O limite era de 3 s, o que dava **falso negativo no cold start**: o
+  handshake TLS e a ativação do *pooler* do Neon levavam mais que isso e a primeira
+  requisição de uma instância nova respondia `503` "timeout" com o banco saudável.
 - **Logomarca e ícones do app:** a marca passa a ser o ícone `flag-fill` do
   [Bootstrap Icons](https://github.com/twbs/icons) (MIT), no lugar da estrela desenhada por
   código. A fonte da marca fica versionada em `assets/logo/flag-fill.svg`, com atribuição e

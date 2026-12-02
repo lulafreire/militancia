@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import type { Pool, PoolClient } from 'pg'
-import { checkDatabase, createPool, normalizeDatabaseUrl, query, withTransaction } from './db.js'
+import { checkDatabase, createPool, HEALTH_CHECK_TIMEOUT_MS, normalizeDatabaseUrl, query, withTransaction } from './db.js'
 
 /** Pool falso: só o que a camada de banco usa. */
 function fakePool(queryImpl: () => Promise<unknown>): Pool {
@@ -85,6 +85,16 @@ describe('camada de banco', () => {
       const health = await checkDatabase(pool, 20)
       expect(health.ok).toBe(false)
       expect(health.error).toContain('timeout')
+    })
+
+    it('não desiste antes de o pool desistir', () => {
+      const options = createPool('postgresql://u:p@host/db').options as unknown as Record<
+        string,
+        unknown
+      >
+      expect(HEALTH_CHECK_TIMEOUT_MS).toBeGreaterThanOrEqual(
+        Number(options.connectionTimeoutMillis),
+      )
     })
   })
 
