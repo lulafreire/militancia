@@ -76,6 +76,12 @@ describe('resolveApiPath', () => {
     expect(resolveApiPath(new URL('https://exemplo.org/api?path=members/me'))).toBe('/members/me')
   })
 
+  it('prioriza o parâmetro `path` (que a plataforma preenche) sobre o pathname', () => {
+    // Em produção a Vercel preserva o pathname E injeta `?path=...`; a query
+    // string é a fonte que a plataforma preenche, então tem prioridade.
+    expect(resolveApiPath(new URL('https://exemplo.org/api/members?path=posts'))).toBe('/posts')
+  })
+
   it('não confunde o prefixo /api com caminhos parecidos', () => {
     expect(resolveApiPath(new URL('https://exemplo.org/apifoo'))).toBe('/apifoo')
   })

@@ -90,9 +90,20 @@ Validado em **deploy de preview** (a API real, respondendo no domínio do projet
 | `GET /qualquer/rota/spa`                | `200` `text/html` (a SPA continua servindo)      |
 
 Ou seja: o rewrite entrega o caminho **inteiro** para a função, os parâmetros de caminho e
-as query strings chegam intactos, e a SPA não engole `/api/*`. O endpoint de health expõe
-`url` (o caminho como a plataforma o entregou) e `path` (o caminho resolvido pela API),
-para que a diferença entre os dois permaneça observável.
+as query strings chegam intactos, e a SPA não engole `/api/*`.
+
+O endpoint de health expõe `url` (o caminho como a plataforma o entregou) e `path` (o
+caminho resolvido pela API), e a diferença entre os dois é informativa. O que o preview
+mostrou é que a Vercel faz **as duas coisas**:
+
+- o **pathname é preservado** (`/api/health`);
+- e o parâmetro nomeado do rewrite é repassado na query string (`?path=health`), já
+  **sobrescrevendo** um `?path=` enviado pelo cliente (testado: `/api/members?path=posts`
+  continua resolvendo `listMembers`, e `?path=posts` some do `url` final).
+
+Como nenhum parâmetro do contrato usa o nome `path`, não há colisão na prática. Ainda
+assim, o handler prioriza a query string e só recorre ao pathname como fallback — e o
+`path` fica **reservado**: um handler que leia `context.url.searchParams` deve ignorá-lo.
 
 ### Duas armadilhas do `@vercel/node`
 

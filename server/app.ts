@@ -39,8 +39,13 @@ export function normalizeApiPath(rawPath: string): string {
  * - o pathname original é preservado (`/api/members` -> `/members`);
  * - o pathname é substituído e o caminho original vem no query string (`?path=members`).
  *
- * Nenhum parâmetro do contrato usa o nome `path`, então não há colisão com query strings
- * enviados pelo front.
+ * Em produção a plataforma faz **as duas coisas** (verificado em deploy de preview): o
+ * pathname é preservado *e* o parâmetro `path` do rewrite é repassado na query string,
+ * sobrescrevendo qualquer `path` enviado pelo cliente. A query string tem prioridade porque
+ * é ela que a plataforma preenche; o pathname é o fallback.
+ *
+ * **Atenção:** o nome `path` fica reservado pela plataforma. Nenhum parâmetro do contrato
+ * usa esse nome, mas um handler que leia `context.url.searchParams` deve ignorá-lo.
  */
 export function resolveApiPath(url: URL): string {
   const fromQuery = url.searchParams.get(PATH_QUERY_PARAM)
