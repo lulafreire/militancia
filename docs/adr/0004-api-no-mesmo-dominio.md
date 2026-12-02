@@ -41,14 +41,14 @@ Regras:
   o contrato tem 41 caminhos e 50 operações.
 - Os **módulos compartilhados ficam fora de `api/`**, na pasta `server/`. É o que a própria
   documentação da Vercel recomenda ("Keep shared utilities and route modules outside `api/`
-  and import them from your function entry point") e evita que o detector de *builders* da
+  and import them from your function entry point") e evita que o detector de _builders_ da
   plataforma transforme cada arquivo em `api/` em uma função separada.
 - `api/index.ts` usa o **export `fetch` da Web Platform** (`export default { fetch(request) }`),
   que atende todos os métodos HTTP em uma única função.
 - O roteamento interno é derivado de `openapi/openapi.json` (fonte da verdade), com um teste
   que garante que **toda** operação do contrato tem rota registrada e vice-versa.
 - O `vercel.json` tem um **rewrite da API antes do rewrite de SPA**:
-  `{ "source": "/api/:path*", "destination": "/api" }`. A ordem importa: as *rewrites* são
+  `{ "source": "/api/:path*", "destination": "/api" }`. A ordem importa: as _rewrites_ são
   aplicadas na ordem declarada e a primeira que casa vence — sem esse rewrite, `/api/members`
   cairia no catch-all da SPA e devolveria `index.html`.
 - **Sem CORS**: as requisições são same-origin. O cookie de sessão pode ser `httpOnly` +
@@ -79,15 +79,15 @@ enviadas pelo front.
 
 Validado em **deploy de preview** (a API real, respondendo no domínio do projeto):
 
-| Requisição                              | Resposta                                        |
-| --------------------------------------- | ----------------------------------------------- |
-| `GET /api/health`                       | `503` com o payload de saúde (sem `DATABASE_URL`) |
-| `GET /api/members`                      | `501` `listMembers`                              |
-| `GET /api/members/m1`                   | `501` `getMember` (parâmetro de caminho extraído) |
-| `GET /api/members/me/avatar`            | `405` com `Allow: POST, DELETE`                  |
-| `GET /api/members?page=2&limit=10`      | `501` `listMembers` (query string preservada)    |
-| `GET /api/nao-existe`                   | `404` `not_found`                                |
-| `GET /qualquer/rota/spa`                | `200` `text/html` (a SPA continua servindo)      |
+| Requisição                         | Resposta                                          |
+| ---------------------------------- | ------------------------------------------------- |
+| `GET /api/health`                  | `503` com o payload de saúde (sem `DATABASE_URL`) |
+| `GET /api/members`                 | `501` `listMembers`                               |
+| `GET /api/members/m1`              | `501` `getMember` (parâmetro de caminho extraído) |
+| `GET /api/members/me/avatar`       | `405` com `Allow: POST, DELETE`                   |
+| `GET /api/members?page=2&limit=10` | `501` `listMembers` (query string preservada)     |
+| `GET /api/nao-existe`              | `404` `not_found`                                 |
+| `GET /qualquer/rota/spa`           | `200` `text/html` (a SPA continua servindo)       |
 
 Ou seja: o rewrite entrega o caminho **inteiro** para a função, os parâmetros de caminho e
 as query strings chegam intactos, e a SPA não engole `/api/*`.
@@ -127,7 +127,7 @@ Descobertas ao subir o primeiro preview:
 - Sessão com cookie `httpOnly` funciona com a configuração segura padrão, sem CORS e sem
   `SameSite=None`.
 - Um único domínio, um único certificado, um único CSP e uma única origem para monitorar.
-- Menos superfície de erro: nada de *preflight*, de cálculo de origem permitida ou de
+- Menos superfície de erro: nada de _preflight_, de cálculo de origem permitida ou de
   certificado extra.
 - Menos funções no deploy (1 em vez de 41), folga para o plano gratuito.
 
@@ -147,10 +147,10 @@ Descobertas ao subir o primeiro preview:
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não escolhida |
-| ----------- | --------------------- |
-| **Domínio próprio para a API** (`api.militancia.lulafreire.com.br`) | Exige CORS com credenciais, cookie `SameSite=None`, segundo certificado e segundo domínio no DNS — tudo sem ganho para um front web same-origin. |
-| **API em outro provedor** (Railway, Fly, VPS) | Descartado na decisão do [ADR 0001](0001-backend-na-vercel-com-postgres.md): sem operação própria, sem Docker e com um único pipeline de publicação. |
-| **Uma função por rota** (`api/auth/login.ts`, …) | Mais idiomático no Vercel, mas o plano Hobby limita a 12 funções por deploy e o contrato tem 41 caminhos. |
-| **Catch-all por nome de arquivo** (`api/[...path].ts`) | Não funciona no preset "other": o detector de *builders* da Vercel converte `[...path]` em `([^/]+)`, que casa **um único** segmento — `/api/members` passaria, mas `/api/members/me/avatar` não. |
-| **GraphQL** | Regressão em clareza do contrato REST já publicado e versionado, sem ganho para o volume esperado. |
+| Alternativa                                                         | Por que não escolhida                                                                                                                                                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Domínio próprio para a API** (`api.militancia.lulafreire.com.br`) | Exige CORS com credenciais, cookie `SameSite=None`, segundo certificado e segundo domínio no DNS — tudo sem ganho para um front web same-origin.                                                  |
+| **API em outro provedor** (Railway, Fly, VPS)                       | Descartado na decisão do [ADR 0001](0001-backend-na-vercel-com-postgres.md): sem operação própria, sem Docker e com um único pipeline de publicação.                                              |
+| **Uma função por rota** (`api/auth/login.ts`, …)                    | Mais idiomático no Vercel, mas o plano Hobby limita a 12 funções por deploy e o contrato tem 41 caminhos.                                                                                         |
+| **Catch-all por nome de arquivo** (`api/[...path].ts`)              | Não funciona no preset "other": o detector de _builders_ da Vercel converte `[...path]` em `([^/]+)`, que casa **um único** segmento — `/api/members` passaria, mas `/api/members/me/avatar` não. |
+| **GraphQL**                                                         | Regressão em clareza do contrato REST já publicado e versionado, sem ganho para o volume esperado.                                                                                                |

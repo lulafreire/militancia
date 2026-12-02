@@ -18,8 +18,18 @@ export const routes: Route[] = [
   // ── auth — sprint B2 ──────────────────────────────────────────────────────────
   { method: 'POST', path: '/auth/login', operationId: 'login', handler: pending('login') },
   { method: 'POST', path: '/auth/logout', operationId: 'logout', handler: pending('logout') },
-  { method: 'POST', path: '/auth/refresh', operationId: 'refreshSession', handler: pending('refreshSession') },
-  { method: 'GET', path: '/auth/me', operationId: 'getCurrentMember', handler: pending('getCurrentMember') },
+  {
+    method: 'POST',
+    path: '/auth/refresh',
+    operationId: 'refreshSession',
+    handler: pending('refreshSession'),
+  },
+  {
+    method: 'GET',
+    path: '/auth/me',
+    operationId: 'getCurrentMember',
+    handler: pending('getCurrentMember'),
+  },
   { method: 'POST', path: '/auth/register', operationId: 'register', handler: pending('register') },
   {
     method: 'POST',
@@ -33,24 +43,69 @@ export const routes: Route[] = [
     operationId: 'confirmPasswordReset',
     handler: pending('confirmPasswordReset'),
   },
-  { method: 'POST', path: '/auth/verify-email', operationId: 'verifyEmail', handler: pending('verifyEmail') },
+  {
+    method: 'POST',
+    path: '/auth/verify-email',
+    operationId: 'verifyEmail',
+    handler: pending('verifyEmail'),
+  },
 
   // ── members — sprint B3 ───────────────────────────────────────────────────────
   { method: 'GET', path: '/members', operationId: 'listMembers', handler: pending('listMembers') },
-  { method: 'GET', path: '/members/map', operationId: 'getMapMembers', handler: pending('getMapMembers') },
-  { method: 'GET', path: '/members/:memberId', operationId: 'getMember', handler: pending('getMember') },
-  { method: 'PUT', path: '/members/me', operationId: 'updateMyProfile', handler: pending('updateMyProfile') },
-  { method: 'DELETE', path: '/members/me', operationId: 'deleteMyAccount', handler: pending('deleteMyAccount') },
+  {
+    method: 'GET',
+    path: '/members/map',
+    operationId: 'getMapMembers',
+    handler: pending('getMapMembers'),
+  },
+  {
+    method: 'GET',
+    path: '/members/:memberId',
+    operationId: 'getMember',
+    handler: pending('getMember'),
+  },
+  {
+    method: 'PUT',
+    path: '/members/me',
+    operationId: 'updateMyProfile',
+    handler: pending('updateMyProfile'),
+  },
+  {
+    method: 'DELETE',
+    path: '/members/me',
+    operationId: 'deleteMyAccount',
+    handler: pending('deleteMyAccount'),
+  },
   {
     method: 'GET',
     path: '/members/me/engagement',
     operationId: 'getMyEngagement',
     handler: pending('getMyEngagement'),
   },
-  { method: 'POST', path: '/members/me/avatar', operationId: 'uploadMyAvatar', handler: pending('uploadMyAvatar') },
-  { method: 'DELETE', path: '/members/me/avatar', operationId: 'deleteMyAvatar', handler: pending('deleteMyAvatar') },
-  { method: 'POST', path: '/members/me/password', operationId: 'changeMyPassword', handler: pending('changeMyPassword') },
-  { method: 'GET', path: '/members/me/export', operationId: 'exportMyData', handler: pending('exportMyData') },
+  {
+    method: 'POST',
+    path: '/members/me/avatar',
+    operationId: 'uploadMyAvatar',
+    handler: pending('uploadMyAvatar'),
+  },
+  {
+    method: 'DELETE',
+    path: '/members/me/avatar',
+    operationId: 'deleteMyAvatar',
+    handler: pending('deleteMyAvatar'),
+  },
+  {
+    method: 'POST',
+    path: '/members/me/password',
+    operationId: 'changeMyPassword',
+    handler: pending('changeMyPassword'),
+  },
+  {
+    method: 'GET',
+    path: '/members/me/export',
+    operationId: 'exportMyData',
+    handler: pending('exportMyData'),
+  },
   {
     method: 'GET',
     path: '/members/me/notification-preferences',
@@ -67,17 +122,52 @@ export const routes: Route[] = [
   // ── posts — sprint B4 ─────────────────────────────────────────────────────────
   { method: 'GET', path: '/posts', operationId: 'listPosts', handler: pending('listPosts') },
   { method: 'POST', path: '/posts', operationId: 'createPost', handler: pending('createPost') },
-  { method: 'PUT', path: '/posts/:postId', operationId: 'updatePost', handler: pending('updatePost') },
-  { method: 'DELETE', path: '/posts/:postId', operationId: 'deletePost', handler: pending('deletePost') },
-  { method: 'POST', path: '/posts/:postId/likes', operationId: 'likePost', handler: pending('likePost') },
-  { method: 'POST', path: '/posts/:postId/comments', operationId: 'createComment', handler: pending('createComment') },
-  { method: 'POST', path: '/posts/:postId/reports', operationId: 'reportPost', handler: pending('reportPost') },
+  {
+    method: 'PUT',
+    path: '/posts/:postId',
+    operationId: 'updatePost',
+    handler: pending('updatePost'),
+  },
+  {
+    method: 'DELETE',
+    path: '/posts/:postId',
+    operationId: 'deletePost',
+    handler: pending('deletePost'),
+  },
+  {
+    method: 'POST',
+    path: '/posts/:postId/likes',
+    operationId: 'likePost',
+    handler: pending('likePost'),
+  },
+  {
+    method: 'POST',
+    path: '/posts/:postId/comments',
+    operationId: 'createComment',
+    handler: pending('createComment'),
+  },
+  {
+    method: 'POST',
+    path: '/posts/:postId/reports',
+    operationId: 'reportPost',
+    handler: pending('reportPost'),
+  },
 
   // ── events — sprint B5 ────────────────────────────────────────────────────────
   { method: 'GET', path: '/events', operationId: 'listEvents', handler: pending('listEvents') },
   { method: 'POST', path: '/events', operationId: 'createEvent', handler: pending('createEvent') },
-  { method: 'GET', path: '/events/:eventId', operationId: 'getEvent', handler: pending('getEvent') },
-  { method: 'PUT', path: '/events/:eventId', operationId: 'updateEvent', handler: pending('updateEvent') },
+  {
+    method: 'GET',
+    path: '/events/:eventId',
+    operationId: 'getEvent',
+    handler: pending('getEvent'),
+  },
+  {
+    method: 'PUT',
+    path: '/events/:eventId',
+    operationId: 'updateEvent',
+    handler: pending('updateEvent'),
+  },
   {
     method: 'GET',
     path: '/events/:eventId/attendees',
@@ -96,8 +186,18 @@ export const routes: Route[] = [
     operationId: 'checkInEvent',
     handler: pending('checkInEvent'),
   },
-  { method: 'POST', path: '/events/:eventId/rsvps', operationId: 'createRsvp', handler: pending('createRsvp') },
-  { method: 'DELETE', path: '/events/:eventId/rsvps', operationId: 'deleteRsvp', handler: pending('deleteRsvp') },
+  {
+    method: 'POST',
+    path: '/events/:eventId/rsvps',
+    operationId: 'createRsvp',
+    handler: pending('createRsvp'),
+  },
+  {
+    method: 'DELETE',
+    path: '/events/:eventId/rsvps',
+    operationId: 'deleteRsvp',
+    handler: pending('deleteRsvp'),
+  },
 
   // ── public — sprint B5 ────────────────────────────────────────────────────────
   {
@@ -114,30 +214,65 @@ export const routes: Route[] = [
   },
 
   // ── admin — sprint B6 ─────────────────────────────────────────────────────────
-  { method: 'GET', path: '/admin/summary', operationId: 'getAdminSummary', handler: pending('getAdminSummary') },
-  { method: 'GET', path: '/admin/members', operationId: 'listAdminMembers', handler: pending('listAdminMembers') },
+  {
+    method: 'GET',
+    path: '/admin/summary',
+    operationId: 'getAdminSummary',
+    handler: pending('getAdminSummary'),
+  },
+  {
+    method: 'GET',
+    path: '/admin/members',
+    operationId: 'listAdminMembers',
+    handler: pending('listAdminMembers'),
+  },
   {
     method: 'PATCH',
     path: '/admin/members/:memberId/role',
     operationId: 'updateMemberRole',
     handler: pending('updateMemberRole'),
   },
-  { method: 'GET', path: '/admin/reports', operationId: 'listReports', handler: pending('listReports') },
-  { method: 'PATCH', path: '/admin/reports/:reportId', operationId: 'updateReport', handler: pending('updateReport') },
+  {
+    method: 'GET',
+    path: '/admin/reports',
+    operationId: 'listReports',
+    handler: pending('listReports'),
+  },
+  {
+    method: 'PATCH',
+    path: '/admin/reports/:reportId',
+    operationId: 'updateReport',
+    handler: pending('updateReport'),
+  },
   {
     method: 'POST',
     path: '/admin/posts/:postId/moderation',
     operationId: 'moderatePost',
     handler: pending('moderatePost'),
   },
-  { method: 'GET', path: '/admin/metrics', operationId: 'getAdminMetrics', handler: pending('getAdminMetrics') },
-  { method: 'GET', path: '/admin/audit', operationId: 'listAuditEntries', handler: pending('listAuditEntries') },
+  {
+    method: 'GET',
+    path: '/admin/metrics',
+    operationId: 'getAdminMetrics',
+    handler: pending('getAdminMetrics'),
+  },
+  {
+    method: 'GET',
+    path: '/admin/audit',
+    operationId: 'listAuditEntries',
+    handler: pending('listAuditEntries'),
+  },
 
   // ── media — sprint C1 ─────────────────────────────────────────────────────────
   { method: 'POST', path: '/media', operationId: 'uploadMedia', handler: pending('uploadMedia') },
 
   // ── geocode — sprint C6 ───────────────────────────────────────────────────────
-  { method: 'GET', path: '/geocode/search', operationId: 'searchGeocode', handler: pending('searchGeocode') },
+  {
+    method: 'GET',
+    path: '/geocode/search',
+    operationId: 'searchGeocode',
+    handler: pending('searchGeocode'),
+  },
 
   // ── push — sprint C3 ──────────────────────────────────────────────────────────
   {

@@ -5,9 +5,24 @@ import type { Route } from './types.js'
 
 const routes: Route[] = [
   { method: 'GET', path: '/members', operationId: 'listMembers', handler: () => new Response('') },
-  { method: 'GET', path: '/members/map', operationId: 'getMapMembers', handler: () => new Response('') },
-  { method: 'GET', path: '/members/:memberId', operationId: 'getMember', handler: () => new Response('') },
-  { method: 'PUT', path: '/members/:memberId', operationId: 'updateMember', handler: () => new Response('') },
+  {
+    method: 'GET',
+    path: '/members/map',
+    operationId: 'getMapMembers',
+    handler: () => new Response(''),
+  },
+  {
+    method: 'GET',
+    path: '/members/:memberId',
+    operationId: 'getMember',
+    handler: () => new Response(''),
+  },
+  {
+    method: 'PUT',
+    path: '/members/:memberId',
+    operationId: 'updateMember',
+    handler: () => new Response(''),
+  },
   { method: 'GET', path: '/files/*', operationId: 'getFile', handler: () => new Response('') },
 ]
 
@@ -33,7 +48,9 @@ describe('matchPath', () => {
   })
 
   it('descodifica o valor do parâmetro', () => {
-    expect(matchPath('/members/:memberId', '/members/ana%20maria')).toEqual({ memberId: 'ana maria' })
+    expect(matchPath('/members/:memberId', '/members/ana%20maria')).toEqual({
+      memberId: 'ana maria',
+    })
   })
 
   it('rejeita caminhos com número de segmentos diferente', () => {

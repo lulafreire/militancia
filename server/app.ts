@@ -1,4 +1,9 @@
-import { methodNotAllowedResponse, noContent, notFoundResponse, toErrorResponse } from './lib/http.js'
+import {
+  methodNotAllowedResponse,
+  noContent,
+  notFoundResponse,
+  toErrorResponse,
+} from './lib/http.js'
 import { logger as defaultLogger } from './lib/logger.js'
 import type { Logger } from './lib/logger.js'
 import { matchRoute } from './lib/router.js'

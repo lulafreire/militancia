@@ -24,9 +24,7 @@ const EnvSchema = z.object({
 export type ApiEnv = z.infer<typeof EnvSchema>
 
 /** Resultado da leitura do ambiente: valores válidos ou o primeiro erro encontrado. */
-export type EnvResult =
-  | { ok: true; env: ApiEnv }
-  | { ok: false; issues: string[] }
+export type EnvResult = { ok: true; env: ApiEnv } | { ok: false; issues: string[] }
 
 function formatIssues(error: z.ZodError): string[] {
   return error.issues.map((issue) => {

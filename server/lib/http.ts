@@ -66,11 +66,7 @@ export function methodNotAllowedResponse(allowed: string[]): Response {
  * O `operationId` identifica a operação pendente no checklist do roadmap.
  */
 export function notImplementedResponse(operationId: string): Response {
-  return errorResponse(
-    501,
-    `Operação ainda não implementada (${operationId}).`,
-    'not_implemented',
-  )
+  return errorResponse(501, `Operação ainda não implementada (${operationId}).`, 'not_implemented')
 }
 
 /** Erro 400 para payloads inválidos. */

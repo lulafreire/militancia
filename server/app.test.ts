@@ -18,8 +18,7 @@ const testRoutes: Route[] = [
     method: 'GET',
     path: '/echo',
     operationId: 'echo',
-    handler: (context) =>
-      json({ path: context.path, params: context.params, body: context.body }),
+    handler: (context) => json({ path: context.path, params: context.params, body: context.body }),
   },
   {
     method: 'POST',
@@ -116,7 +115,9 @@ describe('handler da API', () => {
   })
 
   it('responde 405 com o cabeçalho Allow quando o método não existe', async () => {
-    const response = await handler(new Request('https://exemplo.org/api/boom', { method: 'DELETE' }))
+    const response = await handler(
+      new Request('https://exemplo.org/api/boom', { method: 'DELETE' }),
+    )
     expect(response.status).toBe(405)
     expect(response.headers.get('Allow')).toBe('GET')
   })
