@@ -7,6 +7,10 @@ import type { RouteContext } from '../lib/types.js'
  *
  * Não faz parte do contrato OpenAPI (é um endpoint operacional). Ele informa se a função
  * está viva, qual versão da API está em uso e se o banco está configurado.
+ *
+ * Também expõe `url` (o caminho como a plataforma o entregou) e `path` (o caminho
+ * resolvido pela API): a diferença entre os dois é o que revela se o rewrite
+ * `/api/:path*` → `/api` preservou o pathname original.
  */
 export function healthHandler(context: RouteContext): Response {
   const parsed = parseEnv()
@@ -21,6 +25,7 @@ export function healthHandler(context: RouteContext): Response {
         issues: parsed.issues,
         timestamp,
         path: context.path,
+        url: context.url.pathname + context.url.search,
       },
       503,
     )
@@ -35,6 +40,7 @@ export function healthHandler(context: RouteContext): Response {
     database: env.DATABASE_URL ? 'configured' : 'not_configured',
     timestamp,
     path: context.path,
+    url: context.url.pathname + context.url.search,
   })
 }
 

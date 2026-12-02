@@ -181,6 +181,9 @@ server/                 código do servidor — fica fora de `api/`, conforme a 
   app.ts                handler HTTP (resolve caminho, corpo, erros e log)
   lib/                  types, http (respostas do contrato), router, env, logger
   routes/               tabela de rotas do contrato OpenAPI + health
+tests/                  testes que precisam ficar fora de `api/` (a Vercel transforma
+                        todo arquivo em `api/` numa função serverless)
+db/migrations/          migrações versionadas do Postgres
 openapi/openapi.json         contrato OpenAPI 3.1 da API (versionado)
 e2e/map-flow.spec.ts         fluxos críticos (login, mapa, feed e RSVP público)
 e2e/accessibility.spec.ts    auditorias Axe das rotas principais e do menu móvel
@@ -207,9 +210,13 @@ transacional (Resend). Ver `docs/adr/0001-backend-na-vercel-com-postgres.md` e
   correspondência 1:1 entre o OpenAPI e a tabela de rotas — nenhuma operação sem rota e
   nenhuma rota sem operação.
 - **Estado atual:** as operações ainda não implementadas respondem `501` com o `operationId`
-  do contrato. `GET /api/health` é operacional e informa versão e configuração do banco.
+  do contrato. `GET /api/health` é operacional e informa versão, ambiente, se o banco está
+  configurado e como a plataforma entregou o caminho (`url` × `path`).
 - **Sem CORS:** a API é same-origin, então o cookie de sessão pode ser `httpOnly` +
   `SameSite=Lax` + `Secure` e o front usa `VITE_API_BASE_URL=/api`.
+- **Schema do banco:** `db/migrations/001_init.sql` (19 tabelas + `schema_migrations`,
+  índices, *constraints* e *triggers*) — a migração é aplicada por um runner com
+  controle de versão.
 
 ## Funcionalidades
 

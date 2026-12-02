@@ -880,10 +880,12 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 
 - **B0 entregue** — a API sobe como uma única função serverless e atende o contrato inteiro
   por roteamento interno. As operações ainda não implementadas respondem `501` com o
-  `operationId`, o que torna o progresso visível e testável a cada sprint.
+  `operationId`, o que torna o progresso visível e testável a cada sprint. O roteamento foi
+  validado em deploy de preview: caminhos com parâmetros, query strings, `404`/`405`/`501` e
+  a coexistência com o rewrite da SPA.
 - **Schema inicial pronto** — `db/migrations/001_init.sql` (19 tabelas + `schema_migrations`,
-  índices, *constraints* e *triggers* de `updated_at`) está escrito e revisado; falta o
-  runner de migrações, a camada `pg` e o *seed*.
+  39 índices, *constraints* e *triggers* de `updated_at`) está escrito e passou por revisão
+  de contrato, SQL e LGPD. Falta o runner de migrações, a camada `pg` e o *seed*.
 - **Dependências externas pendentes** — as contas do **Neon** (região `sao-east`) e do
   **Resend** ainda precisam ser criadas, e as variáveis `DATABASE_URL`, `RESEND_API_KEY`,
   `SESSION_SECRET` e `EMAIL_FROM` precisam ser configuradas na Vercel antes de qualquer uso

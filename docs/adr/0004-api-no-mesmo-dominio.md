@@ -75,6 +75,40 @@ entregar:
 Nenhum parâmetro do contrato usa o nome `path`, então não há colisão com as query strings
 enviadas pelo front.
 
+### O que a plataforma entrega de fato
+
+Validado em **deploy de preview** (a API real, respondendo no domínio do projeto):
+
+| Requisição                              | Resposta                                        |
+| --------------------------------------- | ----------------------------------------------- |
+| `GET /api/health`                       | `503` com o payload de saúde (sem `DATABASE_URL`) |
+| `GET /api/members`                      | `501` `listMembers`                              |
+| `GET /api/members/m1`                   | `501` `getMember` (parâmetro de caminho extraído) |
+| `GET /api/members/me/avatar`            | `405` com `Allow: POST, DELETE`                  |
+| `GET /api/members?page=2&limit=10`      | `501` `listMembers` (query string preservada)    |
+| `GET /api/nao-existe`                   | `404` `not_found`                                |
+| `GET /qualquer/rota/spa`                | `200` `text/html` (a SPA continua servindo)      |
+
+Ou seja: o rewrite entrega o caminho **inteiro** para a função, os parâmetros de caminho e
+as query strings chegam intactos, e a SPA não engole `/api/*`. O endpoint de health expõe
+`url` (o caminho como a plataforma o entregou) e `path` (o caminho resolvido pela API),
+para que a diferença entre os dois permaneça observável.
+
+### Duas armadilhas do `@vercel/node`
+
+Descobertas ao subir o primeiro preview:
+
+1. **Todo arquivo em `api/` vira uma função.** Um arquivo de teste dentro de `api/` gera
+   uma segunda lambda — sem handler, o que derruba o deploy. Por isso `api/` contém
+   **apenas** `api/index.ts`; o teste do entry point mora em `tests/api-entry.test.ts`.
+2. **A Vercel compila as funções com `moduleResolution: nodenext`** (por causa do
+   `"type": "module"` do `package.json`) e com as opções do `tsconfig.json` **raiz**. Sem
+   `compilerOptions` explícitos, a compilação sai sem `strict` e exige extensão `.js` em
+   todos os imports relativos — e os erros `TS2835` derrubam a lambda inteira. Por isso o
+   `tsconfig.json` raiz declara `strict`, `module` e `moduleResolution`, e o
+   `tsconfig.server.json` usa `NodeNext` para que o typecheck local seja idêntico ao da
+   plataforma.
+
 ## Consequências
 
 **Positivas**

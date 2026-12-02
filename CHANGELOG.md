@@ -28,6 +28,11 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   em produção. Documentadas no novo `.env.example`.
 - **Schema inicial do Postgres** em `db/migrations/001_init.sql`: 19 tabelas + `schema_migrations`,
   índices, *constraints* e *triggers* de `updated_at`, com rollback comentado na ordem inversa.
+  O schema foi revisado contra o contrato OpenAPI e a LGPD: coordenadas opcionais (quem não
+  tem endereço fica sem localização no mapa), `address_label` e consentimento do cadastro,
+  anonimização em vez de exclusão para conteúdo publicado, comentários, denúncias e
+  RSVP público, snapshots dos identificadores exigidos pelo contrato, rotação de refresh
+  token com família, CHECKs de coerência e política de retenção documentada.
 - **`operationId` em todas as 50 operações** de `openapi/openapi.json`, permitindo gerar
   clientes e testes a partir do contrato.
 - **Governança do repositório:** `SECURITY.md` (canal privado de reporte de vulnerabilidades —
@@ -57,7 +62,14 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 - **Front:** `VITE_API_BASE_URL` aceita agora um caminho relativo (`/api`) além de URL absoluta,
   que é o formato usado em produção.
 - **TypeScript:** novo projeto `tsconfig.server.json` (referenciado por `tsconfig.json`) com
-  `types: ["node"]`, para typecheckar `server/` e `api/` sem as libs do navegador.
+  `types: ["node"]`, para typecheckar `server/` e `api/` sem as libs do navegador. O
+  `tsconfig.json` raiz passa a declarar `compilerOptions` explícitos (`strict`, `module` e
+  `moduleResolution: NodeNext`) porque a Vercel compila as funções com essas opções — sem
+  elas, os imports relativos sem extensão `.js` derrubam a lambda no deploy.
+- **Importações da API:** todos os imports relativos de `server/`, `api/` e `tests/` passam a
+  usar a extensão `.js` exigida pelo ESM (`NodeNext`), e `api/` passou a conter **apenas** o
+  entry point — a Vercel transforma todo arquivo em `api/` numa função serverless, e um
+  arquivo de teste ali gerava uma segunda lambda sem handler.
 - **ESLint e Vitest:** `server/**` e `api/**` entram no typecheck, no lint (globals de Node) e
   na cobertura; os testes do servidor rodam no ambiente `node` via
   `// @vitest-environment node`.

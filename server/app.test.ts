@@ -177,8 +177,16 @@ describe('tabela de rotas real', () => {
   it('responde 200 no health check', async () => {
     const response = await realHandler(new Request('https://exemplo.org/api/health'))
     expect(response.status).toBe(200)
-    const payload = (await response.json()) as { status: string; apiVersion: string }
+    const payload = (await response.json()) as {
+      status: string
+      apiVersion: string
+      path: string
+      url: string
+    }
     expect(payload.status).toBe('ok')
     expect(payload.apiVersion).toBe('1.1.0')
+    // `url` é o caminho como a plataforma entregou; `path` é o resolvido pela API.
+    expect(payload.url).toBe('/api/health')
+    expect(payload.path).toBe('/health')
   })
 })
