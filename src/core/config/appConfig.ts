@@ -99,7 +99,12 @@ export const appConfig = {
   partyName: env.VITE_PARTY_NAME ?? 'Partido da Militância Popular',
   partyShortName: 'PMP',
   logoUrl: '/icons/icon-192.png',
-  supportEmail: 'contato@militancia.lulafreire.com.br',
+  // E-mail de contato do titular, no domínio **apex** (e não no subdomínio
+  // `militancia.lulafreire.com.br`): esse subdomínio é um CNAME para a Vercel e
+  // um CNAME não pode ter registro MX — o endereço `contato@militancia…` não
+  // receberia e-mail algum. O apex é o único que pode receber (é lá que fica o
+  // MX de entrada; ver README → E-mail transacional (Resend)).
+  supportEmail: 'contato@lulafreire.com.br',
   officialLinks: {
     site: 'https://militancia.lulafreire.com.br',
     instagram: 'https://instagram.com/militancia',

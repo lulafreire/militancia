@@ -848,16 +848,33 @@ operação**, com a **Trilha A (go-live)** como condição de partida.
   `robots.txt` e `sitemap.xml` com a URL canônica, `manifest.webmanifest` e `sw.js` **200**, CSP e
   demais headers de segurança presentes.
 
-**Registros DNS a criar no provedor atual (Hostinger/dns-parking):**
+**Registros DNS criados no provedor atual (Hostinger/dns-parking):**
 
-| Tipo | Nome | Valor |
-| ---- | ---- | ----- |
-| `CNAME` | `militancia` | `cname.vercel-dns.com` (ou o *Recommended Value* exibido em *Settings → Domains*) |
-| `TXT` | `_vercel` | `vc-domain-verify=lulafreire.com.br,0c7483659409a47dbad2` |
+| Tipo | Nome | Valor | Estado |
+| ---- | ---- | ----- | ------ |
+| `CNAME` | `militancia` | `cname.vercel-dns.com` (ou o *Recommended Value* exibido em *Settings → Domains*) | ✅ propagado |
+| `TXT` | `_vercel` | `vc-domain-verify=lulafreire.com.br,0c7483659409a47dbad2` | ✅ propagado |
 
 O TXT é a verificação de posse do apex (o registro tem validade limitada e pode ser reemitido pela
 Vercel). Depois que os registros propagarem, a Vercel emite o TLS automaticamente e o alias
 `militancia.lulafreire.com.br` passa a servir o último deploy de produção.
+
+**Registros DNS pendentes (e-mail):**
+
+| Tipo | Nome | Valor | Prioridade | Para quê |
+| ---- | ---- | ----- | ---------- | -------- |
+| `TXT` | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDrKCtBFRBSWpVTrmWZyb3YPy5EWKirigpWiEu8v+p75UHVpXs1hQQklfRYd+mgViRUyLP4GiYODmdX6olO/ezAMFyK+pBOgOOwe2MlTE9N7rUad5DUtJkB9DWdNZH+dYstu40BZHqa4lEkSIclv9Ik53oeQJ4BleMINXJvXQYtUwIDAQAB` | — | DKIM do Resend |
+| `MX` | `send` | `feedback-smtp.sa-east-1.amazonses.com` | `10` | *Return-Path* (bounces) |
+| `TXT` | `send` | `v=spf1 include:amazonses.com ~all` | — | SPF do *Return-Path* |
+| `CNAME` | `rsend` | `send.forge.rmta.net` | — | DKIM do SES |
+| `MX` | `@` (apex) | **do provedor de e-mail de entrada** | `10` | receber em `contato@lulafreire.com.br` |
+
+Os quatro primeiros vêm do painel do Resend (domínio `lulafreire.com.br`, região de envio
+`sa-east-1`, criado em 02/12/2026) e ficam no subdomínio `send`/prefixos — **não** ocupam o
+`MX` do apex. O quinto é do provedor de e-mail de entrada e é o que faz
+`contato@lulafreire.com.br` receber de verdade: hoje o apex **não tem MX** e o host
+`82.180.153.77` **não escuta na porta 25**, então não há servidor de e-mail no próprio site.
+
 
 ### Trilha B — Backend mínimo (P0)
 
@@ -883,13 +900,20 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
   `operationId`, o que torna o progresso visível e testável a cada sprint. O roteamento foi
   validado em deploy de preview: caminhos com parâmetros, query strings, `404`/`405`/`501` e
   a coexistência com o rewrite da SPA.
-- **Schema inicial pronto** — `db/migrations/001_init.sql` (19 tabelas + `schema_migrations`,
-  39 índices, *constraints* e *triggers* de `updated_at`) está escrito e passou por revisão
-  de contrato, SQL e LGPD. Falta o runner de migrações, a camada `pg` e o *seed*.
-- **Dependências externas pendentes** — as contas do **Neon** (região `sao-east`) e do
-  **Resend** ainda precisam ser criadas, e as variáveis `DATABASE_URL`, `RESEND_API_KEY`,
-  `SESSION_SECRET` e `EMAIL_FROM` precisam ser configuradas na Vercel antes de qualquer uso
-  em produção.
+- **B0b entregue** — camada de persistência (`server/lib/db.ts`), runner de migrações
+  (`npm run db:migrate`) e *seed* (`npm run db:seed`). O schema foi **aplicado no Neon de
+  São Paulo** (`aws-sa-east-1`) em 02/12/2026: 19 tabelas + `schema_migrations`, 65 índices,
+  5 *triggers* e 215 *constraints*. O *seed* carregou 20 militantes, 12 publicações,
+  4 comentários, 8 eventos e 433 eventos de engajamento; a decomposição de pontos confere
+  exatamente com o total de cada membro (o mesmo invariante que o mock garante).
+- **Produção com banco real** — `GET /api/health` responde `200` com `database: "ok"` e
+  latência de 3–4 ms (função em `gru1`, banco em `aws-sa-east-1`: mesma região).
+- **Dependências externas** — o **Neon** foi criado (região `aws-sa-east-1`) e as variáveis
+  `DATABASE_URL`, `DATABASE_URL_DIRECT`, `RESEND_API_KEY`, `SESSION_SECRET` e `EMAIL_FROM`
+  estão configuradas na Vercel. No **Resend**, o domínio `lulafreire.com.br` foi criado com
+  região de envio `sa-east-1` e está **`not_started`**: falta cadastrar os 4 registros DNS
+  (tabela acima) para a verificação concluir. O `MX` de **entrada** no apex também depende do
+  provedor de e-mail e da criação da caixa `contato@lulafreire.com.br`.
 
 ### Trilha C — Operação (P1/P2)
 

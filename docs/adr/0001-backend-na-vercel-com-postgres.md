@@ -61,6 +61,21 @@ Sub-decisão **resolvida em 02/12/2026** — alinhamento de região:
   global da Vercel, então a escolha da região **não** prejudica o acesso de quem está fora
   do Brasil — só a API (que é onde há consulta ao banco) deixa de cruzar o oceano.
 
+Sub-decisão **resolvida em 02/12/2026** — domínio de envio do e-mail:
+
+- O remetente é **`contato@lulafreire.com.br`**, no **apex** do titular, e não no subdomínio
+  `militancia.lulafreire.com.br`. O subdomínio é um `CNAME` para a Vercel: pela RFC 1912
+  §2.5 um `CNAME` não pode coexistir com `MX`, então o Resend **não consegue verificar** esse
+  subdomínio (ele exige registros MX/SPF/DKIM no domínio verificado) e o endereço
+  `contato@militancia…` não receberia e-mail.
+- A consequence é que o apex precisa de **MX + SPF + DKIM** no provedor de DNS
+  (`lulafreire.com.br`, nameservers `athena/apollo.dns-parking.com` da Hostinger). Os
+  registros os são publicados pelo Resend na tela de verificação do domínio.
+- A **região de envio** é `sa-east-1` (São Paulo), coerente com a residência de dados.
+- O **mesmo endereço** é o de contato publicado no app (política de privacidade e
+  `appConfig.supportEmail`) e o de remetente (`EMAIL_FROM`): um único endereço para a
+  organização, sem aliases que ninguém configura.
+
 ## Consequências
 
 **Positivas**
