@@ -40,12 +40,26 @@ Sub-decisão **resolvida em 02/12/2026** (ver [ADR 0004](0004-api-no-mesmo-domin
 topologia de URLs):
 
 - **Postgres: Neon** — Postgres serverless com pooling nativo (compatível com funções
-  serverless), *branching* para testar migrações sem tocar na produção, região `sao-east`
-  (residência de dados próxima, requisito de LGPD), plano gratuito suficiente para a campanha
-  e exportação trivial via `pg_dump`. Sem SDK proprietário: acesso por `DATABASE_URL` padrão.
+  serverless), *branching* para testar migrações sem tocar na produção, região
+  **`aws-sa-east-1`** (São Paulo — residência de dados no Brasil, requisito de LGPD), plano
+  gratuito suficiente para a campanha e exportação trivial via `pg_dump`. Sem SDK
+  proprietário: acesso por `DATABASE_URL` padrão.
 - **E-mail transacional: Resend** — API simples, plano gratuito e entrega por SMTP/API.
   O envio fica encapsulado atrás de um adaptador próprio, para que Postmark ou SES possam
   entrar sem tocar nas regras de negócio.
+
+Sub-decisão **resolvida em 02/12/2026** — alinhamento de região:
+
+- A **função** roda em `gru1` (São Paulo), declarado em `vercel.json` (`"regions": ["gru1"]`).
+  Por padrão a Vercel executa funções em `iad1` (Washington, D.C.), o que obrigaria cada
+  consulta ao banco a cruzar o oceano.
+- O **banco** fica em `aws-sa-east-1` (São Paulo). A região do Neon é **fixada na criação do
+  projeto e não pode ser alterada depois** — por isso a escolha é feita antes de criar o
+  projeto, e não depois.
+- Resultado: função e banco na mesma região (São Paulo), latência de banco sem travessia
+  internacional e dados residindo no Brasil. O front estático continua servido pela CDN
+  global da Vercel, então a escolha da região **não** prejudica o acesso de quem está fora
+  do Brasil — só a API (que é onde há consulta ao banco) deixa de cruzar o oceano.
 
 ## Consequências
 
