@@ -98,7 +98,7 @@ malformada) interrompem o startup com uma mensagem de erro clara.
 | `npm run test:coverage` | suíte com cobertura V8 e threshold de 70%            |
 | `npm run test:e2e`      | E2E + auditoria Axe (requer navegador instalado)     |
 | `npm run check:bundle`  | valida o orçamento gzip do bundle inicial após build |
-| `npm run icons`         | regenera os ícones PNG do PWA                        |
+| `npm run icons`         | regenera os ícones PNG do PWA a partir de `assets/logo/` |
 | `npm run deploy:prepare` | build + orçamento + pacote `release/*.tar.gz` com checksum |
 
 ### Variáveis de ambiente
@@ -318,7 +318,9 @@ quem confirmou presença não fez check-in; cancelar um RSVP não estorna pontos
 ## PWA e offline
 
 - Manifest (pt-BR, standalone) e ícones PNG gerados por `scripts/generate-icons.mjs`
-  (maskable incluído).
+  (maskable incluído), a partir da marca versionada em `assets/logo/flag-fill.svg`
+  (Bootstrap Icons, MIT). O gerador rasteriza o SVG com módulos nativos do Node
+  — sem `sharp`, `canvas` ou `resvg`.
 - Service Worker (Workbox) com precache da casca e runtime cache **somente** para tiles do mapa
   e imagens estáticas.
 - **Respostas autenticadas da API nunca entram no cache do Service Worker** (segurança/LGPD);
