@@ -482,16 +482,20 @@ Sem DSN, o app segue funcionando e apenas registra os erros no console em desenv
 - `CHANGELOG.md` — histórico de versões e das mudanças relevantes.
 - `CONTRIBUTING.md` — como contribuir: ambiente, fluxo de PR, convenções e verificações.
 - `SECURITY.md` — política de segurança e canal privado de reporte de vulnerabilidades.
-- `docs/adr/` — decisões de arquitetura (backend, domínio, publicação sem Docker).
+- `docs/adr/` — decisões de arquitetura (backend na Vercel, domínio canônico, publicação sem
+  Docker e API no mesmo domínio).
 - `LICENSE` — licença MIT.
 
 ## Limitações conhecidas
 
-- Não há backend neste repositório: os mocks vivem em memória e resetam ao recarregar. O
-  **contrato da API está publicado e versionado** em `openapi/openapi.json` (OpenAPI 3.1.0,
-  `info.version: 1.1.0`) e um teste (`src/core/api/openapi.contract.test.ts`) garante que todo
-  endpoint usado pelo front exista no contrato — a implementação do servidor, com banco, e-mail,
-  push e moderação, ainda está pendente (ver `PENDENCIAS.md`, P0-01).
+- **A API existe, mas as regras de negócio ainda não.** O esqueleto está no ar (função única,
+  roteamento interno, health check e schema do banco), e as operações do contrato respondem
+  `501` com o `operationId` até a sprint que as implementa. O front segue em modo mock
+  (`VITE_USE_MOCKS=true`); o corte para a API real é o item B7 da Trilha B do `PENDENCIAS.md`.
+  O **contrato da API está publicado e versionado** em `openapi/openapi.json` (OpenAPI 3.1.0,
+  `info.version: 1.1.0`) e dois testes garantem a coerência: `src/core/api/openapi.contract.test.ts`
+  (todo endpoint usado pelo front existe no contrato) e `server/routes/contract.test.ts`
+  (toda operação do contrato tem rota, e vice-versa).
 - Web Push é simulado no modo mock; o fluxo real depende de chave VAPID e endpoint no backend.
 - Cadastro, recuperação de senha e verificação de e-mail **existem no front** (validação,
   estados de carregamento/erro e integração com o contrato), mas o envio do e-mail depende do
