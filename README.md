@@ -132,6 +132,7 @@ arquivo versionado.
 | Variável         | Obrigatória         | Descrição                                                  |
 | ---------------- | ------------------- | ---------------------------------------------------------- |
 | `DATABASE_URL`   | em produção         | conexão Postgres (Neon) — use o endpoint com *pooling*     |
+| `DATABASE_URL_DIRECT` | não             | conexão Postgres **direta** — usada por `db:migrate` e `db:seed` |
 | `SESSION_SECRET` | em produção         | segredo de assinatura das sessões (mínimo de 32 caracteres) |
 | `RESEND_API_KEY` | para envio de e-mail | chave da API do Resend (e-mail transacional)              |
 | `EMAIL_FROM`     | para envio de e-mail | remetente dos e-mails transacionais                        |
