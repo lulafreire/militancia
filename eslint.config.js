@@ -40,5 +40,10 @@ export default tseslint.config(
     files: ['src/**/*.test.{ts,tsx}', 'src/test/**/*.ts'],
     languageOptions: { globals: { ...globals.browser } },
   },
+  {
+    // Código do servidor (API): roda em Node, não no navegador.
+    files: ['server/**/*.ts', 'api/**/*.ts'],
+    languageOptions: { globals: { ...globals.node } },
+  },
   prettier,
 )

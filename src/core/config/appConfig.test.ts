@@ -64,6 +64,11 @@ describe('parseEnv', () => {
     expect(env.VITE_API_BASE_URL).toBe('http://localhost:8080/api')
   })
 
+  it('aceita a API no mesmo domínio (caminho relativo, ADR 0004)', () => {
+    const env = parseEnv({ VITE_API_BASE_URL: '/api' })
+    expect(env.VITE_API_BASE_URL).toBe('/api')
+  })
+
   it('trata variáveis vazias como ausentes', () => {
     const env = parseEnv({
       VITE_USE_MOCKS: '',

@@ -865,15 +865,29 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 (`openapi/openapi.json` v1.1.0) é a fonte da verdade e o teste
 `src/core/api/openapi.contract.test.ts` impede divergência.
 
-| # | Entrega | Escopo | Depende de |
-| - | ------- | ------ | ---------- |
-| B1 | Escolha do provedor | Postgres gerenciado (Neon/Supabase) e e-mail transacional, com critério de residência de dados (LGPD) | ADR 0001 |
-| B2 | API base + banco | schema de `members`, `posts`, `events`, `rsvps`, `audit_log`; endpoints do contrato; seeds das contas demo; migrações versionadas | B1 |
-| B3 | Sessão real | refresh token em cookie `httpOnly` + rotação, mantendo o interceptor `401` do front (`src/core/services/tokenRefresh.ts`) | B2 |
-| B4 | Regras de negócio no servidor | replicar engajamento (`engagementCalculator`), teto diário, no-show e mascaramento do mapa (`locationPrivacy.ts`) | B2 |
-| B5 | Cadastro, recuperação de senha, e-mail e rate limiting | provedor de e-mail transacional | B3, B4 |
-| B6 | Autorização e auditoria | papéis → `403`; log de ações administrativas | B2, B3 |
-| B7 | Chave de API real | `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL`; suíte rodando contra a API | B3–B6 |
+| # | Entrega | Escopo | Depende de | Status |
+| - | ------- | ------ | ---------- | ------ |
+| B0 | Esqueleto da API | função única (`api/index.ts`) + `server/` com roteamento interno; tabela de rotas 1:1 com o contrato; `GET /api/health`; env do servidor com validação | ADR 0004 | ✅ |
+| B1 | Escolha do provedor | Postgres gerenciado (Neon) e e-mail transacional (Resend), com critério de residência de dados (LGPD) | ADR 0001 | ✅ |
+| B2 | API base + banco | schema de `members`, `posts`, `events`, `rsvps`, `audit_log`; endpoints do contrato; seeds das contas demo; migrações versionadas | B1 | em andamento |
+| B3 | Sessão real | refresh token em cookie `httpOnly` + rotação, mantendo o interceptor `401` do front (`src/core/services/tokenRefresh.ts`) | B2 | pendente |
+| B4 | Regras de negócio no servidor | replicar engajamento (`engagementCalculator`), teto diário, no-show e mascaramento do mapa (`locationPrivacy.ts`) | B2 | pendente |
+| B5 | Cadastro, recuperação de senha, e-mail e rate limiting | provedor de e-mail transacional | B3, B4 | pendente |
+| B6 | Autorização e auditoria | papéis → `403`; log de ações administrativas | B2, B3 | pendente |
+| B7 | Chave de API real | `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL`; suíte rodando contra a API | B3–B6 | pendente |
+
+**Estado da trilha:**
+
+- **B0 entregue** — a API sobe como uma única função serverless e atende o contrato inteiro
+  por roteamento interno. As operações ainda não implementadas respondem `501` com o
+  `operationId`, o que torna o progresso visível e testável a cada sprint.
+- **Schema inicial pronto** — `db/migrations/001_init.sql` (19 tabelas + `schema_migrations`,
+  índices, *constraints* e *triggers* de `updated_at`) está escrito e revisado; falta o
+  runner de migrações, a camada `pg` e o *seed*.
+- **Dependências externas pendentes** — as contas do **Neon** (região `sao-east`) e do
+  **Resend** ainda precisam ser criadas, e as variáveis `DATABASE_URL`, `RESEND_API_KEY`,
+  `SESSION_SECRET` e `EMAIL_FROM` precisam ser configuradas na Vercel antes de qualquer uso
+  em produção.
 
 ### Trilha C — Operação (P1/P2)
 

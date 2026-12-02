@@ -19,3 +19,4 @@ consequências e alternativas descartadas.
 | [0001](0001-backend-na-vercel-com-postgres.md) | Backend na Vercel com Postgres gerenciado       | Aceita | 29/11/2026 |
 | [0002](0002-dominio-canonico-lulafreire.md)    | Domínio canônico `militancia.lulafreire.com.br` | Aceita | 29/11/2026 |
 | [0003](0003-deploy-sem-docker.md)              | Publicação sem Docker                           | Aceita | 28/11/2026 |
+| [0004](0004-api-no-mesmo-dominio.md)           | API no mesmo domínio (same-origin `/api`)       | Aceita | 02/12/2026 |

@@ -106,7 +106,7 @@ malformada) interrompem o startup com uma mensagem de erro clara.
 | Variável                | Padrão                        | Descrição                                         |
 | ----------------------- | ----------------------------- | ------------------------------------------------- |
 | `VITE_USE_MOCKS`        | mocks quando não há API       | `true`/`false` em dev/produção; testes usam mocks |
-| `VITE_API_BASE_URL`     | `http://localhost:8080/api`   | URL absoluta da API real                          |
+| `VITE_API_BASE_URL`     | `http://localhost:8080/api`   | URL da API real: absoluta em dev, `/api` em produção (mesmo domínio) |
 | `VITE_PARTY_NAME`       | Partido da Militância Popular | nome exibido no app                               |
 | `VITE_TILE_PROVIDER`    | `osm`                         | `osm` (sem chave) ou `maptiler`                   |
 | `VITE_MAPTILER_KEY`     | —                             | chave pública do MapTiler (opcional)              |
@@ -120,6 +120,22 @@ malformada) interrompem o startup com uma mensagem de erro clara.
 > `$env:VITE_USE_MOCKS='true'; npm run build`. Para desligar: `$env:VITE_USE_MOCKS='false'`.
 > Se o preview mostrar uma versão antiga, faça um hard refresh (Ctrl+Shift+R) para o
 > Service Worker buscar os novos arquivos.
+
+O arquivo `.env.example` documenta todas as variáveis (front e servidor).
+
+### Variáveis de ambiente do servidor (API)
+
+A API lê variáveis **sem** o prefixo `VITE_` — elas nunca são embutidas no bundle do
+navegador. Configure-as no ambiente da Vercel (Production/Preview/Development), nunca em
+arquivo versionado.
+
+| Variável         | Obrigatória         | Descrição                                                  |
+| ---------------- | ------------------- | ---------------------------------------------------------- |
+| `DATABASE_URL`   | em produção         | conexão Postgres (Neon) — use o endpoint com *pooling*     |
+| `SESSION_SECRET` | em produção         | segredo de assinatura das sessões (mínimo de 32 caracteres) |
+| `RESEND_API_KEY` | para envio de e-mail | chave da API do Resend (e-mail transacional)              |
+| `EMAIL_FROM`     | para envio de e-mail | remetente dos e-mails transacionais                        |
+| `LOG_LEVEL`      | não                 | `debug` \| `info` \| `warn` \| `error`                     |
 
 ## Arquitetura (feature-first)
 
@@ -159,6 +175,12 @@ src/
     db.ts        "banco" em memória (login, posts, eventos, RSVP, admin)
     loadMockDb.ts  carregamento sob demanda do banco de mocks
   test/setup.ts
+api/
+  index.ts              única função serverless da API (entry point na Vercel)
+server/                 código do servidor — fica fora de `api/`, conforme a doc da Vercel
+  app.ts                handler HTTP (resolve caminho, corpo, erros e log)
+  lib/                  types, http (respostas do contrato), router, env, logger
+  routes/               tabela de rotas do contrato OpenAPI + health
 openapi/openapi.json         contrato OpenAPI 3.1 da API (versionado)
 e2e/map-flow.spec.ts         fluxos críticos (login, mapa, feed e RSVP público)
 e2e/accessibility.spec.ts    auditorias Axe das rotas principais e do menu móvel
@@ -167,6 +189,27 @@ deploy/nginx.conf             nginx para servidor próprio (SPA + cabeçalhos de
 
 Cada feature expõe `services/` (acesso a dados, com branch `useMocks`), `hooks/` (queries e
 mutations) e a página/componentes. Serviços não são importados diretamente pela UI.
+
+## API (backend)
+
+A API roda como **uma única função serverless** na Vercel, no mesmo domínio do front
+(`https://militancia.lulafreire.com.br/api/...`), com Postgres gerenciado (Neon) e e-mail
+transacional (Resend). Ver `docs/adr/0001-backend-na-vercel-com-postgres.md` e
+`docs/adr/0004-api-no-mesmo-dominio.md`.
+
+- **Roteamento interno:** o contrato `openapi/openapi.json` (41 caminhos, 50 operações) é
+  servido por um único handler (`server/app.ts`), que resolve caminho, método, corpo e
+  erros. O `vercel.json` reescreve `/api/*` para essa função **antes** do rewrite da SPA.
+- **Uma função, não 41:** o plano Hobby da Vercel limita a 12 funções por deploy.
+- **Módulos fora de `api/`:** o entry point (`api/index.ts`) importa `server/`, conforme a
+  documentação da Vercel ("keep shared utilities outside `api/`").
+- **Contrato como fonte da verdade:** `server/routes/contract.test.ts` garante a
+  correspondência 1:1 entre o OpenAPI e a tabela de rotas — nenhuma operação sem rota e
+  nenhuma rota sem operação.
+- **Estado atual:** as operações ainda não implementadas respondem `501` com o `operationId`
+  do contrato. `GET /api/health` é operacional e informa versão e configuração do banco.
+- **Sem CORS:** a API é same-origin, então o cookie de sessão pode ser `httpOnly` +
+  `SameSite=Lax` + `Secure` e o front usa `VITE_API_BASE_URL=/api`.
 
 ## Funcionalidades
 

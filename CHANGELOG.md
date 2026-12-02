@@ -9,23 +9,59 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Esqueleto da API (Trilha B, B0):** a API passa a existir como código. Uma **única função
+  serverless** (`api/index.ts`, export `fetch` da Web Platform) atende o contrato inteiro por
+  roteamento interno — o plano Hobby da Vercel limita a 12 funções por deploy e o contrato tem
+  41 caminhos. Os módulos compartilhados ficam em `server/` (fora de `api/`, conforme a
+  documentação da Vercel): `server/app.ts` (handler), `server/lib/` (tipos, respostas, roteador,
+  ambiente, logger) e `server/routes/` (tabela de rotas + health check).
+- **Roteamento interno completo:** as 50 operações do contrato OpenAPI estão registradas com o
+  `operationId` correspondente. Operações ainda não implementadas respondem `501` com o
+  `operationId`, o que torna o progresso visível e testável a cada sprint.
+- **`GET /api/health`:** endpoint operacional (fora do contrato) que informa versão da API,
+  ambiente e se o banco está configurado.
+- **Testes do servidor:** `router`, `http`, `env`, `logger`, handler e um teste de contrato que
+  garante a correspondência **1:1** entre `openapi/openapi.json` e a tabela de rotas — nenhuma
+  operação sem rota e nenhuma rota sem operação.
+- **Variáveis de ambiente do servidor** com validação por Zod (`DATABASE_URL`, `RESEND_API_KEY`,
+  `SESSION_SECRET`, `EMAIL_FROM`, `LOG_LEVEL`): `DATABASE_URL` e `SESSION_SECRET` são obrigatórias
+  em produção. Documentadas no novo `.env.example`.
+- **Schema inicial do Postgres** em `db/migrations/001_init.sql`: 19 tabelas + `schema_migrations`,
+  índices, *constraints* e *triggers* de `updated_at`, com rollback comentado na ordem inversa.
+- **`operationId` em todas as 50 operações** de `openapi/openapi.json`, permitindo gerar
+  clientes e testes a partir do contrato.
 - **Governança do repositório:** `SECURITY.md` (canal privado de reporte de vulnerabilidades —
   GitHub Private Vulnerability Reporting habilitado no repositório), `CONTRIBUTING.md`
   (ambiente, fluxo de PR, convenções e verificações), `.github/PULL_REQUEST_TEMPLATE.md`,
   templates de issue (`bug`, `funcionalidade` e links) e `.github/CODEOWNERS`.
-- **ADRs** em `docs/adr/`: 0001 backend na Vercel com Postgres gerenciado, 0002 domínio canônico
-  `militancia.lulafreire.com.br` e 0003 publicação sem Docker.
+- **ADRs** em `docs/adr/`: 0001 backend na Vercel com Postgres gerenciado (Neon) e e-mail
+  transacional (Resend), 0002 domínio canônico `militancia.lulafreire.com.br`, 0003 publicação
+  sem Docker e 0004 API no mesmo domínio (same-origin).
 
 ### Alterado
 
 - `PENDENCIAS.md` — roadmap reescrito como **mapa de 4 trilhas** (A go-live, B backend P0,
-  C operação, D governança), com responsáveis, critérios de saída e dependências.
+  C operação, D governança), com responsáveis, critérios de saída e dependências. A Trilha B
+  ganhou o item **B0 (esqueleto da API)**, concluído.
 - **Trilha A (go-live) — diagnóstico e ajustes na Vercel:** o domínio canônico
   `militancia.lulafreire.com.br` foi adicionado ao projeto, as variáveis `VITE_*` foram
   configuradas por ambiente e o runtime do projeto foi fixado em Node 22.x (igual ao CI). O
   `PENDENCIAS.md` e o `README.md` registram o diagnóstico, a URL real do projeto
   (`militancia-kappa.vercel.app` — o nome `militancia` já estava ocupado por outra conta) e os
   registros DNS que faltam no provedor atual do apex.
+- **Topologia da API:** a API responde no **mesmo domínio** do front, sob o prefixo `/api`
+  (ADR 0004). Isso dispensa CORS e permite cookie de sessão `httpOnly` + `SameSite=Lax` +
+  `Secure`.
+- `vercel.json` — a API ganhou um rewrite (`/api/:path*` → `/api`) **antes** do rewrite da SPA;
+  sem ele, `/api/members` cairia no catch-all da SPA e devolveria `index.html`.
+- **Front:** `VITE_API_BASE_URL` aceita agora um caminho relativo (`/api`) além de URL absoluta,
+  que é o formato usado em produção.
+- **TypeScript:** novo projeto `tsconfig.server.json` (referenciado por `tsconfig.json`) com
+  `types: ["node"]`, para typecheckar `server/` e `api/` sem as libs do navegador.
+- **ESLint e Vitest:** `server/**` e `api/**` entram no typecheck, no lint (globals de Node) e
+  na cobertura; os testes do servidor rodam no ambiente `node` via
+  `// @vitest-environment node`.
+- `README.md` — nova seção "API (backend)", tabela de variáveis do servidor e `.env.example`.
 
 ## [0.2.1] - 2026-11-29
 

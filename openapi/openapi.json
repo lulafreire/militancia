@@ -30,6 +30,7 @@
   "paths": {
     "/auth/login": {
       "post": {
+        "operationId": "login",
         "tags": ["auth"],
         "summary": "Autentica o militante e inicia a sessão.",
         "security": [],
@@ -60,6 +61,7 @@
     },
     "/auth/logout": {
       "post": {
+        "operationId": "logout",
         "tags": ["auth"],
         "summary": "Encerra a sessão e invalida o refresh token.",
         "security": [{ "bearerAuth": [] }, { "refreshCookie": [] }],
@@ -71,6 +73,7 @@
     },
     "/auth/refresh": {
       "post": {
+        "operationId": "refreshSession",
         "tags": ["auth"],
         "summary": "Renova o access token a partir do cookie de refresh.",
         "security": [{ "refreshCookie": [] }],
@@ -88,6 +91,7 @@
     },
     "/auth/me": {
       "get": {
+        "operationId": "getCurrentMember",
         "tags": ["auth"],
         "summary": "Revalida a sessão e devolve o militante logado.",
         "responses": {
@@ -103,6 +107,7 @@
     },
     "/auth/register": {
       "post": {
+        "operationId": "register",
         "tags": ["auth"],
         "summary": "Cadastra um novo militante.",
         "security": [],
@@ -128,6 +133,7 @@
     },
     "/auth/password-reset": {
       "post": {
+        "operationId": "requestPasswordReset",
         "tags": ["auth"],
         "summary": "Solicita a recuperação de senha.",
         "security": [],
@@ -147,6 +153,7 @@
     },
     "/auth/password-reset/confirm": {
       "post": {
+        "operationId": "confirmPasswordReset",
         "tags": ["auth"],
         "summary": "Define a nova senha a partir do token de recuperação.",
         "security": [],
@@ -167,6 +174,7 @@
     },
     "/auth/verify-email": {
       "post": {
+        "operationId": "verifyEmail",
         "tags": ["auth"],
         "summary": "Confirma o e-mail do cadastro.",
         "security": [],
@@ -184,6 +192,7 @@
     },
     "/members": {
       "get": {
+        "operationId": "listMembers",
         "tags": ["members"],
         "summary": "Lista o diretório paginado de militantes com projeção pública resumida.",
         "parameters": [
@@ -233,6 +242,7 @@
     },
     "/members/map": {
       "get": {
+        "operationId": "getMapMembers",
         "tags": ["members"],
         "summary": "Lista membros para o mapa, já com o mascaramento de privacidade aplicado.",
         "parameters": [
@@ -270,6 +280,7 @@
     },
     "/members/{memberId}": {
       "get": {
+        "operationId": "getMember",
         "tags": ["members"],
         "summary": "Detalhe público de um militante.",
         "description": "Projeção pública (sem e-mail, onboarding ou coordenadas exatas).",
@@ -295,6 +306,7 @@
     },
     "/members/me": {
       "put": {
+        "operationId": "updateMyProfile",
         "tags": ["members"],
         "summary": "Atualiza o perfil/onboarding do militante logado.",
         "requestBody": {
@@ -315,6 +327,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMyAccount",
         "tags": ["members"],
         "summary": "Exclui a conta e os dados pessoais do titular (LGPD).",
         "description": "O backend deve anonimizar o conteúdo publicado e revogar sessões e assinaturas push.",
@@ -326,6 +339,7 @@
     },
     "/members/me/engagement": {
       "get": {
+        "operationId": "getMyEngagement",
         "tags": ["members"],
         "summary": "Histórico de engajamento do militante logado.",
         "responses": {
@@ -346,6 +360,7 @@
     },
     "/members/me/avatar": {
       "post": {
+        "operationId": "uploadMyAvatar",
         "tags": ["members", "media"],
         "summary": "Envia (ou troca) a foto de perfil do militante logado.",
         "requestBody": {
@@ -367,6 +382,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteMyAvatar",
         "tags": ["members"],
         "summary": "Remove a foto de perfil do militante logado.",
         "responses": {
@@ -382,6 +398,7 @@
     },
     "/members/me/password": {
       "post": {
+        "operationId": "changeMyPassword",
         "tags": ["members"],
         "summary": "Troca a senha do militante logado.",
         "requestBody": {
@@ -399,6 +416,7 @@
     },
     "/members/me/export": {
       "get": {
+        "operationId": "exportMyData",
         "tags": ["members"],
         "summary": "Exporta os dados pessoais do titular (portabilidade LGPD).",
         "responses": {
@@ -414,6 +432,7 @@
     },
     "/members/me/notification-preferences": {
       "get": {
+        "operationId": "getNotificationPreferences",
         "tags": ["members"],
         "summary": "Lê as preferências de notificação do militante logado.",
         "responses": {
@@ -429,6 +448,7 @@
         }
       },
       "put": {
+        "operationId": "updateNotificationPreferences",
         "tags": ["members"],
         "summary": "Atualiza as preferências de notificação do militante logado.",
         "requestBody": {
@@ -455,6 +475,7 @@
     },
     "/media": {
       "post": {
+        "operationId": "uploadMedia",
         "tags": ["media"],
         "summary": "Envia uma imagem e devolve a URL pública.",
         "requestBody": {
@@ -479,6 +500,7 @@
     },
     "/geocode/search": {
       "get": {
+        "operationId": "searchGeocode",
         "tags": ["geocode"],
         "summary": "Busca endereços por uma consulta explícita.",
         "description": "O backend deve aplicar cache compartilhado, rate limit, User-Agent do provedor e a política de uso. O browser não consulta provedores externos diretamente.",
@@ -517,6 +539,7 @@
     },
     "/posts": {
       "get": {
+        "operationId": "listPosts",
         "tags": ["posts"],
         "summary": "Lista o feed de publicações (paginado).",
         "parameters": [
@@ -546,6 +569,7 @@
         }
       },
       "post": {
+        "operationId": "createPost",
         "tags": ["posts"],
         "summary": "Cria uma publicação (texto, fotos ou ambos).",
         "requestBody": {
@@ -568,6 +592,7 @@
     },
     "/posts/{postId}": {
       "put": {
+        "operationId": "updatePost",
         "tags": ["posts"],
         "summary": "Edita uma publicação (apenas o autor).",
         "parameters": [
@@ -598,6 +623,7 @@
         }
       },
       "delete": {
+        "operationId": "deletePost",
         "tags": ["posts"],
         "summary": "Exclui uma publicação (apenas o autor).",
         "description": "Remoção lógica: o conteúdo sai do feed, mas permanece disponível para a moderação.",
@@ -619,6 +645,7 @@
     },
     "/posts/{postId}/likes": {
       "post": {
+        "operationId": "likePost",
         "tags": ["posts"],
         "summary": "Curti ou descurti uma publicação (idempotente).",
         "parameters": [
@@ -643,6 +670,7 @@
     },
     "/posts/{postId}/comments": {
       "post": {
+        "operationId": "createComment",
         "tags": ["posts"],
         "summary": "Comenta uma publicação.",
         "parameters": [
@@ -674,6 +702,7 @@
     },
     "/posts/{postId}/reports": {
       "post": {
+        "operationId": "reportPost",
         "tags": ["posts"],
         "summary": "Registra uma denúncia sobre a publicação.",
         "description": "A denúncia entra na fila de moderação e incrementa o contador de denúncias do post.",
@@ -706,6 +735,7 @@
     },
     "/events": {
       "get": {
+        "operationId": "listEvents",
         "tags": ["events"],
         "summary": "Lista os eventos com filtros e paginação.",
         "parameters": [
@@ -759,6 +789,7 @@
         }
       },
       "post": {
+        "operationId": "createEvent",
         "tags": ["events"],
         "summary": "Cria um evento (organização/admin).",
         "requestBody": {
@@ -782,6 +813,7 @@
     },
     "/events/{eventId}": {
       "get": {
+        "operationId": "getEvent",
         "tags": ["events"],
         "summary": "Detalhe de um evento.",
         "parameters": [
@@ -804,6 +836,7 @@
         }
       },
       "put": {
+        "operationId": "updateEvent",
         "tags": ["events"],
         "summary": "Atualiza um evento (organização/admin).",
         "parameters": [
@@ -836,6 +869,7 @@
     },
     "/events/{eventId}/cancellation": {
       "post": {
+        "operationId": "cancelEvent",
         "tags": ["events"],
         "summary": "Cancela um evento (organização/admin).",
         "description": "O cancelamento é irreversível para os participantes e fica registrado na auditoria.",
@@ -862,6 +896,7 @@
     },
     "/events/{eventId}/attendees": {
       "get": {
+        "operationId": "listEventAttendees",
         "tags": ["events"],
         "summary": "Lista os inscritos do evento (organização/admin).",
         "parameters": [
@@ -892,6 +927,7 @@
     },
     "/events/{eventId}/rsvps": {
       "post": {
+        "operationId": "createRsvp",
         "tags": ["events"],
         "summary": "Confirma a presença do militante logado de forma idempotente.",
         "description": "A confirmação não duplica pontos em novas tentativas. A capacidade deve ser garantida de forma atômica.",
@@ -916,6 +952,7 @@
         }
       },
       "delete": {
+        "operationId": "deleteRsvp",
         "tags": ["events"],
         "summary": "Cancela a presença do militante logado de forma idempotente.",
         "description": "O cancelamento preserva o histórico e não estorna os pontos já concedidos.",
@@ -941,6 +978,7 @@
     },
     "/events/{eventId}/check-ins": {
       "post": {
+        "operationId": "checkInEvent",
         "tags": ["events"],
         "summary": "Registra o check-in do militante logado.",
         "description": "Exige RSVP confirmado e que o instante atual esteja na janela do evento (de 1h antes do início até o fim). O corpo pode trazer o `code` lido do QR code do evento.",
@@ -974,6 +1012,7 @@
     },
     "/public/events/{publicToken}": {
       "get": {
+        "operationId": "getPublicEvent",
         "tags": ["public"],
         "summary": "Dados públicos do evento para o link compartilhado.",
         "security": [],
@@ -998,6 +1037,7 @@
     },
     "/public/events/{publicToken}/rsvps": {
       "post": {
+        "operationId": "createPublicRsvp",
         "tags": ["public"],
         "summary": "Confirma presença pelo link público, sem login.",
         "security": [],
@@ -1032,6 +1072,7 @@
     },
     "/admin/summary": {
       "get": {
+        "operationId": "getAdminSummary",
         "tags": ["admin"],
         "summary": "Resumo do painel administrativo.",
         "description": "Exige papel `admin`; o backend deve responder 403 para demais papéis.",
@@ -1049,6 +1090,7 @@
     },
     "/admin/members": {
       "get": {
+        "operationId": "listAdminMembers",
         "tags": ["admin"],
         "summary": "Lista paginada de militantes para gestão de papéis.",
         "parameters": [
@@ -1093,6 +1135,7 @@
     },
     "/admin/members/{memberId}/role": {
       "patch": {
+        "operationId": "updateMemberRole",
         "tags": ["admin"],
         "summary": "Altera o papel de um militante.",
         "description": "Alteração sensível: o backend deve registrar a ação na auditoria.",
@@ -1126,6 +1169,7 @@
     },
     "/admin/reports": {
       "get": {
+        "operationId": "listReports",
         "tags": ["admin"],
         "summary": "Lista as denúncias de conteúdo.",
         "responses": {
@@ -1147,6 +1191,7 @@
     },
     "/admin/reports/{reportId}": {
       "patch": {
+        "operationId": "updateReport",
         "tags": ["admin"],
         "summary": "Resolve (ou descarta) uma denúncia.",
         "parameters": [
@@ -1179,6 +1224,7 @@
     },
     "/admin/posts/{postId}/moderation": {
       "post": {
+        "operationId": "moderatePost",
         "tags": ["admin"],
         "summary": "Remove ou restaura uma publicação.",
         "parameters": [
@@ -1206,6 +1252,7 @@
     },
     "/admin/metrics": {
       "get": {
+        "operationId": "getAdminMetrics",
         "tags": ["admin"],
         "summary": "Métricas temporais do painel (RSVP, crescimento e publicações por dia).",
         "parameters": [
@@ -1237,6 +1284,7 @@
     },
     "/admin/audit": {
       "get": {
+        "operationId": "listAuditEntries",
         "tags": ["admin"],
         "summary": "Registro de auditoria das ações administrativas.",
         "responses": {
@@ -1258,6 +1306,7 @@
     },
     "/push/subscriptions": {
       "post": {
+        "operationId": "subscribePush",
         "tags": ["push"],
         "summary": "Registra a assinatura de Web Push do usuário.",
         "requestBody": {
@@ -1274,6 +1323,7 @@
         }
       },
       "delete": {
+        "operationId": "unsubscribePush",
         "tags": ["push"],
         "summary": "Remove a assinatura de Web Push do usuário.",
         "requestBody": {

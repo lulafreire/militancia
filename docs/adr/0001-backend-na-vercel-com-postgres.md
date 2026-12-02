@@ -36,9 +36,16 @@ Decisões já fixadas:
   permanece como modo de demonstração e de desenvolvimento offline.
 - **Migrações versionadas** no repositório, aplicadas no deploy (sem alteração manual de schema).
 
-Sub-decisão **ainda pendente**: o provedor concreto do Postgres (Neon vs Supabase vs
-outro) e o provedor de e-mail transacional (Resend, Postmark, SES). A escolha deve levar em
-conta **residência de dados** (LGPD), custo no plano gratuito e facilidade de exportação.
+Sub-decisão **resolvida em 02/12/2026** (ver [ADR 0004](0004-api-no-mesmo-dominio.md) para a
+topologia de URLs):
+
+- **Postgres: Neon** — Postgres serverless com pooling nativo (compatível com funções
+  serverless), *branching* para testar migrações sem tocar na produção, região `sao-east`
+  (residência de dados próxima, requisito de LGPD), plano gratuito suficiente para a campanha
+  e exportação trivial via `pg_dump`. Sem SDK proprietário: acesso por `DATABASE_URL` padrão.
+- **E-mail transacional: Resend** — API simples, plano gratuito e entrega por SMTP/API.
+  O envio fica encapsulado atrás de um adaptador próprio, para que Postmark ou SES possam
+  entrar sem tocar nas regras de negócio.
 
 ## Consequências
 
@@ -49,19 +56,25 @@ conta **residência de dados** (LGPD), custo no plano gratuito e facilidade de e
 - Um único repositório, um único pipeline e um único lugar onde a release é publicada.
 - Custo inicial próximo de zero nos planos gratuitos, com limite claro de uso.
 - Sem Docker, respeitando a restrição do titular.
+- **Sem CORS**: a API responde no mesmo domínio do front (ver
+  [ADR 0004](0004-api-no-mesmo-dominio.md)), então o cookie de sessão `httpOnly` funciona com
+  `SameSite=Lax` e não existe configuração de `Access-Control-Allow-Credentials`.
 
 **Negativas / riscos**
 
 - _Cold start_ das funções: endpoints de baixa latência (feed, mapa) podem sentir os
   primeiros milissegundos; a mitigação é manter as funções leves e o cache no Postgres.
 - **Cota do plano gratuito**: funções, bandwidth e tempo de execução têm limite; um pico
-  de uso (campanha, evento) pode exigir plano pago.
-- **Dependência de um único fornecedor**: a API fica presa ao modelo de execução da Vercel.
+  de uso (campanha, evento) pode exigir plano pago. O plano Hobby da Vercel limita também o
+  **número de funções** (12 por deploy) — por isso a API será **uma única função catch-all**
+  com roteamento interno, não uma função por rota.
+- **Dependência de um único fornecedor**: a API fica presa ao modelo de execução da Vercel e,
+  para o banco, à Neon. O acesso por `DATABASE_URL` e o SQL padrão mantêm a porta de saída
+  aberta (custo de migração: revisar as funções da Vercel).
 - Migração para outra hospedagem exigiria reescrever a camada de invocação (o restante do
   código HTTP é portável).
 - Sessão: o fluxo atual usa token em memória no cliente; a API deverá emitir cookie
-  `httpOnly` + refresh rotativo, o que exige CORS com `credentials` entre o domínio
-  canônico e o domínio da API.
+  `httpOnly` + refresh rotativo.
 
 **Mitigações**
 
