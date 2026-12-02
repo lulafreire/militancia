@@ -7,6 +7,12 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.3.0] - 2026-12-02
+
+Release de **fundação do backend**: a API passa a existir como código, publicada na Vercel no
+mesmo domínio do front, com o schema do Postgres pronto. As regras de negócio ainda não —
+as operações do contrato respondem `501` até a sprint que as implementa.
+
 ### Adicionado
 
 - **Esqueleto da API (Trilha B, B0):** a API passa a existir como código. Uma **única função
