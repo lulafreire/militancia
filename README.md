@@ -99,6 +99,8 @@ malformada) interrompem o startup com uma mensagem de erro clara.
 | `npm run test:e2e`      | E2E + auditoria Axe (requer navegador instalado)     |
 | `npm run check:bundle`  | valida o orçamento gzip do bundle inicial após build |
 | `npm run icons`         | regenera os ícones PNG do PWA a partir de `assets/logo/` |
+| `npm run db:migrate`    | aplica as migrações do Postgres (`--dry-run`, `--status`) |
+| `npm run db:seed`       | carrega a base de demonstração no Postgres              |
 | `npm run deploy:prepare` | build + orçamento + pacote `release/*.tar.gz` com checksum |
 
 ### Variáveis de ambiente
@@ -132,6 +134,7 @@ arquivo versionado.
 | Variável         | Obrigatória         | Descrição                                                  |
 | ---------------- | ------------------- | ---------------------------------------------------------- |
 | `DATABASE_URL`   | em produção         | conexão Postgres (Neon) — use o endpoint com *pooling*     |
+| `DATABASE_URL_DIRECT` | não             | conexão Postgres **direta** — usada por `db:migrate` e `db:seed` |
 | `SESSION_SECRET` | em produção         | segredo de assinatura das sessões (mínimo de 32 caracteres) |
 | `RESEND_API_KEY` | para envio de e-mail | chave da API do Resend (e-mail transacional)              |
 | `EMAIL_FROM`     | para envio de e-mail | remetente dos e-mails transacionais                        |
@@ -179,11 +182,14 @@ api/
   index.ts              única função serverless da API (entry point na Vercel)
 server/                 código do servidor — fica fora de `api/`, conforme a doc da Vercel
   app.ts                handler HTTP (resolve caminho, corpo, erros e log)
-  lib/                  types, http (respostas do contrato), router, env, logger
+  lib/                  types, http (respostas do contrato), router, env, logger, db
   routes/               tabela de rotas do contrato OpenAPI + health
 tests/                  testes que precisam ficar fora de `api/` (a Vercel transforma
                         todo arquivo em `api/` numa função serverless)
 db/migrations/          migrações versionadas do Postgres
+scripts/                ferramentas do repositório: ícones, migrações e seed
+  migrate.mjs           runner das migrações (idempotente, detecta drift)
+  seed.ts               seed da base de demonstração
 openapi/openapi.json         contrato OpenAPI 3.1 da API (versionado)
 e2e/map-flow.spec.ts         fluxos críticos (login, mapa, feed e RSVP público)
 e2e/accessibility.spec.ts    auditorias Axe das rotas principais e do menu móvel
@@ -210,13 +216,35 @@ transacional (Resend). Ver `docs/adr/0001-backend-na-vercel-com-postgres.md` e
   correspondência 1:1 entre o OpenAPI e a tabela de rotas — nenhuma operação sem rota e
   nenhuma rota sem operação.
 - **Estado atual:** as operações ainda não implementadas respondem `501` com o `operationId`
-  do contrato. `GET /api/health` é operacional e informa versão, ambiente, se o banco está
-  configurado e como a plataforma entregou o caminho (`url` × `path`).
+  do contrato. `GET /api/health` é operacional e informa versão, ambiente, **se o banco
+  responde** e como a plataforma entregou o caminho (`url` × `path`).
 - **Sem CORS:** a API é same-origin, então o cookie de sessão pode ser `httpOnly` +
   `SameSite=Lax` + `Secure` e o front usa `VITE_API_BASE_URL=/api`.
 - **Schema do banco:** `db/migrations/001_init.sql` (19 tabelas + `schema_migrations`,
-  índices, *constraints* e *triggers*) — a migração é aplicada por um runner com
-  controle de versão.
+  índices, *constraints* e *triggers*).
+
+### Banco de dados (migrações e seed)
+
+```bash
+# 1. variáveis de ambiente
+DATABASE_URL=...          # endpoint com pooling (runtime)
+DATABASE_URL_DIRECT=...   # endpoint direto (migrações e seed)
+
+# 2. aplicar o schema (idempotente; registra a versão em schema_migrations)
+npm run db:migrate
+
+# 3. conferir o estado do banco
+npm run db:migrate -- --status
+
+# 4. carregar a base de demonstração (a mesma dos mocks)
+npm run db:seed
+```
+
+- O runner é **idempotente** e grava o SHA-256 de cada arquivo aplicado: se uma migração já
+  aplicada for editada, ele acusa *drift* e exige uma nova migração (`--force` reaplica).
+- Migrações e seed usam a conexão **direta**: o PgBouncer em modo transação (endpoint com
+  *pooling*) não garante sessão contínua.
+- O `seed` é idempotente (`upsert`): pode rodar quantas vezes for preciso, sem duplicar.
 
 ## Funcionalidades
 
