@@ -51,6 +51,14 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   *scanline* com antialiasing — apenas com módulos nativos do Node, **sem** `sharp`, `canvas`
   ou `resvg`. O caminho de atualização de dependências do Dependabot não altera a marca:
   o path é versionado no repositório.
+- **E-mail de contato no apex:** o endereço publicado pelo app (política de privacidade e
+  `appConfig.supportEmail`) passa de `contato@militancia.lulafreire.com.br` para
+  **`contato@lulafreire.com.br`**. O endereço antigo **nunca recebeu e-mail**: o subdomínio
+  `militancia` é um `CNAME` para a Vercel e, pela RFC 1912 §2.5, um `CNAME` não pode
+  coexistir com `MX`. O mesmo endereço é o remetente do Resend (`EMAIL_FROM`) e o domínio
+  verificado no Resend é o apex, com região de envio `sa-east-1`. O `README` documenta os
+  registros DNS de envio (DKIM, SPF e *Return-Path* no subdomínio `send`) e o `MX` de
+  **entrada** que o apex ainda precisa para receber.
 - **Região da API:** a função serverless passa a executar em `gru1` (São Paulo), declarado em
   `vercel.json`. Por padrão a Vercel executa em `iad1` (Washington, D.C.), o que faria cada
   consulta ao banco atravessar o oceano. Com a função e o Neon em São Paulo

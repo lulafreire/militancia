@@ -487,6 +487,48 @@ Domínio canônico adotado: **https://militancia.lulafreire.com.br** (subdomíni
 > `src/core/config/appConfig.ts` e `.env.example`, então o site funciona mesmo sem configurar a
 > variável no painel.
 
+### E-mail transacional (Resend)
+
+O remetente e o endereço de contato do app são **`contato@lulafreire.com.br`** — no **apex**,
+não no subdomínio `militancia.lulafreire.com.br`. O subdomínio é um `CNAME` para a Vercel e,
+pela RFC 1912 §2.5, um `CNAME` não pode coexistir com `MX`: o endereço
+`contato@militancia.lulafreire.com.br` não receberia e-mail algum.
+
+**1. Adicione o domínio no Resend** (*Domains → Add Domain*): nome `lulafreire.com.br` e
+região de envio **`sa-east-1`** (São Paulo). O Resend devolve os registros abaixo — copie os
+valores **exatamente** como aparecem no painel (a chave DKIM é pública por natureza).
+
+**2. Cadastre esses registros no DNS do apex** (`lulafreire.com.br`, nameservers
+`athena/apollo.dns-parking.com` da Hostinger):
+
+| Tipo | Nome | Valor | Prioridade |
+| ---- | ---- | ----- | ---------- |
+| `TXT` | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDrKCtBFRBSWpVTrmWZyb3YPy5EWKirigpWiEu8v+p75UHVpXs1hQQklfRYd+mgViRUyLP4GiYODmdX6olO/ezAMFyK+pBOgOOwe2MlTE9N7rUad5DUtJkB9DWdNZH+dYstu40BZHqa4lEkSIclv9Ik53oeQJ4BleMINXJvXQYtUwIDAQAB` | — |
+| `MX` | `send` | `feedback-smtp.sa-east-1.amazonses.com` | `10` |
+| `TXT` | `send` | `v=spf1 include:amazonses.com ~all` | — |
+| `CNAME` | `rsend` | `send.forge.rmta.net` | — |
+
+> O `MX` e o `SPF` ficam no subdomínio `send` (é o *Return-Path*, que trata bounces) — **não**
+> no apex. Ou seja: o Resend **não** ocupa o `MX` do domínio e não interfere no e-mail de
+> entrada. A verificação costuma concluir em ~15 min; se não concluir em 72 h, use
+> *Restart verification* no painel.
+
+**3. Garanta que o apex recebe e-mail.** Os registros acima resolvem apenas o **envio**. Para
+que `contato@lulafreire.com.br` receba mensagens é preciso:
+
+- um registro `MX` no **apex** `lulafreire.com.br` apontando para o provedor de e-mail
+  (Hostinger Email, Zoho, Google Workspace, ou o servidor de e-mail do host próprio — o
+  `82.180.153.77` hoje **não** escuta na porta 25, então não serve sozinho); e
+- uma caixa postal ou encaminhamento `contato@lulafreire.com.br` nesse provedor.
+
+Sem o passo 3, o endereço existe e o app o publica (política de privacidade), mas nenhuma
+mensagem chega — e a política de privacidade precisa de um canal real (LGPD).
+
+**4. Configure a variável** `EMAIL_FROM=contato@lulafreire.com.br` na Vercel
+(*Settings → Environment Variables*, alvos **Production**, **Preview** e **Development**) e
+`RESEND_API_KEY` com a chave da API. Sem `EMAIL_FROM`, o envio usa o endereço padrão do
+Resend e é rejeitado para domínios não verificados.
+
 ### Preparar o release
 
 ```bash

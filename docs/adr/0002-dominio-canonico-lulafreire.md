@@ -31,7 +31,11 @@ Regras:
 - o valor é o **padrão no código** (`vite.config.ts`, `src/core/config/appConfig.ts`,
   `scripts/prepare-deploy.mjs`, `openapi/openapi.json`, `public/robots.txt`,
   `public/sitemap.xml`), com `VITE_SITE_URL` apenas para sobrescrever em outro ambiente;
-- e-mail de contato: `contato@militancia.lulafreire.com.br`.
+- e-mail de contato: **`contato@lulafreire.com.br`** — no **apex**, e não no subdomínio. Um
+  registro `CNAME` não pode coexistir com `MX` no mesmo nome (a RFC 1912 §2.5 exige que o
+  CNAME seja o único registro), e o subdomínio `militancia` já é CNAME para a Vercel: o
+  endereço `contato@militancia.lulafreire.com.br` não receberia e-mail algum. O apex tem
+  MX próprio e é o domínio verificável no Resend.
 
 O domínio é **provisório**: se houver mudança, o procedimento é o mesmo do ADR 0002 aplicado
 de novo — trocar o valor padrão, publicar release e reinstalar o certificado.
@@ -50,6 +54,9 @@ de novo — trocar o valor padrão, publicar release e reinstalar o certificado.
   brasileiros não permitem e exigem registro `A` com os IPs da Vercel ou `ALIAS`.
 - O certificado TLS é emitido pela Vercel automaticamente; a propagação pode levar de minutos
   a algumas horas.
+- O e-mail de contato fica no **apex**, que precisa de registro `MX` e de SPF/DKIM no provedor
+  de DNS. Sem esses registros, o endereço existe mas não entrega — e o formulário de contato
+  do app (e a política de privacidade, que o publica) ficariam sem canal funcional.
 - Enquanto o subdomínio não estiver propagado, o alias `.vercel.app` do projeto continua sendo a
   URL de fallback. **Atenção:** os domínios `*.vercel.app` são distribuídos por ordem de chegada
   e o nome `militancia` já estava ocupado por outra conta — o projeto real responde em
