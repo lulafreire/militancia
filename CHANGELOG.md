@@ -16,7 +16,9 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   (`checkDatabase`). A URI é normalizada para `sslmode=verify-full`: o
   `pg-connection-string` trata `sslmode=require` como alias de `verify-full` e emite aviso
   de depreciação a cada conexão — escrever o valor explicitamente mantém a **mesma**
-  verificação de certificado e de nome do host, sem o aviso.
+  verificação de certificado e de nome do host, sem o aviso. A normalização ficou em
+  `server/lib/database-url.mjs`, compartilhada entre o runtime e os scripts de linha de
+  comando (que também conectam direto e sofreriam com o mesmo aviso).
 - **Runner de migrações (`npm run db:migrate`):** aplica `db/migrations/*.sql` em ordem,
   dentro de transação, registrando versão e SHA-256 em `schema_migrations`. É idempotente,
   tem `--dry-run`, `--status` e `--force`, e **detecta drift** (uma migração já aplicada
