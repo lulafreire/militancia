@@ -51,6 +51,18 @@ const DEFAULTS = {
   applicationName: 'militancia-api',
 } as const
 
+/**
+ * Tempo limite do *readiness probe* (`GET /api/health`).
+ *
+ * Igual ao `connectionTimeoutMillis` do pool: o probe espera o mesmo tempo que o
+ * próprio pool para desistir de uma conexão. Com 3 s, a **primeira** requisição de
+ * uma instância nova (cold start) dava falso negativo — o handshake TLS e a
+ * ativação do *pooler* do Neon levavam mais que isso, e a resposta era `503`
+ * "timeout" mesmo com o banco saudável. Instâncias já quentes respondem em
+ * milissegundos (3–4 ms medidos em produção).
+ */
+export const HEALTH_CHECK_TIMEOUT_MS = DEFAULTS.connectionTimeoutMillis
+
 /** Cria um pool de conexões com a configuração adequada para serverless. */
 export function createPool(connectionString: string, options: PoolOptions = {}): Pool {
   const config: PoolConfig = {
@@ -94,10 +106,15 @@ export async function closePool(): Promise<void> {
  * A consulta é um `SELECT 1` com limite de tempo: serve tanto para o
  * `/api/health` quanto para o runner de migrações (que aborta antes de tocar
  * o schema se o banco não responder).
+ *
+ * O limite padrão é `HEALTH_CHECK_TIMEOUT_MS` (10 s) — o mesmo do pool: o probe
+ * não desiste antes de o pool desistir. Um banco realmente fora do ar leva 10 s
+ * para ser reportado como indisponível; um banco lento mas vivo é reportado como
+ * indisponível só se passar do limite.
  */
 export async function checkDatabase(
   target: Pool | null = getPool(),
-  timeoutMs = 3_000,
+  timeoutMs: number = HEALTH_CHECK_TIMEOUT_MS,
 ): Promise<DatabaseHealth> {
   if (!target) {
     return { ok: false, error: 'DATABASE_URL não configurada' }
