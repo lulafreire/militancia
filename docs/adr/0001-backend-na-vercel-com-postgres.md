@@ -66,8 +66,8 @@ topologia de URLs):
   primeiros milissegundos; a mitigação é manter as funções leves e o cache no Postgres.
 - **Cota do plano gratuito**: funções, bandwidth e tempo de execução têm limite; um pico
   de uso (campanha, evento) pode exigir plano pago. O plano Hobby da Vercel limita também o
-  **número de funções** (12 por deploy) — por isso a API será **uma única função catch-all**
-  com roteamento interno, não uma função por rota.
+  **número de funções** (12 por deploy) — por isso a API será **uma única função** com
+  roteamento interno, não uma função por rota (ver [ADR 0004](0004-api-no-mesmo-dominio.md)).
 - **Dependência de um único fornecedor**: a API fica presa ao modelo de execução da Vercel e,
   para o banco, à Neon. O acesso por `DATABASE_URL` e o SQL padrão mantêm a porta de saída
   aberta (custo de migração: revisar as funções da Vercel).

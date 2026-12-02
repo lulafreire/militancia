@@ -359,11 +359,13 @@ CREATE TABLE IF NOT EXISTS events (
   -- Recorrência (`EventRecurrence`): { "frequency": "weekly|biweekly|monthly",
   -- "until": "<ISO-8601>" }. Mantida em jsonb por simplicidade do contrato, mas
   -- com `frequency` validado contra os valores do contrato.
+  -- `jsonb_exists()` é usado em vez do operador `?` para não depender do
+  -- placeholder de parâmetros de algum cliente SQL.
   recurrence      jsonb CHECK (
                     recurrence IS NULL
                     OR (
                       jsonb_typeof(recurrence) = 'object'
-                      AND (recurrence ? 'frequency')
+                      AND jsonb_exists(recurrence, 'frequency')
                       AND recurrence->>'frequency' IN ('weekly', 'biweekly', 'monthly')
                     )
                   ),
