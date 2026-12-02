@@ -25,13 +25,35 @@ function normalizeEnvValue(value: unknown): unknown {
   return trimmed === '' ? undefined : trimmed
 }
 
+function isAbsoluteHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * URL base da API.
+ *
+ * Aceita uma URL absoluta (desenvolvimento com a API em outra origem) ou um caminho
+ * relativo iniciado por `/`. Em produção usamos `/api`: a API responde no mesmo domínio do
+ * front, o que dispensa CORS e permite cookie de sessão `SameSite=Lax` (ADR 0004).
+ */
+const apiBaseUrlSchema = z
+  .string()
+  .refine((value) => value.startsWith('/') || isAbsoluteHttpUrl(value), {
+    message: 'deve ser uma URL absoluta (http/https) ou um caminho relativo iniciado por "/"',
+  })
+
 // Valida as variáveis no startup. Falhar cedo evita descobrir uma URL errada só na primeira
 // requisição (e deixa a mensagem clara no overlay do Vite).
 export const envSchema = z
   .object({
     MODE: z.string().optional(),
     VITE_USE_MOCKS: z.preprocess(normalizeEnvValue, z.enum(['true', 'false']).optional()),
-    VITE_API_BASE_URL: z.preprocess(normalizeEnvValue, z.string().url().optional()),
+    VITE_API_BASE_URL: z.preprocess(normalizeEnvValue, apiBaseUrlSchema.optional()),
     VITE_PARTY_NAME: z.preprocess(normalizeEnvValue, z.string().min(1).optional()),
     VITE_TILE_PROVIDER: z.preprocess(normalizeEnvValue, z.enum(['osm', 'maptiler']).optional()),
     VITE_MAPTILER_KEY: z.preprocess(normalizeEnvValue, z.string().optional()),

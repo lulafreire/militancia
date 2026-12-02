@@ -95,6 +95,29 @@ Convenções que o projeto segue:
 - **acessibilidade** é requisito, não extras: rótulos associados, foco visível, nomes
   acessíveis que incluam o texto visível (WCAG 2.5.3).
 
+### Código da API (backend)
+
+A API é publicada na Vercel como **uma única função serverless** (`api/index.ts`), com
+roteamento interno em `server/` (fora de `api/`, conforme a documentação da Vercel). O
+contrato `openapi/openapi.json` é a fonte da verdade: toda operação precisa de uma rota em
+`server/routes/index.ts`, e o teste `server/routes/contract.test.ts` garante a
+correspondência 1:1.
+
+Regras específicas:
+
+- **`api/` contém apenas o entry point.** A Vercel transforma *todo* arquivo em `api/` numa
+  função serverless — um arquivo de teste ali vira uma segunda lambda sem handler e derruba
+  o deploy. Testes do entry point ficam em `tests/`.
+- **Imports relativos com extensão `.js`.** O `package.json` é ESM (`"type": "module"`) e a
+  Vercel compila as funções com `moduleResolution: nodenext`; sem a extensão, o build falha
+  com `TS2835`.
+- **Typecheck em `NodeNext`.** O `tsconfig.server.json` (referenciado pelo
+  `tsconfig.json`) cobre `server/`, `api/` e `tests/` — é ele que garante que o código
+  compila do mesmo jeito localmente e na plataforma.
+- **Variáveis do servidor** (`DATABASE_URL`, `RESEND_API_KEY`, `SESSION_SECRET`,
+  `EMAIL_FROM`) nunca usam o prefixo `VITE_`: esse prefixo publica a variável no bundle do
+  navegador.
+
 ## Verificação antes de abrir o PR
 
 ```bash
@@ -117,6 +140,8 @@ não pode ser mergeado.
 - [ ] nenhum texto fixo novo (use i18n);
 - [ ] nenhuma consulta ao `apiClient` fora de `api.client.ts`;
 - [ ] se alterou o contrato, `openapi/openapi.json` foi atualizado junto;
+- [ ] se alterou a tabela de rotas da API, o contrato continua 1:1 (rode os testes de
+      `server/`);
 - [ ] se alterou a interface, conferi teclado, foco e leitor de tela;
 - [ ] documentação (`README.md`, `PENDENCIAS.md`, `CHANGELOG.md`) atualizada quando aplicável.
 

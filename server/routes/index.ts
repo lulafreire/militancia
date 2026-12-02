@@ -1,0 +1,290 @@
+import type { Route } from '../lib/types.js'
+import { healthHandler } from './health.js'
+import { pending } from './pending.js'
+
+/**
+ * Tabela de rotas da API.
+ *
+ * Cada linha corresponde a uma operação de `openapi/openapi.json` (mesmo `operationId`).
+ * O teste `server/routes/contract.test.ts` garante a correspondência 1:1 entre esta tabela e
+ * o contrato — nenhuma rota extra, nenhuma operação sem rota.
+ *
+ * As operações marcadas como `pending` devolvem `501` até a sprint que as implementa.
+ */
+export const routes: Route[] = [
+  // ── Operação (fora do contrato) ────────────────────────────────────────────────
+  { method: 'GET', path: '/health', operationId: 'health', handler: healthHandler },
+
+  // ── auth — sprint B2 ──────────────────────────────────────────────────────────
+  { method: 'POST', path: '/auth/login', operationId: 'login', handler: pending('login') },
+  { method: 'POST', path: '/auth/logout', operationId: 'logout', handler: pending('logout') },
+  {
+    method: 'POST',
+    path: '/auth/refresh',
+    operationId: 'refreshSession',
+    handler: pending('refreshSession'),
+  },
+  {
+    method: 'GET',
+    path: '/auth/me',
+    operationId: 'getCurrentMember',
+    handler: pending('getCurrentMember'),
+  },
+  { method: 'POST', path: '/auth/register', operationId: 'register', handler: pending('register') },
+  {
+    method: 'POST',
+    path: '/auth/password-reset',
+    operationId: 'requestPasswordReset',
+    handler: pending('requestPasswordReset'),
+  },
+  {
+    method: 'POST',
+    path: '/auth/password-reset/confirm',
+    operationId: 'confirmPasswordReset',
+    handler: pending('confirmPasswordReset'),
+  },
+  {
+    method: 'POST',
+    path: '/auth/verify-email',
+    operationId: 'verifyEmail',
+    handler: pending('verifyEmail'),
+  },
+
+  // ── members — sprint B3 ───────────────────────────────────────────────────────
+  { method: 'GET', path: '/members', operationId: 'listMembers', handler: pending('listMembers') },
+  {
+    method: 'GET',
+    path: '/members/map',
+    operationId: 'getMapMembers',
+    handler: pending('getMapMembers'),
+  },
+  {
+    method: 'GET',
+    path: '/members/:memberId',
+    operationId: 'getMember',
+    handler: pending('getMember'),
+  },
+  {
+    method: 'PUT',
+    path: '/members/me',
+    operationId: 'updateMyProfile',
+    handler: pending('updateMyProfile'),
+  },
+  {
+    method: 'DELETE',
+    path: '/members/me',
+    operationId: 'deleteMyAccount',
+    handler: pending('deleteMyAccount'),
+  },
+  {
+    method: 'GET',
+    path: '/members/me/engagement',
+    operationId: 'getMyEngagement',
+    handler: pending('getMyEngagement'),
+  },
+  {
+    method: 'POST',
+    path: '/members/me/avatar',
+    operationId: 'uploadMyAvatar',
+    handler: pending('uploadMyAvatar'),
+  },
+  {
+    method: 'DELETE',
+    path: '/members/me/avatar',
+    operationId: 'deleteMyAvatar',
+    handler: pending('deleteMyAvatar'),
+  },
+  {
+    method: 'POST',
+    path: '/members/me/password',
+    operationId: 'changeMyPassword',
+    handler: pending('changeMyPassword'),
+  },
+  {
+    method: 'GET',
+    path: '/members/me/export',
+    operationId: 'exportMyData',
+    handler: pending('exportMyData'),
+  },
+  {
+    method: 'GET',
+    path: '/members/me/notification-preferences',
+    operationId: 'getNotificationPreferences',
+    handler: pending('getNotificationPreferences'),
+  },
+  {
+    method: 'PUT',
+    path: '/members/me/notification-preferences',
+    operationId: 'updateNotificationPreferences',
+    handler: pending('updateNotificationPreferences'),
+  },
+
+  // ── posts — sprint B4 ─────────────────────────────────────────────────────────
+  { method: 'GET', path: '/posts', operationId: 'listPosts', handler: pending('listPosts') },
+  { method: 'POST', path: '/posts', operationId: 'createPost', handler: pending('createPost') },
+  {
+    method: 'PUT',
+    path: '/posts/:postId',
+    operationId: 'updatePost',
+    handler: pending('updatePost'),
+  },
+  {
+    method: 'DELETE',
+    path: '/posts/:postId',
+    operationId: 'deletePost',
+    handler: pending('deletePost'),
+  },
+  {
+    method: 'POST',
+    path: '/posts/:postId/likes',
+    operationId: 'likePost',
+    handler: pending('likePost'),
+  },
+  {
+    method: 'POST',
+    path: '/posts/:postId/comments',
+    operationId: 'createComment',
+    handler: pending('createComment'),
+  },
+  {
+    method: 'POST',
+    path: '/posts/:postId/reports',
+    operationId: 'reportPost',
+    handler: pending('reportPost'),
+  },
+
+  // ── events — sprint B5 ────────────────────────────────────────────────────────
+  { method: 'GET', path: '/events', operationId: 'listEvents', handler: pending('listEvents') },
+  { method: 'POST', path: '/events', operationId: 'createEvent', handler: pending('createEvent') },
+  {
+    method: 'GET',
+    path: '/events/:eventId',
+    operationId: 'getEvent',
+    handler: pending('getEvent'),
+  },
+  {
+    method: 'PUT',
+    path: '/events/:eventId',
+    operationId: 'updateEvent',
+    handler: pending('updateEvent'),
+  },
+  {
+    method: 'GET',
+    path: '/events/:eventId/attendees',
+    operationId: 'listEventAttendees',
+    handler: pending('listEventAttendees'),
+  },
+  {
+    method: 'POST',
+    path: '/events/:eventId/cancellation',
+    operationId: 'cancelEvent',
+    handler: pending('cancelEvent'),
+  },
+  {
+    method: 'POST',
+    path: '/events/:eventId/check-ins',
+    operationId: 'checkInEvent',
+    handler: pending('checkInEvent'),
+  },
+  {
+    method: 'POST',
+    path: '/events/:eventId/rsvps',
+    operationId: 'createRsvp',
+    handler: pending('createRsvp'),
+  },
+  {
+    method: 'DELETE',
+    path: '/events/:eventId/rsvps',
+    operationId: 'deleteRsvp',
+    handler: pending('deleteRsvp'),
+  },
+
+  // ── public — sprint B5 ────────────────────────────────────────────────────────
+  {
+    method: 'GET',
+    path: '/public/events/:publicToken',
+    operationId: 'getPublicEvent',
+    handler: pending('getPublicEvent'),
+  },
+  {
+    method: 'POST',
+    path: '/public/events/:publicToken/rsvps',
+    operationId: 'createPublicRsvp',
+    handler: pending('createPublicRsvp'),
+  },
+
+  // ── admin — sprint B6 ─────────────────────────────────────────────────────────
+  {
+    method: 'GET',
+    path: '/admin/summary',
+    operationId: 'getAdminSummary',
+    handler: pending('getAdminSummary'),
+  },
+  {
+    method: 'GET',
+    path: '/admin/members',
+    operationId: 'listAdminMembers',
+    handler: pending('listAdminMembers'),
+  },
+  {
+    method: 'PATCH',
+    path: '/admin/members/:memberId/role',
+    operationId: 'updateMemberRole',
+    handler: pending('updateMemberRole'),
+  },
+  {
+    method: 'GET',
+    path: '/admin/reports',
+    operationId: 'listReports',
+    handler: pending('listReports'),
+  },
+  {
+    method: 'PATCH',
+    path: '/admin/reports/:reportId',
+    operationId: 'updateReport',
+    handler: pending('updateReport'),
+  },
+  {
+    method: 'POST',
+    path: '/admin/posts/:postId/moderation',
+    operationId: 'moderatePost',
+    handler: pending('moderatePost'),
+  },
+  {
+    method: 'GET',
+    path: '/admin/metrics',
+    operationId: 'getAdminMetrics',
+    handler: pending('getAdminMetrics'),
+  },
+  {
+    method: 'GET',
+    path: '/admin/audit',
+    operationId: 'listAuditEntries',
+    handler: pending('listAuditEntries'),
+  },
+
+  // ── media — sprint C1 ─────────────────────────────────────────────────────────
+  { method: 'POST', path: '/media', operationId: 'uploadMedia', handler: pending('uploadMedia') },
+
+  // ── geocode — sprint C6 ───────────────────────────────────────────────────────
+  {
+    method: 'GET',
+    path: '/geocode/search',
+    operationId: 'searchGeocode',
+    handler: pending('searchGeocode'),
+  },
+
+  // ── push — sprint C3 ──────────────────────────────────────────────────────────
+  {
+    method: 'POST',
+    path: '/push/subscriptions',
+    operationId: 'subscribePush',
+    handler: pending('subscribePush'),
+  },
+  {
+    method: 'DELETE',
+    path: '/push/subscriptions',
+    operationId: 'unsubscribePush',
+    handler: pending('unsubscribePush'),
+  },
+]

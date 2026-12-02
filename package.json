@@ -17,7 +17,7 @@
     "build": "tsc -b && vite build",
     "check:bundle": "node scripts/check-bundle-size.mjs",
     "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{md,json}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"server/**/*.ts\" \"api/**/*.ts\" \"tests/**/*.ts\" \"*.{md,json}\" \"docs/**/*.md\"",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
