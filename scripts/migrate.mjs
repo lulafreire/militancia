@@ -172,7 +172,9 @@ async function main() {
     if (drift.length > 0) {
       console.error('DRIFT detectado: o conteúdo de migrações já aplicadas mudou.')
       for (const item of drift) {
-        console.error(`  ${item.version}: checksum esperado ${item.expected}, encontrado ${item.found}`)
+        console.error(
+          `  ${item.version}: checksum esperado ${item.expected}, encontrado ${item.found}`,
+        )
       }
       console.error('Crie uma nova migração em vez de editar uma já aplicada.')
       console.error('Use --force para reaplicar a migração com drift (o schema é idempotente).')
@@ -199,7 +201,8 @@ async function main() {
       console.log(`  ok ${migration.version}`)
     }
 
-    console.log(`${pending.length} migração(ões) aplicada(s).`)  } finally {
+    console.log(`${pending.length} migração(ões) aplicada(s).`)
+  } finally {
     client.release()
     await pool.end()
   }

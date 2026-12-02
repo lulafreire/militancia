@@ -42,14 +42,18 @@ describe('runner de migrações', () => {
     })
 
     it('ignora as migrações já aplicadas com o mesmo checksum', () => {
-      const applied = new Map(migrations.map((migration) => [migration.version, migration.checksum]))
+      const applied = new Map(
+        migrations.map((migration) => [migration.version, migration.checksum]),
+      )
       const plan = planMigrations(migrations, applied)
       expect(plan.pending).toHaveLength(0)
       expect(plan.drift).toHaveLength(0)
     })
 
     it('detecta drift quando o arquivo já aplicado mudou', () => {
-      const applied = new Map(migrations.map((migration) => [migration.version, migration.checksum]))
+      const applied = new Map(
+        migrations.map((migration) => [migration.version, migration.checksum]),
+      )
       applied.set('001_init', 'checksum-antigo')
 
       const plan = planMigrations(migrations, applied)

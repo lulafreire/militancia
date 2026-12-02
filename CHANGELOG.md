@@ -7,8 +7,35 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Adicionado
+
+- **Camada de persistência (Trilha B, B0b):** `server/lib/db.ts` encapsula o driver `pg`
+  (pool de no máximo 2 conexões, limite de 10 s por instrução, `application_name` para
+  identificar a aplicação no `pg_stat_activity`), com helpers de transação
+  (`withTransaction`), consulta parametrizada (`query`) e verificação de saúde
+  (`checkDatabase`). A URI é normalizada para `sslmode=verify-full`: o
+  `pg-connection-string` trata `sslmode=require` como alias de `verify-full` e emite aviso
+  de depreciação a cada conexão — escrever o valor explicitamente mantém a **mesma**
+  verificação de certificado e de nome do host, sem o aviso.
+- **Runner de migrações (`npm run db:migrate`):** aplica `db/migrations/*.sql` em ordem,
+  dentro de transação, registrando versão e SHA-256 em `schema_migrations`. É idempotente,
+  tem `--dry-run`, `--status` e `--force`, e **detecta drift** (uma migração já aplicada
+  cujo arquivo foi editado) em vez de alterar o schema silenciosamente.
+- **Seed (`npm run db:seed`):** carrega no Postgres a mesma base de demonstração que o
+  front usa em modo mock (`src/mocks/data/*`) — militantes, publicações, comentários,
+  eventos e histórico de engajamento. O seed é idempotente (`upsert`).
+- **`DATABASE_URL_DIRECT`:** conexão Postgres direta, usada por migrações e seed — o
+  PgBouncer em modo transação (endpoint com *pooling*) não garante sessão contínua.
+- **Testes:** `server/lib/db.test.ts` (normalização da URI, configuração do pool, health
+  check com timeout, transação com *rollback*) e `tests/migrate-runner.test.ts` (leitura,
+  checksum, idempotência e detecção de drift).
+
 ### Mudado
 
+- **`GET /api/health` verifica o banco:** quando `DATABASE_URL` está configurada, o endpoint
+  executa um `select 1` (com limite de 3 s) e responde `503` se o banco estiver
+  inacessível — passa a servir como *readiness probe* da API. Sem `DATABASE_URL`, segue
+  respondendo `200` com `database: "not_configured"` (ambiente local e testes).
 - **Logomarca e ícones do app:** a marca passa a ser o ícone `flag-fill` do
   [Bootstrap Icons](https://github.com/twbs/icons) (MIT), no lugar da estrela desenhada por
   código. A fonte da marca fica versionada em `assets/logo/flag-fill.svg`, com atribuição e

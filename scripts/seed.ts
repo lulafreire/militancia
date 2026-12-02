@@ -141,7 +141,14 @@ async function seedPosts(client) {
            author_id = excluded.author_id,
            author_id_snapshot = excluded.author_id_snapshot,
            content = excluded.content`,
-        [comment.id, post.id, comment.authorId, comment.authorId, comment.content, comment.createdAt],
+        [
+          comment.id,
+          post.id,
+          comment.authorId,
+          comment.authorId,
+          comment.content,
+          comment.createdAt,
+        ],
       )
       counters.comments += 1
     }

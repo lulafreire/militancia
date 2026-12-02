@@ -37,7 +37,9 @@ export async function healthHandler(context: RouteContext): Promise<Response> {
   }
 
   const env = parsed.env
-  const database = env.DATABASE_URL ? await checkDatabase() : { ok: false, error: 'não configurado' }
+  const database = env.DATABASE_URL
+    ? await checkDatabase()
+    : { ok: false, error: 'não configurado' }
   const databaseStatus = !env.DATABASE_URL ? 'not_configured' : database.ok ? 'ok' : 'error'
 
   return json(

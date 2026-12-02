@@ -133,7 +133,10 @@ export async function checkDatabase(
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`timeout de ${timeoutMs}ms excedido`)), timeoutMs)
+    const timer = setTimeout(
+      () => reject(new Error(`timeout de ${timeoutMs}ms excedido`)),
+      timeoutMs,
+    )
     promise.then(
       (value) => {
         clearTimeout(timer)
