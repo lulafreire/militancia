@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { matchPath, matchRoute, splitPath } from './router'
-import type { Route } from './types'
+import { matchPath, matchRoute, splitPath } from './router.js'
+import type { Route } from './types.js'
 
 const routes: Route[] = [
   { method: 'GET', path: '/members', operationId: 'listMembers', handler: () => new Response('') },

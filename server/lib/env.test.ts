@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { getEnv, parseEnv } from './env'
+import { getEnv, parseEnv } from './env.js'
 
 describe('parseEnv', () => {
   it('aplica os padrões quando nada é informado', () => {

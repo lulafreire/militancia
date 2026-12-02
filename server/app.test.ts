@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { createApiHandler, normalizeApiPath, resolveApiPath } from './app'
-import { json } from './lib/http'
-import type { Logger } from './lib/logger'
-import { HttpError } from './lib/types'
-import type { Route } from './lib/types'
+import { createApiHandler, normalizeApiPath, resolveApiPath } from './app.js'
+import { json } from './lib/http.js'
+import type { Logger } from './lib/logger.js'
+import { HttpError } from './lib/types.js'
+import type { Route } from './lib/types.js'
 
 const silentLogger: Logger = {
   debug: () => undefined,

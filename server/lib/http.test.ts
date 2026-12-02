@@ -9,8 +9,8 @@ import {
   notImplementedResponse,
   toErrorResponse,
   validationErrorResponse,
-} from './http'
-import { HttpError } from './types'
+} from './http.js'
+import { HttpError } from './types.js'
 
 describe('json', () => {
   it('serializa o corpo e define o content-type', async () => {

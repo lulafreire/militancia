@@ -1,4 +1,4 @@
-import type { HttpMethod, Route, RouteParams } from './types'
+import type { HttpMethod, Route, RouteParams } from './types.js'
 
 /**
  * Roteador interno da API.

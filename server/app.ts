@@ -1,10 +1,10 @@
-import { methodNotAllowedResponse, noContent, notFoundResponse, toErrorResponse } from './lib/http'
-import { logger as defaultLogger } from './lib/logger'
-import type { Logger } from './lib/logger'
-import { matchRoute } from './lib/router'
-import { HttpError } from './lib/types'
-import type { Route } from './lib/types'
-import { routes as defaultRoutes } from './routes'
+import { methodNotAllowedResponse, noContent, notFoundResponse, toErrorResponse } from './lib/http.js'
+import { logger as defaultLogger } from './lib/logger.js'
+import type { Logger } from './lib/logger.js'
+import { matchRoute } from './lib/router.js'
+import { HttpError } from './lib/types.js'
+import type { Route } from './lib/types.js'
+import { routes as defaultRoutes } from './routes/index.js'
 
 /** Prefixo público da API, no mesmo domínio do front (ver ADR 0004). */
 export const API_PREFIX = '/api'

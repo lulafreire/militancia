@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createLogger } from './logger'
+import { createLogger } from './logger.js'
 
 afterEach(() => {
   vi.restoreAllMocks()

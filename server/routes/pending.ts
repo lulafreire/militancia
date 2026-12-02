@@ -1,5 +1,5 @@
-import { notImplementedResponse } from '../lib/http'
-import type { RouteHandler } from '../lib/types'
+import { notImplementedResponse } from '../lib/http.js'
+import type { RouteHandler } from '../lib/types.js'
 
 /**
  * Marcador de operação ainda não implementada.

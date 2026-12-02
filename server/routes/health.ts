@@ -1,6 +1,6 @@
-import { parseEnv } from '../lib/env'
-import { json } from '../lib/http'
-import type { RouteContext } from '../lib/types'
+import { parseEnv } from '../lib/env.js'
+import { json } from '../lib/http.js'
+import type { RouteContext } from '../lib/types.js'
 
 /**
  * `GET /api/health` — verificação de saúde da API.

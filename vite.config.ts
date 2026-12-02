@@ -154,9 +154,15 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       restoreMocks: true,
       css: false,
-      // Os testes do servidor (`server/**` e `api/**`) usam `// @vitest-environment node`,
-      // porque precisam da Web Platform nativa (Request/Response) e do ambiente Node.
-      include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts', 'api/**/*.test.ts'],
+      // Os testes do servidor (`server/**`, `api/**` e `tests/**`) usam
+      // `// @vitest-environment node`, porque precisam da Web Platform nativa
+      // (Request/Response) e do ambiente Node.
+      include: [
+        'src/**/*.test.{ts,tsx}',
+        'server/**/*.test.ts',
+        'api/**/*.test.ts',
+        'tests/**/*.test.ts',
+      ],
       // Silencia o logger da API durante os testes (ver `server/lib/logger.ts`).
       env: { LOG_LEVEL: 'error' },
       // Suíte com muitos testes de componente: 15 s evita falsos negativos em
@@ -175,6 +181,7 @@ export default defineConfig(({ mode }) => {
           'src/types/**',
           'server/**/*.test.ts',
           'api/**/*.test.ts',
+          'tests/**/*.test.ts',
         ],
         thresholds: {
           statements: 70,

@@ -1,6 +1,6 @@
-import type { Route } from '../lib/types'
-import { healthHandler } from './health'
-import { pending } from './pending'
+import type { Route } from '../lib/types.js'
+import { healthHandler } from './health.js'
+import { pending } from './pending.js'
 
 /**
  * Tabela de rotas da API.

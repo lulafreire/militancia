@@ -1,4 +1,4 @@
-import type { ApiEnv } from './env'
+import type { ApiEnv } from './env.js'
 
 /**
  * Log estruturado da API.

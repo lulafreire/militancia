@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { API_VERSION } from './health'
-import { routes } from './index'
+import { API_VERSION } from './health.js'
+import { routes } from './index.js'
 
 interface OpenApiOperation {
   operationId?: string

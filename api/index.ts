@@ -1,4 +1,4 @@
-import { createApiHandler } from '../server/app'
+import { createApiHandler } from '../server/app.js'
 
 /**
  * Entry point da API na Vercel.

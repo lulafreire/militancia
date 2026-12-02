@@ -1,4 +1,4 @@
-import { HttpError } from './types'
+import { HttpError } from './types.js'
 
 /**
  * Respostas JSON da API.
