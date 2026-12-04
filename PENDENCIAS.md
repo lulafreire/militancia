@@ -3,8 +3,8 @@
 > Documento de referência para as próximas implementações do **Militância Conectada**.
 > Consolida o diagnóstico do código, as lacunas encontradas e uma proposta de priorização.
 >
-> - **Última atualização:** 28/11/2026
-> - **Baseline verificado:** build/lint/coverage/E2E aprovados; 772 testes Vitest em 99 arquivos,
+> - **Última atualização:** 04/12/2026
+> - **Baseline verificado:** build/lint/coverage/E2E aprovados; 880 testes Vitest em 110 arquivos,
 >   14 testes E2E em 2 arquivos e cobertura mínima de 70% verificada no CI.
 > - **Escopo:** front-end React/Vite/PWA, mocks locais e integração prevista com API real.
 >
@@ -48,14 +48,14 @@ O mapa de execução por trilhas está na **seção 6**.
 
 | Verificação                 | Comando                 | Resultado                                                                |
 | --------------------------- | ----------------------- | ------------------------------------------------------------------------ |
-| Build de produção           | `npm run build`         | ✅ TypeScript + Vite + PWA; bundle inicial em 220,2 kB gzip              |
+| Build de produção           | `npm run build`         | ✅ TypeScript + Vite + PWA; bundle inicial em 220,3 kB gzip              |
 | Lint                        | `npm run lint`          | ✅ Sem erros, incluindo regras `jsx-a11y`                                |
-| Testes unitários/componente | `npm test`              | ✅ 772 testes em 99 arquivos, todos passando                              |
-| Cobertura                   | `npm run test:coverage` | ✅ 91,10% statements / 80,54% branches / 91,03% functions / 92,68% lines |
-| Orçamento de bundle         | `npm run check:bundle`  | ✅ 220,2 kB gzip (limite de 230 kB)                                      |
+| Testes unitários/componente | `npm test`              | ✅ 880 testes em 110 arquivos, todos passando                              |
+| Cobertura                   | `npm run test:coverage` | ✅ 91,15% statements / 80,71% branches / 91,22% functions / 92,80% lines |
+| Orçamento de bundle         | `npm run check:bundle`  | ✅ 220,3 kB gzip (limite de 230 kB)                                      |
 | E2E + acessibilidade        | `npm run test:e2e`      | ✅ 14 testes em 2 arquivos, usando Edge/Chromium                         |
 | Auditoria de dependências   | `npm audit`             | ✅ 0 vulnerabilidades conhecidas                                         |
-| Backend                     | —                       | ❌ Não existe neste repositório; tudo roda com mocks em memória          |
+| Backend                     | —                       | ✅ API real em produção (Postgres/Neon); o front ainda usa mocks          |
 
 Para rodar o E2E:
 
@@ -89,6 +89,11 @@ No Windows, também é possível usar o Edge instalado com
 - CI com lint, auditoria de dependências, cobertura (70%), build, orçamento de bundle e E2E.
 - Deploy configurado para Vercel (provedor adotado), Firebase Hosting, Netlify, servidor próprio
   com nginx e pacote de release (sem Docker).
+- **API real** (`api/index.ts` + `server/`): 50 operações do contrato OpenAPI com tabela de rotas
+  1:1 (as ainda não implementadas respondem `501`), validação de ambiente e *health check*.
+- **Persistência** (`server/lib/db.ts`): pool Postgres, transações, migrações versionadas
+  (`npm run db:migrate`) e *seed* (`npm run db:seed`), com schema de 19 tabelas aplicado no Neon
+  de São Paulo e `GET /api/health` consultando o banco de verdade.
 
 ---
 
@@ -809,16 +814,19 @@ operação**, com a **Trilha A (go-live)** como condição de partida.
 
 ### Trilha A — Go-live (1–2 dias)
 
-**Status (01/12/2026):** ✅ A1, A2, A4 e A7 concluídos pela equipe; 🟡 A3 e A5 dependem de uma
-única ação de DNS pelo titular; ⏳ A6 pendente.
+**Status (04/12/2026):** ✅ A1–A5 e A7 concluídos — o domínio canônico
+`https://militancia.lulafreire.com.br` responde **200** com TLS válido, e `robots.txt`,
+`sitemap.xml`, RSVP público, manifest e Service Worker respondem **200** (os cabeçalhos de
+segurança também foram conferidos). ⏳ A6 segue pendente: o titular do MIT foi mantido
+provisoriamente até os dados reais do copyright.
 
 | # | Ação | Critério de saída | Responsável | Status |
 | - | ---- | ----------------- | ----------- | ------ |
 | A1 | Diagnóstico do projeto na Vercel | deployment respondendo | manutenção | ✅ |
 | A2 | Garantir que só o subdomínio está no projeto | o projeto tem 1 domínio | manutenção | ✅ |
-| A3 | DNS no host do apex: `CNAME militancia → <Recommended Value da Vercel>` | o subdomínio resolve para a Vercel | titular | 🟡 |
+| A3 | DNS no host do apex: `CNAME militancia → <Recommended Value da Vercel>` | o subdomínio resolve para a Vercel | titular | ✅ |
 | A4 | Variáveis `VITE_*` no painel (Production/Preview/Development) | build da Vercel idêntico ao local | manutenção | ✅ |
-| A5 | Validar o domínio real: TLS, `robots.txt`, `sitemap.xml`, Open Graph e RSVP público | checagem automatizada a cada mudança | manutenção | 🟡 |
+| A5 | Validar o domínio real: TLS, `robots.txt`, `sitemap.xml`, Open Graph e RSVP público | checagem automatizada a cada mudança | manutenção | ✅ |
 | A6 | Confirmar o titular do MIT no `LICENSE` | copyright real | titular | ⏳ |
 | A7 | `npm ci` local no Node 26.x | sem aviso `EBADENGINE` | manutenção | ✅ |
 
@@ -895,8 +903,8 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 | - | ------- | ------ | ---------- | ------ |
 | B0 | Esqueleto da API | função única (`api/index.ts`) + `server/` com roteamento interno; tabela de rotas 1:1 com o contrato; `GET /api/health`; env do servidor com validação | ADR 0004 | ✅ |
 | B1 | Escolha do provedor | Postgres gerenciado (Neon) e e-mail transacional (Resend), com critério de residência de dados (LGPD) | ADR 0001 | ✅ |
-| B2 | API base + banco | schema de `members`, `posts`, `events`, `rsvps`, `audit_log`; endpoints do contrato; seeds das contas demo; migrações versionadas | B1 | em andamento |
-| B3 | Sessão real | refresh token em cookie `httpOnly` + rotação, mantendo o interceptor `401` do front (`src/core/services/tokenRefresh.ts`) | B2 | pendente |
+| B2 | API base + banco | schema de `members`, `posts`, `events`, `rsvps`, `audit_log`; endpoints do contrato; seeds das contas demo; migrações versionadas | B1 | em andamento (schema, migrações e seed entregues; endpoints pendentes) |
+| B3 | Sessão real | refresh token em cookie `httpOnly` + rotação, mantendo o interceptor `401` do front (`src/core/services/tokenRefresh.ts`) | B2 | pendente (próxima entrega) |
 | B4 | Regras de negócio no servidor | replicar engajamento (`engagementCalculator`), teto diário, no-show e mascaramento do mapa (`locationPrivacy.ts`) | B2 | pendente |
 | B5 | Cadastro, recuperação de senha, e-mail e rate limiting | provedor de e-mail transacional | B3, B4 | pendente |
 | B6 | Autorização e auditoria | papéis → `403`; log de ações administrativas | B2, B3 | pendente |
@@ -923,6 +931,14 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
   região de envio `sa-east-1` e está **`verified`** (os 4 registros DNS de envio foram
   cadastrados e conferidos — o envio está liberado). Falta só o `MX` de **entrada** no apex,
   que depende do provedor de e-mail e da criação do canal `contato@lulafreire.com.br`.
+- **Runtime alinhado (04/12/2026)** — `engines.node` passou de `>=22.12.0` para `26.x`. Com um
+  intervalo, a Vercel resolve para "a versão mais recente disponível" (26 na época), de modo que
+  **produção ≠ CI** (que rodava em Node 22) e o runtime derivaria sozinho na próxima major.
+  Agora build, CI e produção rodam na mesma versão — o Node **26**, o LTS atual.
+- **Próxima entrega: B3 (sessão real)** — hash de senha, cookie `httpOnly` + `SameSite=Lax` +
+  `Secure` e rotação de refresh token com detecção de reuso. As tabelas `refresh_sessions`,
+  `login_attempts`, `password_reset_tokens` e `email_verification_tokens` já existem no schema
+  aplicado, então a sprint não exige migração nova.
 
 ### Trilha C — Operação (P1/P2)
 
@@ -985,6 +1001,10 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 | Testes/qualidade    | `src/**/*.test.{ts,tsx}`, `e2e/*.spec.ts`, `vite.config.ts`, `scripts/check-bundle-size.mjs`            |
 | Geocodificação      | `src/core/services/geocoding.service.ts`, `src/core/hooks/useGeocodeSearch.ts`                          |
 | Deploy              | `vercel.json`, `firebase.json`, `public/_redirects`, `deploy/nginx.conf`, `scripts/prepare-deploy.mjs` |
+| Backend/API         | `api/index.ts`, `server/app.ts`, `server/routes/`, `server/lib/router.ts`, `server/lib/env.ts`     |
+| Banco e migrações   | `server/lib/db.ts`, `db/migrations/001_init.sql`, `scripts/migrate.mjs`, `scripts/seed.ts`          |
+| Contrato da API     | `openapi/openapi.json`, `server/routes/contract.test.ts`                                           |
+| E-mail transacional | `server/lib/`, `README.md` (registros DNS de envio e de entrada)                                  |
 
 > Os números de linha podem mudar com o tempo; use os nomes de arquivos e funções como
 > referência principal.
@@ -995,6 +1015,9 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 04/12/2026 | Runtime **fixado no Node 26** (`engines.node = 26.x`), alinhando build, CI e produção: antes o CI rodava em Node 22 e a Vercel resolvia o intervalo `>=22.12.0` para "a versão mais recente" (26), então produção ≠ CI e o runtime derivaria sozinho na próxima major. O `localStorage` do ambiente de teste foi corrigido (o Node 26 expõe um global nativo que sombreia o `Storage` do jsdom e derrubava 209 testes de uma vez). Trilha A concluída (A1–A5, A7): domínio canônico no ar com TLS válido, `robots.txt`, `sitemap.xml`, RSVP público, manifest e Service Worker respondendo **200**. Release `v0.4.0`. |
+| 03/12/2026 | Domínio `lulafreire.com.br` **verificado no Resend** (região de envio `sa-east-1`): os 4 registros de envio (DKIM, SPF e *Return-Path* no subdomínio `send`) foram cadastrados e conferidos nos dois autoritativos da zona e em três resolvers públicos (DKIM comparado byte a byte). E-mail de contato do app migrado para `contato@lulafreire.com.br` — o endereço anterior, no subdomínio `militancia`, nunca recebeu e-mail (um `CNAME` não pode coexistir com `MX`, RFC 1912 §2.5). |
+| 02/12/2026 | **Persistência real:** camada de acesso ao Postgres (`server/lib/db.ts`), runner de migrações versionadas (`npm run db:migrate`) e *seed* idempotente (`npm run db:seed`). O schema foi aplicado no Neon de São Paulo (19 tabelas + `schema_migrations`, 65 índices, 5 *triggers*, 215 *constraints`) e `GET /api/health` passou a consultar o banco (respondendo `503` quando inacessível). Logomarca passa a ser o ícone `flag-fill` do Bootstrap Icons, rasterizado em Node puro a partir do SVG versionado (sem `sharp`/`canvas`/`resvg`). Função e banco alinhados na mesma região (São Paulo). |
 | 29/11/2026 | Roadmap reescrito como **mapa de 4 trilhas** (A go-live, B backend P0, C operação, D governança), com a decisão de stack registrada: API serverless na **Vercel + Postgres gerenciado**, sem Docker (ADR 0001). Trilha D executada: `SECURITY.md`, `CONTRIBUTING.md`, templates de issue/PR, `CODEOWNERS` e `docs/adr/` (ADRs 0001–0003). Canal privado de vulnerabilidade habilitado no repositório. |
 | 29/11/2026 | Domínio canônico adotado: `https://militancia.lulafreire.com.br` (placeholder `militancia.example.org` removido do código, do SEO, do contrato OpenAPI e dos artefatos). Release `v0.2.1` com o pacote de artefatos e checksum. |
 | 29/11/2026 | Acessibilidade corrigida para a nova regra `label-content-name-mismatch` do axe-core 4.14 (WCAG 2.5.3 — Label in Name): nome acessível do botão de perfil passa a incluir as iniciais visíveis do avatar, os botões de curtir/comentar incluem a contagem e as iniciais do avatar ficaram decorativas (`aria-hidden`), mantendo a foto exposta com o nome da pessoa. |
