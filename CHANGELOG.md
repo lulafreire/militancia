@@ -7,6 +7,13 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.4.0] - 2026-12-04
+
+Release de **persistência real**: a API deixa de ser apenas um esqueleto. O Postgres entra em
+produção — schema aplicado, migrações versionadas, *seed* idempotente e um *health check* que
+consulta o banco de verdade — com função e banco na **mesma região (São Paulo)**. O runtime do
+projeto passa a ser **fixado** no Node 26, alinhando build, CI e produção.
+
 ### Adicionado
 
 - **Camada de persistência (Trilha B, B0b):** `server/lib/db.ts` encapsula o driver `pg`
