@@ -5,9 +5,9 @@ as convenções de código e os comandos de verificação do projeto.
 
 ## Ambiente
 
-Requisitos: **Node.js >= 22.12** e npm. O CI e a função em produção rodam em **Node 26**
-(o LTS atual); o piso de 22.12 é o mínimo exigido pela árvore de dependências
-(`@axe-core/playwright` 4.14).
+Requisitos: **Node.js 26.x** (o LTS atual) e npm. `engines.node` está fixado em `26.x` porque
+é o mecanismo que a Vercel usa para escolher a versão do build e da função: com o valor fixado,
+build, CI e produção rodam na mesma versão e não derivam quando a Vercel publica uma nova major.
 
 ```bash
 nvm install 22

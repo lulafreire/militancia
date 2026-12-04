@@ -820,7 +820,7 @@ operação**, com a **Trilha A (go-live)** como condição de partida.
 | A4 | Variáveis `VITE_*` no painel (Production/Preview/Development) | build da Vercel idêntico ao local | manutenção | ✅ |
 | A5 | Validar o domínio real: TLS, `robots.txt`, `sitemap.xml`, Open Graph e RSVP público | checagem automatizada a cada mudança | manutenção | 🟡 |
 | A6 | Confirmar o titular do MIT no `LICENSE` | copyright real | titular | ⏳ |
-| A7 | `npm ci` local no Node >= 22.12 (o CI e a produção rodam em Node 26) | sem aviso `EBADENGINE` | manutenção | ✅ |
+| A7 | `npm ci` local no Node 26.x | sem aviso `EBADENGINE` | manutenção | ✅ |
 
 **Diagnóstico na Vercel (01/12/2026):**
 
@@ -843,8 +843,8 @@ operação**, com a **Trilha A (go-live)** como condição de partida.
   provedor de DNS atual.
 - Variáveis configuradas: `VITE_USE_MOCKS=true`, `VITE_SITE_URL`, `VITE_PARTY_NAME`,
   `VITE_TILE_PROVIDER=osm` (production/preview/development) e `VITE_SENTRY_ENVIRONMENT` por
-  ambiente. Runtime do projeto fixado em **Node 26.x**, igual ao CI (`vercel.json` →
-  `functions["api/**"].runtime = nodejs26.x`).
+  ambiente. Runtime do projeto fixado em **Node 26.x**, igual ao CI (`package.json` →
+  `engines.node = 26.x`).
 - Validação feita no alias `.vercel.app`: raiz **200**, rota pública de RSVP **200**,
   `robots.txt` e `sitemap.xml` com a URL canônica, `manifest.webmanifest` e `sw.js` **200**, CSP e
   demais headers de segurança presentes.
