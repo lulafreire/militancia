@@ -5,7 +5,9 @@ as convenções de código e os comandos de verificação do projeto.
 
 ## Ambiente
 
-Requisitos: **Node.js >= 22.12** (LTS) e npm.
+Requisitos: **Node.js >= 22.12** e npm. O CI e a função em produção rodam em **Node 26**
+(o LTS atual); o piso de 22.12 é o mínimo exigido pela árvore de dependências
+(`@axe-core/playwright` 4.14).
 
 ```bash
 nvm install 22

@@ -34,6 +34,14 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Mudado
 
+- **Node 26 no CI e em produção:** o CI passa a usar Node **26** (o LTS atual) e o runtime da
+  função fica **fixado explicitamente** em `vercel.json`
+  (`functions["api/**"].runtime = nodejs26.x`). Antes, a Vercel escolhia o runtime pelo
+  `engines.node` (`>=22.12.0`) e construía a lambda em `nodejs26.x`, enquanto o CI validava em
+  Node 22 — **produção ≠ CI**. Fixar os dois lados na mesma versão elimina a divergência e
+  evita que uma mudança futura de padrão da Vercel a reintroduza em silêncio. O piso de
+  `engines.node` (`>=22.12.0`) continua valendo: é o mínimo exigido pela árvore de
+  dependências, não a versão de execução.
 - **`GET /api/health` verifica o banco:** quando `DATABASE_URL` está configurada, o endpoint
   executa um `select 1` (com limite de **10 s**, igual ao `connectionTimeoutMillis` do pool)
   e responde `503` se o banco estiver inacessível — passa a servir como *readiness probe* da
