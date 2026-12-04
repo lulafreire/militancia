@@ -859,21 +859,29 @@ O TXT é a verificação de posse do apex (o registro tem validade limitada e po
 Vercel). Depois que os registros propagarem, a Vercel emite o TLS automaticamente e o alias
 `militancia.lulafreire.com.br` passa a servir o último deploy de produção.
 
-**Registros DNS pendentes (e-mail):**
+**Registros DNS do e-mail (Resend) — criados e verificados em 03/12/2026:**
 
-| Tipo | Nome | Valor | Prioridade | Para quê |
-| ---- | ---- | ----- | ---------- | -------- |
-| `TXT` | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDrKCtBFRBSWpVTrmWZyb3YPy5EWKirigpWiEu8v+p75UHVpXs1hQQklfRYd+mgViRUyLP4GiYODmdX6olO/ezAMFyK+pBOgOOwe2MlTE9N7rUad5DUtJkB9DWdNZH+dYstu40BZHqa4lEkSIclv9Ik53oeQJ4BleMINXJvXQYtUwIDAQAB` | — | DKIM do Resend |
-| `MX` | `send` | `feedback-smtp.sa-east-1.amazonses.com` | `10` | *Return-Path* (bounces) |
-| `TXT` | `send` | `v=spf1 include:amazonses.com ~all` | — | SPF do *Return-Path* |
-| `CNAME` | `rsend` | `send.forge.rmta.net` | — | DKIM do SES |
-| `MX` | `@` (apex) | **do provedor de e-mail de entrada** | `10` | receber em `contato@lulafreire.com.br` |
+| Tipo | Nome | Valor | Prioridade | Para quê | Estado |
+| ---- | ---- | ----- | ---------- | -------- | ------ |
+| `TXT` | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDrKCtBFRBSWpVTrmWZyb3YPy5EWKirigpWiEu8v+p75UHVpXs1hQQklfRYd+mgViRUyLP4GiYODmdX6olO/ezAMFyK+pBOgOOwe2MlTE9N7rUad5DUtJkB9DWdNZH+dYstu40BZHqa4lEkSIclv9Ik53oeQJ4BleMINXJvXQYtUwIDAQAB` | — | DKIM | ✅ verified |
+| `MX` | `send` | `feedback-smtp.sa-east-1.amazonses.com` | `10` | *Return-Path* (bounces) | ✅ verified |
+| `TXT` | `send` | `v=spf1 include:amazonses.com ~all` | — | SPF do *Return-Path* | ✅ verified |
+| `CNAME` | `rsend` | `send.forge.rmta.net` | — | DKIM do SES | ✅ verified |
+| `MX` | `@` (apex) | **do provedor de e-mail de entrada** | `10` | receber em `contato@lulafreire.com.br` | ⏳ pendente |
 
 Os quatro primeiros vêm do painel do Resend (domínio `lulafreire.com.br`, região de envio
 `sa-east-1`, criado em 02/12/2026) e ficam no subdomínio `send`/prefixos — **não** ocupam o
-`MX` do apex. O quinto é do provedor de e-mail de entrada e é o que faz
-`contato@lulafreire.com.br` receber de verdade: hoje o apex **não tem MX** e o host
-`82.180.153.77` **não escuta na porta 25**, então não há servidor de e-mail no próprio site.
+`MX` do apex. foram conferidos nos dois servidores autoritativos da zona
+(`athena`/`apollo.dns-parking.com`) e nos resolvers 8.8.8.8, 1.1.1.1 e 9.9.9.9: valores
+idênticos aos gerados pelo Resend (DKIM comparado byte a byte). O domínio está **`verified`**
+no painel do Resend — o envio está liberado.
+
+O quinto é do provedor de e-mail de entrada e é o que faz `contato@lulafreire.com.br` receber
+de verdade: hoje o apex **não tem MX** e o host `82.180.153.77` **não escuta na porta 25**,
+então não há servidor de e-mail no próprio site. A opção gratuita é o **Forward Email** (plano
+Free, encaminhamento para um e-mail pessoal): pede um `MX` em `contato` → `mx1.forwardemail.net`
+e `mx2.forwardemail.net` (prioridade `10`/`20`) e, opcionalmente, um `SPF` no apex
+(`v=spf1 include:spf.forwardemail.net include:amazonses.com ~all`).
 
 
 ### Trilha B — Backend mínimo (P0)
@@ -911,9 +919,9 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 - **Dependências externas** — o **Neon** foi criado (região `aws-sa-east-1`) e as variáveis
   `DATABASE_URL`, `DATABASE_URL_DIRECT`, `RESEND_API_KEY`, `SESSION_SECRET` e `EMAIL_FROM`
   estão configuradas na Vercel. No **Resend**, o domínio `lulafreire.com.br` foi criado com
-  região de envio `sa-east-1` e está **`not_started`**: falta cadastrar os 4 registros DNS
-  (tabela acima) para a verificação concluir. O `MX` de **entrada** no apex também depende do
-  provedor de e-mail e da criação da caixa `contato@lulafreire.com.br`.
+  região de envio `sa-east-1` e está **`verified`** (os 4 registros DNS de envio foram
+  cadastrados e conferidos — o envio está liberado). Falta só o `MX` de **entrada** no apex,
+  que depende do provedor de e-mail e da criação do canal `contato@lulafreire.com.br`.
 
 ### Trilha C — Operação (P1/P2)
 
