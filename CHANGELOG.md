@@ -56,7 +56,8 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
   **`contato@lulafreire.com.br`**. O endereço antigo **nunca recebeu e-mail**: o subdomínio
   `militancia` é um `CNAME` para a Vercel e, pela RFC 1912 §2.5, um `CNAME` não pode
   coexistir com `MX`. O mesmo endereço é o remetente do Resend (`EMAIL_FROM`) e o domínio
-  verificado no Resend é o apex, com região de envio `sa-east-1`. O `README` documenta os
+  `lulafreire.com.br` foi **verificado no Resend** em 03/12/2026, com região de envio
+  `sa-east-1` (São Paulo) — o envio transacional está liberado. O `README` documenta os
   registros DNS de envio (DKIM, SPF e *Return-Path* no subdomínio `send`) e o `MX` de
   **entrada** que o apex ainda precisa para receber.
 - **Região da API:** a função serverless passa a executar em `gru1` (São Paulo), declarado em

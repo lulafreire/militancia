@@ -510,8 +510,10 @@ valores **exatamente** como aparecem no painel (a chave DKIM é pública por nat
 
 > O `MX` e o `SPF` ficam no subdomínio `send` (é o *Return-Path*, que trata bounces) — **não**
 > no apex. Ou seja: o Resend **não** ocupa o `MX` do domínio e não interfere no e-mail de
-> entrada. A verificação costuma concluir em ~15 min; se não concluir em 72 h, use
-> *Restart verification* no painel.
+> entrada. Depois de cadastrar os registros, clique em **Verify DNS Records** na página do
+> domínio para disparar a checagem: ela costuma concluir em ~15 min, e cada registro aparece
+> como `verified` na aba *Records*. Se a mensagem persistir, clique em **Restart
+> verification** — o painel às vezes exibe o resultado de uma checagem antiga.
 
 **3. Garanta que o apex recebe e-mail.** Os registros acima resolvem apenas o **envio**. Para
 que `contato@lulafreire.com.br` receba mensagens é preciso:
