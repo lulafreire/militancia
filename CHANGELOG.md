@@ -79,12 +79,13 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 ### Corrigido
 
 - **`localStorage` no ambiente de teste:** o Node 26 expõe `localStorage`/`sessionStorage`
-  globais (Web Storage nativa) e, no ambiente `jsdom` do Vitest, esse global nativo fica no
-  lugar do `Storage` do jsdom — o `localStorage` ficava `undefined` e o `persist` do zustand
-  quebrava com `Cannot read properties of undefined (reading 'setItem')`, derrubando **209
-  testes** de uma vez. `src/test/setup.ts` passa a instalar explicitamente o `Storage` do
-  jsdom, e `src/test/setup.test.ts` trava o contrato (o ambiente de teste precisa entregar um
-  storage funcional, qualquer que seja a versão do Node).
+  globais (Web Storage nativa) e, sem `--localstorage-file`, eles devolvem `undefined` — como
+  já existem no ambiente, **sombreiam** o `Storage` do jsdom. O `persist` do zustand perdia o
+  storage e quebrava com `Cannot read properties of undefined (reading 'setItem')`,
+  derrubando **209 testes** de uma vez. `src/test/setup.ts` passa a instalar uma implementação
+  em memória da API Web Storage (igual em qualquer versão do Node, sem depender do storage do
+  ambiente), e `src/test/setup.test.ts` trava o contrato (o ambiente de teste precisa entregar
+  um storage funcional).
 - **ADR 0001:** o id da região do Neon estava como `sao-east`; o correto é `aws-sa-east-1`
   (São Paulo). O ADR passa a registrar também o alinhamento de região e o fato de que a
   região do Neon é **fixada na criação do projeto** e não pode ser alterada depois.
