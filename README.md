@@ -50,7 +50,7 @@ código (MUI 9, Vitest 5, React 19, TypeScript 7, `eslint-plugin-react-hooks` 7)
 ## Início rápido
 
 ```bash
-# Node >= 22.12 (LTS)
+# Node 26.x (LTS atual — mesma versão do CI e da Vercel)
 npm install
 npm run dev          # http://localhost:5173 (mocks automáticos sem API configurada)
 ```

@@ -34,6 +34,16 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Mudado
 
+- **Node 26 no CI e em produção:** o CI passa a usar Node **26** (o LTS atual) e
+  `engines.node` passa a ser `26.x` — que é o mecanismo **documentado** pela Vercel para fixar
+  a versão do build e da função. Antes, `engines.node` era `>=22.12.0`: um intervalo, que a
+  Vercel resolve para "a versão mais recente disponível" (26 na época), enquanto o CI validava
+  em Node 22 — **produção ≠ CI**, e o runtime passaria a derivar sozinho quando a Vercel
+  publicasse a próxima major. Com `26.x` nos dois lados (CI e `engines.node`), build, CI e
+  produção ficam alinhados e a versão não muda mais em silêncio.
+  - O pin via `vercel.json` → `functions["api/**"].runtime` foi **descartado**: o formato é
+    documentado para runtimes de comunidade (ex.: `vercel-php@0.5.2`) e o *preview* da Vercel
+    passou a falhar com essa configuração. `engines.node` é o caminho suportado.
 - **`GET /api/health` verifica o banco:** quando `DATABASE_URL` está configurada, o endpoint
   executa um `select 1` (com limite de **10 s**, igual ao `connectionTimeoutMillis` do pool)
   e responde `503` se o banco estiver inacessível — passa a servir como *readiness probe* da
@@ -68,6 +78,14 @@ versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- **`localStorage` no ambiente de teste:** o Node 26 expõe `localStorage`/`sessionStorage`
+  globais (Web Storage nativa) e, sem `--localstorage-file`, eles devolvem `undefined` — como
+  já existem no ambiente, **sombreiam** o `Storage` do jsdom. O `persist` do zustand perdia o
+  storage e quebrava com `Cannot read properties of undefined (reading 'setItem')`,
+  derrubando **209 testes** de uma vez. `src/test/setup.ts` passa a instalar uma implementação
+  em memória da API Web Storage (igual em qualquer versão do Node, sem depender do storage do
+  ambiente), e `src/test/setup.test.ts` trava o contrato (o ambiente de teste precisa entregar
+  um storage funcional).
 - **ADR 0001:** o id da região do Neon estava como `sao-east`; o correto é `aws-sa-east-1`
   (São Paulo). O ADR passa a registrar também o alinhamento de região e o fato de que a
   região do Neon é **fixada na criação do projeto** e não pode ser alterada depois.

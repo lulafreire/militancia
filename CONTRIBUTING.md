@@ -5,7 +5,9 @@ as convenções de código e os comandos de verificação do projeto.
 
 ## Ambiente
 
-Requisitos: **Node.js >= 22.12** (LTS) e npm.
+Requisitos: **Node.js 26.x** (o LTS atual) e npm. `engines.node` está fixado em `26.x` porque
+é o mecanismo que a Vercel usa para escolher a versão do build e da função: com o valor fixado,
+build, CI e produção rodam na mesma versão e não derivam quando a Vercel publica uma nova major.
 
 ```bash
 nvm install 22
