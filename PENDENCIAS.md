@@ -3,9 +3,10 @@
 > Documento de referência para as próximas implementações do **Militância Conectada**.
 > Consolida o diagnóstico do código, as lacunas encontradas e uma proposta de priorização.
 >
-> - **Última atualização:** 04/12/2026
-> - **Baseline verificado:** build/lint/coverage/E2E aprovados; 880 testes Vitest em 110 arquivos,
->   14 testes E2E em 2 arquivos e cobertura mínima de 70% verificada no CI.
+> - **Última atualização:** 05/12/2026
+> - **Baseline verificado:** build/lint/coverage/E2E aprovados; 1004 testes Vitest em 119
+>   arquivos, 14 testes E2E em 2 arquivos e cobertura mínima de 70% verificada no CI
+>   (90,55% statements / 80,04% branches / 91,81% functions / 92,04% lines).
 > - **Escopo:** front-end React/Vite/PWA, mocks locais e integração prevista com API real.
 >
 > **Como usar:** marque os checkboxes conforme os itens forem concluídos, atualize a coluna
@@ -50,8 +51,8 @@ O mapa de execução por trilhas está na **seção 6**.
 | --------------------------- | ----------------------- | ------------------------------------------------------------------------ |
 | Build de produção           | `npm run build`         | ✅ TypeScript + Vite + PWA; bundle inicial em 220,3 kB gzip              |
 | Lint                        | `npm run lint`          | ✅ Sem erros, incluindo regras `jsx-a11y`                                |
-| Testes unitários/componente | `npm test`              | ✅ 880 testes em 110 arquivos, todos passando                              |
-| Cobertura                   | `npm run test:coverage` | ✅ 91,15% statements / 80,71% branches / 91,22% functions / 92,80% lines |
+| Testes unitários/componente | `npm test`              | ✅ 1004 testes em 119 arquivos, todos passando                        |
+| Cobertura                   | `npm run test:coverage` | ✅ 90,55% statements / 80,04% branches / 91,81% functions / 92,04% lines |
 | Orçamento de bundle         | `npm run check:bundle`  | ✅ 220,3 kB gzip (limite de 230 kB)                                      |
 | E2E + acessibilidade        | `npm run test:e2e`      | ✅ 14 testes em 2 arquivos, usando Edge/Chromium                         |
 | Auditoria de dependências   | `npm audit`             | ✅ 0 vulnerabilidades conhecidas                                         |
@@ -94,6 +95,10 @@ No Windows, também é possível usar o Edge instalado com
 - **Persistência** (`server/lib/db.ts`): pool Postgres, transações, migrações versionadas
   (`npm run db:migrate`) e *seed* (`npm run db:seed`), com schema de 19 tabelas aplicado no Neon
   de São Paulo e `GET /api/health` consultando o banco de verdade.
+- **Autorização e auditoria no servidor** (`server/lib/authorization.ts`, `server/lib/audit.ts`):
+  o papel é conferido no banco a cada requisição (`401` sem sessão válida, `403` com papel
+  insuficiente) e as ações administrativas são gravadas em `audit_log` na mesma transação da
+  alteração — as 8 operações de `/admin` já respondem no backend real.
 
 ---
 
@@ -124,16 +129,19 @@ No Windows, também é possível usar o Edge instalado com
 
 ### P0-01 — Backend e contrato de API
 
-- **Status:** 🟠 Contrato publicado, backend pendente
+- **Status:** 🟠 Contrato e API publicados; uploads e push pendentes
 - **Impacto:** o contrato da API está publicado e versionado (`openapi/openapi.json`), e um teste
-  impede que o front e o contrato divirjam. Falta o servidor com banco persistente, e-mail,
-  push, upload e moderação.
+  impede que o front e o contrato divirjam. O servidor já roda com banco persistente, sessão
+  real e autorização por papel; faltam storage de mídia, Web Push e os testes de integração
+  do front contra a API real.
 - **Evidências:**
   - `openapi/openapi.json` — OpenAPI 3.1.0 (`info.version: 1.1.0`) com auth, membros, mapa,
     posts, eventos, RSVP público, admin e push.
   - `src/core/api/openapi.contract.test.ts` — varre o front e valida que todo endpoint usado
     existe no contrato, com parâmetros, segurança e schemas resolvidos.
   - `src/core/services/api.client.ts` — consome exatamente os endpoints do contrato.
+  - `server/routes/contract.test.ts` — a tabela de rotas do servidor e o contrato OpenAPI
+    correspondem 1:1 (50 operações).
 - **O que foi feito:**
   - Contrato versionado com esquemas (`Member`, `Post`, `Event`, `PublicRsvp`, `Session`,
     `AdminSummary`, `EngagementEvent`), esquemas de segurança (`bearerAuth` + `refreshCookie`) e
@@ -141,10 +149,8 @@ No Windows, também é possível usar o Edge instalado com
   - Regras de backend documentadas no contrato: mascaramento do mapa, unicidade de e-mail no
     RSVP público, capacidade atômica, rate limit, check-in com RSVP e janela do evento.
 - **O que falta (backend):**
-  - Implementar servidor com banco de dados, migrações e seeds.
-  - Garantir RSVP atômico (capacidade), unicidade de e-mail por evento e autorização por papel.
-  - Implementar envio de e-mail, Web Push, upload de imagens e moderação.
   - Testes de integração do front contra a API real (`useMocks=false`).
+  - Upload de imagens em storage real (`POST /media`) e envio de push (Trilha C).
 - **Decisão de stack (29/11/2026):** API como **funções serverless na Vercel** + **Postgres
   gerenciado**, sem Docker — registrada em
   [`docs/adr/0001-backend-na-vercel-com-postgres.md`](./docs/adr/0001-backend-na-vercel-com-postgres.md).
@@ -152,7 +158,7 @@ No Windows, também é possível usar o Edge instalado com
   considerando residência de dados (LGPD), custo no plano gratuito e ease de exportação.
 - **Critérios de aceite:**
   - [x] Contrato OpenAPI publicado e versionado.
-  - [ ] API rodando com autenticação real e banco persistente.
+  - [x] API rodando com autenticação real e banco persistente.
   - [ ] Todos os serviços do front com branch `useMocks=false` validados contra a API.
   - [ ] Testes de integração cobrindo os fluxos principais.
 
@@ -301,10 +307,11 @@ No Windows, também é possível usar o Edge instalado com
 
 ### P0-07 — Autorização e check-in
 
-- **Status:** 🟠 Mock/UI corrigido, backend pendente
-- **Impacto:** o check-in agora exige RSVP confirmado e respeita a janela do evento; o front e o
-  mock já registram auditoria das ações administrativas, mas a **autorização** pelo servidor
-  continua pendente.
+- **Status:** ✅ Implementado
+- **Impacto:** resolvido. O check-in exige RSVP confirmado e respeita a janela do evento; o
+  front e o mock registram auditoria das ações administrativas e, desde a sprint **B6**, o
+  **servidor** também: o papel é conferido no banco a cada requisição (`403` para não-admin)
+  e as ações sensíveis são gravadas na tabela `audit_log` na mesma transação da alteração.
 - **Evidências:**
   - `src/core/services/checkInWindow.ts` — janela: 1h antes do início até o fim do evento
     (ou +3h quando não há encerramento informado).
@@ -313,20 +320,27 @@ No Windows, também é possível usar o Edge instalado com
   - `src/features/events/EventDetailPage.tsx` — botão desabilitado fora da janela, com aviso.
   - `src/features/admin/components/AuditTab.tsx` — log de auditoria exibido no painel admin.
   - `src/mocks/db.test.ts` — check-in sem RSVP, antes, durante e depois da janela.
+  - `server/lib/authorization.ts` — `requireAdmin`: `401` sem sessão válida, `403` com papel
+    insuficiente; o papel é lido de `members.role` (não do token).
+  - `server/lib/audit.ts` — `recordAudit`/`listAuditEntries`: trilha persistida em `audit_log`.
+  - `server/routes/admin.ts` — as 8 operações de `/admin` com auditoria transacional.
+  - `server/routes/admin.test.ts`, `server/lib/authorization.test.ts`, `server/lib/audit.test.ts`
+    — 46 testes cobrindo `401`/`403`, validação, `404` e a gravação da auditoria.
 - **O que foi feito:**
   - Check-in sem RSVP é rejeitado com mensagem clara.
   - Janela de check-in definida, validada no mock e refletida na UI.
   - Erros do check-in aparecem no toast (antes só o erro genérico).
   - Auditoria das ações administrativas (papel, moderação, denúncia) no mock, exibida na aba
     “Auditoria” do painel admin.
-- **O que falta (backend):**
-  - Replicar a checagem de papel em todas as rotas admin (retornar `403`).
-  - Persistir o log de auditoria no banco do servidor.
+  - **Servidor (B6):** as 8 rotas de `/admin` exigem papel `admin` e devolvem `403` para
+    demais papéis; a troca de papel, a resolução de denúncia e a moderação de publicação
+    gravam a entrada de auditoria junto com a alteração (mesma transação), com IP, user-agent
+    e id da requisição.
 - **Critérios de aceite:**
-  - [ ] Rota admin retorna `403` para não-admin no backend.
+  - [x] Rota admin retorna `403` para não-admin no backend.
   - [x] Check-in sem RSVP é rejeitado.
   - [x] Janela de check-in é validada.
-  - [x] Ações administrativas geram log de auditoria (mock; persistência no backend pendente).
+  - [x] Ações administrativas geram log de auditoria (mock e backend).
 
 ---
 
@@ -435,17 +449,17 @@ No Windows, também é possível usar o Edge instalado com
 - **O que falta (backend):**
   - Aprovação de cadastros (fila de espera por aprovação).
   - Envio de push a partir do painel.
-  - Autorização por papel validada pela API (`403`).
 - **Evidências:** `src/features/admin/AdminPage.tsx`,
   `src/features/admin/components/{MembersTab,ModerationTab,EventsTab,MetricsTab,AuditTab}.tsx`,
   `src/features/admin/hooks/useAdminSummary.ts`, `src/features/admin/services/admin.service.ts`,
-  `src/mocks/db.ts` (auditoria e moderação).
+  `src/mocks/db.ts` (auditoria e moderação),
+  `server/routes/admin.ts` (painel no servidor, com `403` por papel — sprint B6).
 - **Critérios de aceite:**
   - [x] Admin altera papel de militante.
   - [x] Admin modera conteúdo.
   - [x] Admin gerencia eventos.
   - [x] Métricas têm filtro de período.
-  - [x] Ações críticas ficam auditadas (mock); persistência no backend pendente.
+  - [x] Ações críticas ficam auditadas (mock e backend).
 
 ---
 
@@ -903,12 +917,12 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 | - | ------- | ------ | ---------- | ------ |
 | B0 | Esqueleto da API | função única (`api/index.ts`) + `server/` com roteamento interno; tabela de rotas 1:1 com o contrato; `GET /api/health`; env do servidor com validação | ADR 0004 | ✅ |
 | B1 | Escolha do provedor | Postgres gerenciado (Neon) e e-mail transacional (Resend), com critério de residência de dados (LGPD) | ADR 0001 | ✅ |
-| B2 | API base + banco | schema de `members`, `posts`, `events`, `rsvps`, `audit_log`; endpoints do contrato; seeds das contas demo; migrações versionadas | B1 | em andamento (schema, migrações e seed entregues; endpoints pendentes) |
-| B3 | Sessão real | refresh token em cookie `httpOnly` + rotação, mantendo o interceptor `401` do front (`src/core/services/tokenRefresh.ts`) | B2 | pendente (próxima entrega) |
-| B4 | Regras de negócio no servidor | replicar engajamento (`engagementCalculator`), teto diário, no-show e mascaramento do mapa (`locationPrivacy.ts`) | B2 | pendente |
-| B5 | Cadastro, recuperação de senha, e-mail e rate limiting | provedor de e-mail transacional | B3, B4 | pendente |
-| B6 | Autorização e auditoria | papéis → `403`; log de ações administrativas | B2, B3 | pendente |
-| B7 | Chave de API real | `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL`; suíte rodando contra a API | B3–B6 | pendente |
+| B2 | API base + banco | schema de `members`, `posts`, `events`, `rsvps`, `audit_log`; endpoints do contrato; seeds das contas demo; migrações versionadas | B1 | ✅ (schema, migrações, seed e endpoints entregues) |
+| B3 | Sessão real | refresh token em cookie `httpOnly` + rotação, mantendo o interceptor `401` do front (`src/core/services/tokenRefresh.ts`) | B2 | ✅ |
+| B4 | Regras de negócio no servidor | replicar engajamento (`engagementCalculator`), teto diário, no-show e mascaramento do mapa (`locationPrivacy.ts`) | B2 | ✅ |
+| B5 | Cadastro, recuperação de senha, e-mail e rate limiting | provedor de e-mail transacional | B3, B4 | ✅ |
+| B6 | Autorização e auditoria | papéis → `403`; log de ações administrativas | B2, B3 | ✅ |
+| B7 | Chave de API real | `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL`; suíte rodando contra a API | B3–B6 | pendente (próxima entrega) |
 
 **Estado da trilha:**
 
@@ -935,10 +949,12 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
   intervalo, a Vercel resolve para "a versão mais recente disponível" (26 na época), de modo que
   **produção ≠ CI** (que rodava em Node 22) e o runtime derivaria sozinho na próxima major.
   Agora build, CI e produção rodam na mesma versão — o Node **26**, o LTS atual.
-- **Próxima entrega: B3 (sessão real)** — hash de senha, cookie `httpOnly` + `SameSite=Lax` +
-  `Secure` e rotação de refresh token com detecção de reuso. As tabelas `refresh_sessions`,
-  `login_attempts`, `password_reset_tokens` e `email_verification_tokens` já existem no schema
-  aplicado, então a sprint não exige migração nova.
+- **B3 entregue (sessão real)** — `server/lib/auth.ts` (hash de senha com scrypt + salt, tokens, access token assinado com `SESSION_SECRET`, cookies `httpOnly`/`Secure`/`SameSite=Lax`) e `server/routes/auth.ts` (login, logout, refresh com rotação, `me` e registro). As tabelas `refresh_sessions`, `login_attempts`, `password_reset_tokens` e `email_verification_tokens` já existiam no schema aplicado — a sprint não exigiu migração nova.
+- **B4 entregue (regras de negócio)** — `server/lib/engagement.ts` e `server/lib/locationPrivacy.ts` replicam no servidor a pontuação, o teto diário de interações, o no-show e o mascaramento de coordenadas do mapa; `server/routes/events.ts` implementa RSVP, cancelamento e check-in com janela.
+- **B5 entregue (cadastro, recuperação, e-mail e rate limit)** — registro, recuperação de senha, redefinição com token de uso único, verificação de e-mail e envio via Resend (domínio verificado). O rate limit de login (5 falhas / 15 min) usa a tabela `login_attempts`.
+- **B6 entregue (autorização e auditoria)** — `server/lib/authorization.ts` confere o papel **no banco** e devolve `401` (sessão ausente/inválida) ou `403` (papel insuficiente) em todas as 8 rotas de `/admin`; `server/lib/audit.ts` grava as ações sensíveis na tabela `audit_log` **na mesma transação** da alteração, e `GET /admin/audit` expõe a trilha (mais recentes primeiro). As 8 operações do painel saíram do `501`: `getAdminSummary`, `listAdminMembers`, `updateMemberRole`, `listReports`, `updateReport`, `moderatePost`, `getAdminMetrics` e `listAuditEntries`. Tests: `server/routes/admin.test.ts` (28), `server/lib/authorization.test.ts` (10) e `server/lib/audit.test.ts` (8).
+- **Criterio de papel replicado do front** — o front já restringe o painel a `role === 'admin'` (`RequireAdmin`), mas isso é apenas interface: a decisão final é do servidor, que consulta `members.role` a cada requisição (o token não carrega o papel, para que uma promoção passe a valer sem novo login).
+- **Próxima entrega: B7 (chave de API real)** — virar o front para `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL` e rodar a suíte contra a API real, com os testes de integração do contrato. As dependências externas (Neon, Resend, variáveis na Vercel) já estão prontas, então a B7 não exige ação do titular.
 
 ### Trilha C — Operação (P1/P2)
 
@@ -987,7 +1003,7 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 | Privacidade do mapa | `src/core/services/locationPrivacy.ts`                                                                  |
 | Ambiente            | `.env.development`, `.env.example`, `README.md`                                                         |
 | RSVP público        | `src/features/events/PublicRsvpPage.tsx`, `src/mocks/db.ts`                                             |
-| Autorização         | `src/core/components/RequireAdmin.tsx`, `src/mocks/db.ts`                                               |
+| Autorização         | `src/core/components/RequireAdmin.tsx`, `src/mocks/db.ts`, `server/lib/authorization.ts`, `server/routes/admin.ts` |
 | Feed                | `src/features/feed/`                                                                                    |
 | Eventos             | `src/features/events/`                                                                                  |
 | Admin               | `src/features/admin/`                                                                                   |
@@ -1002,6 +1018,7 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 | Geocodificação      | `src/core/services/geocoding.service.ts`, `src/core/hooks/useGeocodeSearch.ts`                          |
 | Deploy              | `vercel.json`, `firebase.json`, `public/_redirects`, `deploy/nginx.conf`, `scripts/prepare-deploy.mjs` |
 | Backend/API         | `api/index.ts`, `server/app.ts`, `server/routes/`, `server/lib/router.ts`, `server/lib/env.ts`     |
+| Autorização/auditoria | `server/lib/authorization.ts`, `server/lib/audit.ts`, `server/routes/admin.ts`                  |
 | Banco e migrações   | `server/lib/db.ts`, `db/migrations/001_init.sql`, `scripts/migrate.mjs`, `scripts/seed.ts`          |
 | Contrato da API     | `openapi/openapi.json`, `server/routes/contract.test.ts`                                           |
 | E-mail transacional | `server/lib/`, `README.md` (registros DNS de envio e de entrada)                                  |
@@ -1015,6 +1032,19 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 05/12/2026 | **Sprint B6 entregue — autorização e auditoria no servidor.** `server/lib/authorization.ts`
+  confere o papel **no banco** (`members.role`, não o token) e devolve `401` sem sessão
+  válida ou `403` para papel insuficiente em todas as 8 rotas de `/admin`; `server/lib/audit.ts`
+  grava as ações sensíveis na tabela `audit_log` **na mesma transação** da alteração (troca de
+  papel, resolução de denúncia, moderação de publicação), com IP, user-agent e id da requisição,
+  e `GET /admin/audit` expõe a trilha (mais recentes primeiro). As 8 operações do painel
+  saíram do `501`: `getAdminSummary`, `listAdminMembers`, `updateMemberRole`, `listReports`,
+  `updateReport`, `moderatePost`, `getAdminMetrics` e `listAuditEntries`. Tests novos:
+  `server/routes/admin.test.ts` (28), `server/lib/authorization.test.ts` (10) e
+  `server/lib/audit.test.ts` (8). Baseline: 1004 testes em 119 arquivos, cobertura 90,55% /
+  80,04% / 91,81% / 92,04%, lint e build limpos, bundle em 220,3 kB gzip. B2–B5 concluídas;
+  a próxima entrega é a **B7** (virar o front para a API real), que não depende de ação do
+  titular. |
 | 05/12/2026 | **E-mail de entrada resolvido** (Trilha A concluída): o apex `lulafreire.com.br` passou
   a ter os registros `MX 0 mx1.forwardemail.net` e `MX 20 mx2.forwardemail.net` mais o TXT
   `forward-email=luizalbertofreire@gmail.com` (catch-all, Forward Email plano Free) —

@@ -16,11 +16,17 @@ import {
   getMemberHandler,
   updateMyProfileHandler,
 } from './members.js'
+import { createRsvpHandler, deleteRsvpHandler, checkInHandler } from './events.js'
 import {
-  createRsvpHandler,
-  deleteRsvpHandler,
-  checkInHandler,
-} from './events.js'
+  getAdminSummaryHandler,
+  listAdminMembersHandler,
+  updateMemberRoleHandler,
+  listReportsHandler,
+  updateReportHandler,
+  moderatePostHandler,
+  getAdminMetricsHandler,
+  listAuditEntriesHandler,
+} from './admin.js'
 import { pending } from './pending.js'
 
 /**
@@ -239,49 +245,49 @@ export const routes: Route[] = [
     method: 'GET',
     path: '/admin/summary',
     operationId: 'getAdminSummary',
-    handler: pending('getAdminSummary'),
+    handler: getAdminSummaryHandler,
   },
   {
     method: 'GET',
     path: '/admin/members',
     operationId: 'listAdminMembers',
-    handler: pending('listAdminMembers'),
+    handler: listAdminMembersHandler,
   },
   {
     method: 'PATCH',
     path: '/admin/members/:memberId/role',
     operationId: 'updateMemberRole',
-    handler: pending('updateMemberRole'),
+    handler: updateMemberRoleHandler,
   },
   {
     method: 'GET',
     path: '/admin/reports',
     operationId: 'listReports',
-    handler: pending('listReports'),
+    handler: listReportsHandler,
   },
   {
     method: 'PATCH',
     path: '/admin/reports/:reportId',
     operationId: 'updateReport',
-    handler: pending('updateReport'),
+    handler: updateReportHandler,
   },
   {
     method: 'POST',
     path: '/admin/posts/:postId/moderation',
     operationId: 'moderatePost',
-    handler: pending('moderatePost'),
+    handler: moderatePostHandler,
   },
   {
     method: 'GET',
     path: '/admin/metrics',
     operationId: 'getAdminMetrics',
-    handler: pending('getAdminMetrics'),
+    handler: getAdminMetricsHandler,
   },
   {
     method: 'GET',
     path: '/admin/audit',
     operationId: 'listAuditEntries',
-    handler: pending('listAuditEntries'),
+    handler: listAuditEntriesHandler,
   },
 
   // ── media — sprint C1 ─────────────────────────────────────────────────────────
