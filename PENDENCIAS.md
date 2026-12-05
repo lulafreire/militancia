@@ -876,7 +876,7 @@ Vercel). Depois que os registros propagarem, a Vercel emite o TLS automaticament
 | `MX` | `send` | `feedback-smtp.sa-east-1.amazonses.com` | `10` | *Return-Path* (bounces) | ✅ verified |
 | `TXT` | `send` | `v=spf1 include:amazonses.com ~all` | — | SPF do *Return-Path* | ✅ verified |
 | `CNAME` | `rsend` | `send.forge.rmta.net` | — | DKIM do SES | ✅ verified |
-| `MX` | `@` (apex) | **do provedor de e-mail de entrada** | `10` | receber em `contato@lulafreire.com.br` | ⏳ pendente |
+| `MX` | `@` (apex) | `0 mx1.forwardemail.net.` e `20 mx2.forwardemail.net.` | `0`/`20` | receber em `contato@lulafreire.com.br` | ✅ verificado |
 
 Os quatro primeiros vêm do painel do Resend (domínio `lulafreire.com.br`, região de envio
 `sa-east-1`, criado em 02/12/2026) e ficam no subdomínio `send`/prefixos — **não** ocupam o
@@ -885,11 +885,11 @@ Os quatro primeiros vêm do painel do Resend (domínio `lulafreire.com.br`, regi
 idênticos aos gerados pelo Resend (DKIM comparado byte a byte). O domínio está **`verified`**
 no painel do Resend — o envio está liberado.
 
-O quinto é do provedor de e-mail de entrada e é o que faz `contato@lulafreire.com.br` receber
-de verdade: hoje o apex **não tem MX** e o host `82.180.153.77` **não escuta na porta 25**,
-então não há servidor de e-mail no próprio site. A opção gratuita é o **Forward Email** (plano
-Free, encaminhamento para um e-mail pessoal): pede um `MX` em `contato` → `mx1.forwardemail.net`
-e `mx2.forwardemail.net` (prioridade `10`/`20`) e, opcionalmente, um `SPF` no apex
+O quinto é do provedor de e-mail de entrada (Forward Email, plano Free): os registros `MX` do
+apex apontam para `mx1.forwardemail.net` e `mx2.forwardemail.net`, e o TXT
+`forward-email=luizalbertofreire@gmail.com` (catch-all) encaminha qualquer endereço no domínio
+— incluindo `contato@lulafreire.com.br` — para o Gmail pessoal. Confirmado com envio real de
+teste e verificado nos resolvers 1.1.1.1, dns.google e 9.9.9.9.
 (`v=spf1 include:spf.forwardemail.net include:amazonses.com ~all`).
 
 
@@ -1015,6 +1015,11 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 05/12/2026 | **E-mail de entrada resolvido** (Trilha A concluída): o apex `lulafreire.com.br` passou
+  a ter os registros `MX 0 mx1.forwardemail.net` e `MX 20 mx2.forwardemail.net` mais o TXT
+  `forward-email=luizalbertofreire@gmail.com` (catch-all, Forward Email plano Free) —
+  `contato@lulafreire.com.br` agora recebe e encaminha para o Gmail pessoal. Confirmado com
+  envio real de teste e verificado nos resolvers 1.1.1.1, dns.google e 9.9.9.9. |
 | 04/12/2026 | Runtime **fixado no Node 26** (`engines.node = 26.x`), alinhando build, CI e produção: antes o CI rodava em Node 22 e a Vercel resolvia o intervalo `>=22.12.0` para "a versão mais recente" (26), então produção ≠ CI e o runtime derivaria sozinho na próxima major. O `localStorage` do ambiente de teste foi corrigido (o Node 26 expõe um global nativo que sombreia o `Storage` do jsdom e derrubava 209 testes de uma vez). Trilha A concluída (A1–A5, A7): domínio canônico no ar com TLS válido, `robots.txt`, `sitemap.xml`, RSVP público, manifest e Service Worker respondendo **200**. Release `v0.4.0`. |
 | 03/12/2026 | Domínio `lulafreire.com.br` **verificado no Resend** (região de envio `sa-east-1`): os 4 registros de envio (DKIM, SPF e *Return-Path* no subdomínio `send`) foram cadastrados e conferidos nos dois autoritativos da zona e em três resolvers públicos (DKIM comparado byte a byte). E-mail de contato do app migrado para `contato@lulafreire.com.br` — o endereço anterior, no subdomínio `militancia`, nunca recebeu e-mail (um `CNAME` não pode coexistir com `MX`, RFC 1912 §2.5). |
 | 02/12/2026 | **Persistência real:** camada de acesso ao Postgres (`server/lib/db.ts`), runner de migrações versionadas (`npm run db:migrate`) e *seed* idempotente (`npm run db:seed`). O schema foi aplicado no Neon de São Paulo (19 tabelas + `schema_migrations`, 65 índices, 5 *triggers*, 215 *constraints`) e `GET /api/health` passou a consultar o banco (respondendo `503` quando inacessível). Logomarca passa a ser o ícone `flag-fill` do Bootstrap Icons, rasterizado em Node puro a partir do SVG versionado (sem `sharp`/`canvas`/`resvg`). Função e banco alinhados na mesma região (São Paulo). |
