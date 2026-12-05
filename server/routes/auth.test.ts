@@ -39,6 +39,31 @@ vi.mock('../lib/db.js', () => ({
   query: vi.fn(),
 }))
 
+interface LoginSuccessBody {
+  token: string
+  member: {
+    id: string
+    name: string
+    email: string
+    role: string
+    city: string
+    state: string
+    avatarUrl: string | null
+    lat: number
+    lng: number
+    mapPrecision: string
+    engagementPoints: number
+    bio: string | null
+    joinedAt: string
+    onboardingCompleted: boolean
+  }
+}
+
+interface ErrorBody {
+  message: string
+  code: string
+}
+
 function makeContext(overrides: {
   method?: string
   url?: string
@@ -99,7 +124,7 @@ describe('rotas de auth', () => {
         body: { email: 'ana@exemplo.com', password: 'senha123' } as { email: string; password: string },
       })
       const res = await loginHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as LoginSuccessBody
 
       expect(res.status).toBe(200)
       expect(body.token).toBeDefined()
@@ -119,7 +144,7 @@ describe('rotas de auth', () => {
         body: { email: 'ana@exemplo.com', password: 'senha-errada' },
       })
       const res = await loginHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(401)
       expect(body.code).toBe('invalid_credentials')
@@ -133,7 +158,7 @@ describe('rotas de auth', () => {
         body: { email: 'naoexiste@exemplo.com', password: 'qualquer' },
       })
       const res = await loginHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(401)
       expect(body.code).toBe('invalid_credentials')
@@ -146,7 +171,7 @@ describe('rotas de auth', () => {
         body: { email: 'bloqueado@exemplo.com', password: 'qualquer' },
       })
       const res = await loginHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(429)
       expect(body.code).toBe('too_many_attempts')
@@ -157,7 +182,7 @@ describe('rotas de auth', () => {
         body: { email: 'não-é-um-email', password: 'curto' },
       })
       const res = await loginHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(400)
       expect(body.code).toBe('validation_error')
@@ -200,7 +225,7 @@ describe('rotas de auth', () => {
         headers: { cookie: 'refresh_token=um-token-valido' },
       })
       const res = await refreshHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as LoginSuccessBody
 
       expect(res.status).toBe(200)
       expect(body.token).toBeDefined()
@@ -211,7 +236,7 @@ describe('rotas de auth', () => {
     it('retorna 401 quando não há cookie de refresh', async () => {
       const ctx = makeContext()
       const res = await refreshHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(401)
       expect(body.code).toBe('missing_refresh_token')
@@ -229,7 +254,7 @@ describe('rotas de auth', () => {
         headers: { authorization: `Bearer ${token}` },
       })
       const res = await getCurrentMemberHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as LoginSuccessBody
 
       expect(res.status).toBe(200)
       expect(body.member.id).toBe('m1')
@@ -239,7 +264,7 @@ describe('rotas de auth', () => {
     it('retorna 401 quando não há token de acesso', async () => {
       const ctx = makeContext({ method: 'GET', url: 'http://localhost/api/auth/me' })
       const res = await getCurrentMemberHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(401)
       expect(body.code).toBe('missing_access_token')
@@ -252,7 +277,7 @@ describe('rotas de auth', () => {
         headers: { authorization: 'Bearer token.invalido' },
       })
       const res = await getCurrentMemberHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(401)
       expect(body.code).toBe('invalid_access_token')
@@ -273,7 +298,7 @@ describe('rotas de auth', () => {
         },
       })
       const res = await registerHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as LoginSuccessBody
 
       expect(res.status).toBe(201)
       expect(body.token).toBeDefined()
@@ -293,7 +318,7 @@ describe('rotas de auth', () => {
         },
       })
       const res = await registerHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(409)
       expect(body.code).toBe('email_already_registered')
@@ -309,7 +334,7 @@ describe('rotas de auth', () => {
         },
       })
       const res = await registerHandler(ctx)
-      const body = await res.json() as any
+      const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(400)
       expect(body.code).toBe('validation_error')
