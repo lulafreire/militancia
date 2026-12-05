@@ -6,6 +6,9 @@ import {
   refreshHandler,
   getCurrentMemberHandler,
   registerHandler,
+  requestPasswordResetHandler,
+  confirmPasswordResetHandler,
+  verifyEmailHandler,
 } from './auth.js'
 import { createAccessToken } from '../lib/auth.js'
 import { query } from '../lib/db.js'
@@ -334,6 +337,130 @@ describe('rotas de auth', () => {
         },
       })
       const res = await registerHandler(ctx)
+      const body = (await res.json()) as ErrorBody
+
+      expect(res.status).toBe(400)
+      expect(body.code).toBe('validation_error')
+    })
+  })
+
+  describe('POST /auth/password-reset', () => {
+    it('retorna 202 (neutro) quando o e-mail existe', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm1', email: 'ana@exemplo.com' },
+      ]) // findMemberByEmail
+      vi.mocked(query).mockResolvedValueOnce([]) // INSERT password_reset_tokens
+
+      const ctx = makeContext({
+        body: { email: 'ana@exemplo.com' },
+      })
+      const res = await requestPasswordResetHandler(ctx)
+      const body = (await res.json()) as ErrorBody
+
+      expect(res.status).toBe(202)
+      expect(body.message).toContain('aceita')
+    })
+
+    it('retorna 202 (neutro) quando o e-mail não existe', async () => {
+      vi.mocked(query).mockResolvedValueOnce([]) // findMemberByEmail (não encontrado)
+
+      const ctx = makeContext({
+        body: { email: 'naoexiste@exemplo.com' },
+      })
+      const res = await requestPasswordResetHandler(ctx)
+      const body = (await res.json()) as ErrorBody
+
+      expect(res.status).toBe(202)
+      expect(body.message).toContain('aceita')
+    })
+
+    it('retorna 400 quando o e-mail é inválido', async () => {
+      const ctx = makeContext({
+        body: { email: 'não-é-um-email' },
+      })
+      const res = await requestPasswordResetHandler(ctx)
+      const body = (await res.json()) as ErrorBody
+
+      expect(res.status).toBe(400)
+      expect(body.code).toBe('validation_error')
+    })
+  })
+
+  describe('POST /auth/password-reset/confirm', () => {
+    it('retorna 204 quando o token é válido', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'prt1', member_id: 'm1' },
+      ]) // findActivePasswordResetToken
+      vi.mocked(query).mockResolvedValueOnce([]) // UPDATE members (senha)
+      vi.mocked(query).mockResolvedValueOnce([]) // markPasswordResetTokenAsUsed
+
+      const ctx = makeContext({
+        body: { token: 'um-token-de-10-caracteres', password: 'senhaNova123' },
+      })
+      const res = await confirmPasswordResetHandler(ctx)
+
+      expect(res.status).toBe(204)
+    })
+
+    it('retorna 400 quando o token é inválido', async () => {
+      vi.mocked(query).mockResolvedValueOnce([]) // findActivePasswordResetToken
+
+      const ctx = makeContext({
+        body: { token: 'token-invalido', password: 'senhaNova123' },
+      })
+      const res = await confirmPasswordResetHandler(ctx)
+      const body = (await res.json()) as ErrorBody
+
+      expect(res.status).toBe(400)
+      expect(body.code).toBe('invalid_token')
+    })
+
+    it('retorna 400 quando a senha é muito curta', async () => {
+      const ctx = makeContext({
+        body: { token: 'um-token-de-10-caracteres', password: 'curta' },
+      })
+      const res = await confirmPasswordResetHandler(ctx)
+      const body = (await res.json()) as ErrorBody
+
+      expect(res.status).toBe(400)
+      expect(body.code).toBe('validation_error')
+    })
+  })
+
+  describe('POST /auth/verify-email', () => {
+    it('retorna 204 quando o token é válido', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'evt1', member_id: 'm1' },
+      ]) // findActiveEmailVerificationToken
+      vi.mocked(query).mockResolvedValueOnce([]) // UPDATE members (email_verified_at)
+      vi.mocked(query).mockResolvedValueOnce([]) // markEmailVerificationTokenAsUsed
+
+      const ctx = makeContext({
+        body: { token: 'um-token-de-10-caracteres' },
+      })
+      const res = await verifyEmailHandler(ctx)
+
+      expect(res.status).toBe(204)
+    })
+
+    it('retorna 400 quando o token é inválido', async () => {
+      vi.mocked(query).mockResolvedValueOnce([]) // findActiveEmailVerificationToken
+
+      const ctx = makeContext({
+        body: { token: 'token-invalido' },
+      })
+      const res = await verifyEmailHandler(ctx)
+      const body = (await res.json()) as ErrorBody
+
+      expect(res.status).toBe(400)
+      expect(body.code).toBe('invalid_token')
+    })
+
+    it('retorna 400 quando o token é muito curto', async () => {
+      const ctx = makeContext({
+        body: { token: 'curto' },
+      })
+      const res = await verifyEmailHandler(ctx)
       const body = (await res.json()) as ErrorBody
 
       expect(res.status).toBe(400)
