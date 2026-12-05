@@ -516,15 +516,20 @@ valores **exatamente** como aparecem no painel (a chave DKIM é pública por nat
 > verification** — o painel às vezes exibe o resultado de uma checagem antiga.
 
 **3. Garanta que o apex recebe e-mail.** Os registros acima resolvem apenas o **envio**. Para
-que `contato@lulafreire.com.br` receba mensagens é preciso:
+que `contato@lulafreire.com.br` receba mensagens, cadastre os registros abaixo no DNS do apex:
 
-- um registro `MX` no **apex** `lulafreire.com.br` apontando para o provedor de e-mail
-  (Hostinger Email, Zoho, Google Workspace, ou o servidor de e-mail do host próprio — o
-  `82.180.153.77` hoje **não** escuta na porta 25, então não serve sozinho); e
-- uma caixa postal ou encaminhamento `contato@lulafreire.com.br` nesse provedor.
+| Tipo | Nome | Valor | Prioridade |
+| ---- | ---- | ----- | ---------- |
+| `MX` | `@` | `mx1.forwardemail.net` | `0` |
+| `MX` | `@` | `mx2.forwardemail.net` | `20` |
+| `TXT` | `@` | `forward-email=luizalbertofreire@gmail.com` | — |
 
-Sem o passo 3, o endereço existe e o app o publica (política de privacidade), mas nenhuma
-mensagem chega — e a política de privacidade precisa de um canal real (LGPD).
+> No plano **Free** do Forward Email não há mailbox próprio — apenas aliases de encaminhamento
+> (ilimitados e grátis), gerenciados via registros DNS TXT. O TXT acima é um *catch-all*: qualquer
+> endereço no domínio (incluindo `contato@lulafreire.com.br`) é encaminhado para o Gmail
+> pessoal (`luizalbertofreire@gmail.com`). Sem o passo 3, o endereço existe e o app o publica
+> (política de privacidade), mas nenhuma mensagem chega — e a política de privacidade precisa de
+> um canal real (LGPD).
 
 **4. Configure a variável** `EMAIL_FROM=contato@lulafreire.com.br` na Vercel
 (*Settings → Environment Variables*, alvos **Production**, **Preview** e **Development**) e
