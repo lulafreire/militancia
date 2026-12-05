@@ -1,5 +1,6 @@
 import type { Route } from '../lib/types.js'
 import { healthHandler } from './health.js'
+import { loginHandler, logoutHandler, registerHandler, refreshHandler, getCurrentMemberHandler } from './auth.js'
 import { pending } from './pending.js'
 
 /**
@@ -15,22 +16,22 @@ export const routes: Route[] = [
   // ── Operação (fora do contrato) ────────────────────────────────────────────────
   { method: 'GET', path: '/health', operationId: 'health', handler: healthHandler },
 
-  // ── auth — sprint B2 ──────────────────────────────────────────────────────────
-  { method: 'POST', path: '/auth/login', operationId: 'login', handler: pending('login') },
-  { method: 'POST', path: '/auth/logout', operationId: 'logout', handler: pending('logout') },
+  // ── auth — sprint B3 ──────────────────────────────────────────────────────────
+  { method: 'POST', path: '/auth/login', operationId: 'login', handler: loginHandler },
+  { method: 'POST', path: '/auth/logout', operationId: 'logout', handler: logoutHandler },
   {
     method: 'POST',
     path: '/auth/refresh',
     operationId: 'refreshSession',
-    handler: pending('refreshSession'),
+    handler: refreshHandler,
   },
   {
     method: 'GET',
     path: '/auth/me',
     operationId: 'getCurrentMember',
-    handler: pending('getCurrentMember'),
+    handler: getCurrentMemberHandler,
   },
-  { method: 'POST', path: '/auth/register', operationId: 'register', handler: pending('register') },
+  { method: 'POST', path: '/auth/register', operationId: 'register', handler: registerHandler },
   {
     method: 'POST',
     path: '/auth/password-reset',
