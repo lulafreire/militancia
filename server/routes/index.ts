@@ -6,6 +6,9 @@ import {
   registerHandler,
   refreshHandler,
   getCurrentMemberHandler,
+  requestPasswordResetHandler,
+  confirmPasswordResetHandler,
+  verifyEmailHandler,
 } from './auth.js'
 import {
   getMyEngagementHandler,
@@ -53,19 +56,19 @@ export const routes: Route[] = [
     method: 'POST',
     path: '/auth/password-reset',
     operationId: 'requestPasswordReset',
-    handler: pending('requestPasswordReset'),
+    handler: requestPasswordResetHandler,
   },
   {
     method: 'POST',
     path: '/auth/password-reset/confirm',
     operationId: 'confirmPasswordReset',
-    handler: pending('confirmPasswordReset'),
+    handler: confirmPasswordResetHandler,
   },
   {
     method: 'POST',
     path: '/auth/verify-email',
     operationId: 'verifyEmail',
-    handler: pending('verifyEmail'),
+    handler: verifyEmailHandler,
   },
 
   // ── members — sprint B4 ───────────────────────────────────────────────────────

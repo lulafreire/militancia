@@ -553,3 +553,269 @@ export async function registerHandler(context: RouteContext): Promise<Response> 
     { 'Set-Cookie': buildRefreshTokenCookie(token) },
   )
 }
+
+/**
+ * Valida o corpo de solicitação de reset de senha.
+ */
+function validatePasswordResetRequestBody(body: unknown): { email: string } {
+  if (!body || typeof body !== 'object') {
+    throw new Error('Corpo da requisição inválido.')
+  }
+  const { email } = body as Record<string, unknown>
+  if (typeof email !== 'string' || !email.includes('@')) {
+    throw new Error('E-mail inválido.')
+  }
+  return { email: email.toLowerCase().trim() }
+}
+
+/**
+ * Valida o corpo de confirmação de reset de senha.
+ */
+function validatePasswordResetConfirmBody(body: unknown): {
+  token: string
+  password: string
+} {
+  if (!body || typeof body !== 'object') {
+    throw new Error('Corpo da requisição inválido.')
+  }
+  const { token, password } = body as Record<string, unknown>
+  if (typeof token !== 'string' || token.length < 10) {
+    throw new Error('Token inválido.')
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    throw new Error('A senha deve ter pelo menos 8 caracteres.')
+  }
+  return { token, password }
+}
+
+/**
+ * Valida o corpo de verificação de e-mail.
+ */
+function validateVerifyEmailBody(body: unknown): { token: string } {
+  if (!body || typeof body !== 'object') {
+    throw new Error('Corpo da requisição inválido.')
+  }
+  const { token } = body as Record<string, unknown>
+  if (typeof token !== 'string' || token.length < 10) {
+    throw new Error('Token inválido.')
+  }
+  return { token }
+}
+
+/**
+ * Busca um token de reset de senha ativo (não usado e não expirado).
+ */
+async function findActivePasswordResetToken(
+  token: string,
+): Promise<{ id: string; memberId: string } | null> {
+  const rows = await query<{ id: string; member_id: string }>(
+    `SELECT id, member_id
+       FROM password_reset_tokens
+      WHERE token_hash = $1
+        AND used_at IS NULL
+        AND expires_at > NOW()`,
+    [hashToken(token)],
+  )
+  if (rows.length === 0) return null
+  return { id: rows[0].id, memberId: rows[0].member_id }
+}
+
+/**
+ * Busca um token de verificação de e-mail ativo (não usado e não expirado).
+ */
+async function findActiveEmailVerificationToken(
+  token: string,
+): Promise<{ id: string; memberId: string } | null> {
+  const rows = await query<{ id: string; member_id: string }>(
+    `SELECT id, member_id
+       FROM email_verification_tokens
+      WHERE token_hash = $1
+        AND used_at IS NULL
+        AND expires_at > NOW()`,
+    [hashToken(token)],
+  )
+  if (rows.length === 0) return null
+  return { id: rows[0].id, memberId: rows[0].member_id }
+}
+
+/**
+ * Marca um token como usado (define `used_at`).
+ */
+async function markPasswordResetTokenAsUsed(tokenId: string): Promise<void> {
+  await query(
+    `UPDATE password_reset_tokens
+       SET used_at = NOW()
+     WHERE id = $1
+       AND used_at IS NULL`,
+    [tokenId],
+  )
+}
+
+/**
+ * Marca um token de verificação de e-mail como usado (define `used_at`).
+ */
+async function markEmailVerificationTokenAsUsed(tokenId: string): Promise<void> {
+  await query(
+    `UPDATE email_verification_tokens
+       SET used_at = NOW()
+     WHERE id = $1
+       AND used_at IS NULL`,
+    [tokenId],
+  )
+}
+
+/**
+ * Envia e-mail de reset de senha via Resend.
+ */
+async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
+  const env = parseEnv()
+  if (!env.ok || !env.env.RESEND_API_KEY) {
+    logger.info('auth.password-reset.email.skip', {
+      reason: 'RESEND_API_KEY não configurada',
+      email,
+    })
+    return
+  }
+  try {
+    const resetUrl = `https://militancia.lulafreire.com.br/reset-password?token=${token}`
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: env.env.EMAIL_FROM ?? 'contato@lulafreire.com.br',
+        to: [email],
+        subject: 'Redefinição de senha - Militância Conectada',
+        html: `<p>Clique no link para redefinir sua senha: <a href="${resetUrl}">${resetUrl}</a></p><p>O link expira em 1 hora.</p>`,
+      }),
+    })
+    logger.info('auth.password-reset.email.sent', { email })
+  } catch (error) {
+    logger.warn('auth.password-reset.email.failed', {
+      email,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
+/**
+ * `POST /auth/password-reset` — solicita redefinição de senha.
+ * Resposta neutra (202): não revela se o e-mail está cadastrado.
+ */
+export async function requestPasswordResetHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  let body: { email: string }
+  try {
+    body = validatePasswordResetRequestBody(context.body)
+  } catch (error) {
+    return validationErrorResponse(
+      error instanceof Error ? error.message : 'Corpo da requisição inválido.',
+    )
+  }
+
+  const result = await findMemberByEmail(body.email)
+  if (result) {
+    const token = generateToken()
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString() // 1 hora
+    await query(
+      `INSERT INTO password_reset_tokens (id, member_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, $4)`,
+      [generateToken(), result.member.id, hashToken(token), expiresAt],
+    )
+    await sendPasswordResetEmail(body.email, token)
+  }
+
+  // Resposta neutra: não revela se o e-mail existe.
+  return json({ message: 'Solicitação aceita.' }, 202)
+}
+
+/**
+ * `POST /auth/password-reset/confirm` — redefine a senha usando o token.
+ */
+export async function confirmPasswordResetHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  let body: { token: string; password: string }
+  try {
+    body = validatePasswordResetConfirmBody(context.body)
+  } catch (error) {
+    return validationErrorResponse(
+      error instanceof Error ? error.message : 'Corpo da requisição inválido.',
+    )
+  }
+
+  const tokenRecord = await findActivePasswordResetToken(body.token)
+  if (!tokenRecord) {
+    return json(
+      { message: 'Token inválido ou expirado.', code: 'invalid_token' },
+      400,
+    )
+  }
+
+  const passwordHash = await hashPassword(body.password)
+  await query(
+    `UPDATE members
+       SET password_hash = $1,
+           updated_at = NOW()
+     WHERE id = $2`,
+    [passwordHash, tokenRecord.memberId],
+  )
+  await markPasswordResetTokenAsUsed(tokenRecord.id)
+
+  logger.info('auth.password-reset.confirm.success', {
+    memberId: tokenRecord.memberId,
+  })
+
+  return noContent()
+}
+
+/**
+ * `POST /auth/verify-email` — confirma o e-mail do cadastro.
+ */
+export async function verifyEmailHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  let body: { token: string }
+  try {
+    body = validateVerifyEmailBody(context.body)
+  } catch (error) {
+    return validationErrorResponse(
+      error instanceof Error ? error.message : 'Corpo da requisição inválido.',
+    )
+  }
+
+  const tokenRecord = await findActiveEmailVerificationToken(body.token)
+  if (!tokenRecord) {
+    return json(
+      { message: 'Token inválido ou expirado.', code: 'invalid_token' },
+      400,
+    )
+  }
+
+  await query(
+    `UPDATE members
+       SET email_verified_at = NOW(),
+           updated_at = NOW()
+     WHERE id = $1`,
+    [tokenRecord.memberId],
+  )
+  await markEmailVerificationTokenAsUsed(tokenRecord.id)
+
+  logger.info('auth.verify-email.success', {
+    memberId: tokenRecord.memberId,
+  })
+
+  return noContent()
+}
