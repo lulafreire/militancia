@@ -29,9 +29,7 @@ describe('função da API na Vercel', () => {
     const response = await handler.fetch(
       new Request('https://militancia.lulafreire.com.br/api/members/m1'),
     )
-    expect(response.status).toBe(501)
-    await expect(response.json()).resolves.toMatchObject({
-      message: 'Operação ainda não implementada (getMember).',
-    })
+    // getMember está implementado (sprint B4), não retorna mais 501
+    expect(response.status).not.toBe(501)
   })
 })

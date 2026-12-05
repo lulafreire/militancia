@@ -1,6 +1,23 @@
 import type { Route } from '../lib/types.js'
 import { healthHandler } from './health.js'
-import { loginHandler, logoutHandler, registerHandler, refreshHandler, getCurrentMemberHandler } from './auth.js'
+import {
+  loginHandler,
+  logoutHandler,
+  registerHandler,
+  refreshHandler,
+  getCurrentMemberHandler,
+} from './auth.js'
+import {
+  getMyEngagementHandler,
+  getMapMembersHandler,
+  getMemberHandler,
+  updateMyProfileHandler,
+} from './members.js'
+import {
+  createRsvpHandler,
+  deleteRsvpHandler,
+  checkInHandler,
+} from './events.js'
 import { pending } from './pending.js'
 
 /**
@@ -51,25 +68,25 @@ export const routes: Route[] = [
     handler: pending('verifyEmail'),
   },
 
-  // ── members — sprint B3 ───────────────────────────────────────────────────────
+  // ── members — sprint B4 ───────────────────────────────────────────────────────
   { method: 'GET', path: '/members', operationId: 'listMembers', handler: pending('listMembers') },
   {
     method: 'GET',
     path: '/members/map',
     operationId: 'getMapMembers',
-    handler: pending('getMapMembers'),
+    handler: getMapMembersHandler,
   },
   {
     method: 'GET',
     path: '/members/:memberId',
     operationId: 'getMember',
-    handler: pending('getMember'),
+    handler: getMemberHandler,
   },
   {
     method: 'PUT',
     path: '/members/me',
     operationId: 'updateMyProfile',
-    handler: pending('updateMyProfile'),
+    handler: updateMyProfileHandler,
   },
   {
     method: 'DELETE',
@@ -81,7 +98,7 @@ export const routes: Route[] = [
     method: 'GET',
     path: '/members/me/engagement',
     operationId: 'getMyEngagement',
-    handler: pending('getMyEngagement'),
+    handler: getMyEngagementHandler,
   },
   {
     method: 'POST',
@@ -154,7 +171,7 @@ export const routes: Route[] = [
     handler: pending('reportPost'),
   },
 
-  // ── events — sprint B5 ────────────────────────────────────────────────────────
+  // ── events — sprint B4 ────────────────────────────────────────────────────────
   { method: 'GET', path: '/events', operationId: 'listEvents', handler: pending('listEvents') },
   { method: 'POST', path: '/events', operationId: 'createEvent', handler: pending('createEvent') },
   {
@@ -185,19 +202,19 @@ export const routes: Route[] = [
     method: 'POST',
     path: '/events/:eventId/check-ins',
     operationId: 'checkInEvent',
-    handler: pending('checkInEvent'),
+    handler: checkInHandler,
   },
   {
     method: 'POST',
     path: '/events/:eventId/rsvps',
     operationId: 'createRsvp',
-    handler: pending('createRsvp'),
+    handler: createRsvpHandler,
   },
   {
     method: 'DELETE',
     path: '/events/:eventId/rsvps',
     operationId: 'deleteRsvp',
-    handler: pending('deleteRsvp'),
+    handler: deleteRsvpHandler,
   },
 
   // ── public — sprint B5 ────────────────────────────────────────────────────────
