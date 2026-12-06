@@ -1130,6 +1130,17 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Fix de paridade: opcionais do `Member` omitidos em vez de `null`.** A validação E2E
+  da B7.4 expôs que `GET /auth/me` (e login/register/refresh) devolviam `"avatarUrl": null`
+  e `"bio": null`: o `memberSchema`/`sessionSchema` do front usam `z.string().optional()`
+  (aceita a chave ausente, **rejeita `null`**) e o schema `Member` do contrato não inclui
+  esses campos em `required` — só `type: string`. Login e revalidação de sessão de qualquer
+  conta sem foto/bio (ex.: `admin@militancia.org`) quebrariam em modo API.
+  `GET /members/:memberId` tinha o mesmo problema com `avatarUrl`/`bio`/`contact`
+  (`mapToProfile`). Corrigido nos dois serializadores com `?? undefined`, que o
+  `JSON.stringify` **omite** — paridade com o mock e com os demais serializers (feed,
+  eventos, diretório, admin, audit e attendees já usavam spread condicional). Tests: +2 de
+  regressão (`auth.test.ts` e `members.test.ts`, ambas as direções). |
 | 06/12/2026 | **Sprint B7.4 entregue — perfil e direitos LGPD da API real.** As 7 operações de
   perfil saíram do `501`: `POST /members/me/avatar`, `DELETE /members/me/avatar`,
   `POST /members/me/password`, `GET /members/me/export`,
