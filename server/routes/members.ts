@@ -1,6 +1,7 @@
 import { parseEnv } from '../lib/env.js'
 import { json, noContent, validationErrorResponse } from '../lib/http.js'
-import { hashPassword, validateAccessToken, verifyPassword } from '../lib/auth.js'
+import { generateToken, hashPassword, validateAccessToken, verifyPassword } from '../lib/auth.js'
+import { decodeDataUrl } from './media.js'
 import type { RouteContext } from '../lib/types.js'
 import type { Member, MemberRole } from '../../src/core/types/domain.js'
 import { getPool, query, withTransaction } from '../lib/db.js'
@@ -497,11 +498,13 @@ const MEMBER_RETURNING_COLUMNS = `id, name, email, role, city, state, avatar_url
        map_precision, engagement_points, bio, joined_at, onboarding_completed, contact`
 
 /**
- * `POST /members/me/avatar` — envia (ou troca) a foto de perfil (sprint B7.4).
+ * `POST /members/me/avatar` — envia (ou troca) a foto de perfil (sprints B7.4 e C1).
  *
- * O contrato envia a imagem como **data URL base64** (`AvatarUploadInput`), então o
- * servidor a grava em `members.avatar_url` — o mesmo formato que o mock persiste.
- * O armazenamento em `storage` real (tabela `media`) vem com a C1 (`POST /media`).
+ * O contrato envia a imagem como **data URL base64** (`AvatarUploadInput`); desde a
+ * C1 o servidor decodifica, grava os bytes na tabela `media` e guarda em
+ * `members.avatar_url` a **URL pública** do arquivo (`GET /media/:id`) — as
+ * respostas de perfil deixam de carregar o base64 inteiro. O avatar anterior que
+ * veio do storage é removido da `media` (data URLs antigas não têm linha).
  *
  * O limite de 5 MB espelha a validação do front (`MAX_IMAGE_BYTES`); acima disso o
  * contrato prevê `413`.
@@ -535,20 +538,53 @@ export async function uploadMyAvatarHandler(context: RouteContext): Promise<Resp
   if (decodedBase64Bytes(data) > MAX_AVATAR_BYTES) {
     return json({ message: 'A imagem não pode passar de 5 MB.', code: 'payload_too_large' }, 413)
   }
+  const bytes = decodeDataUrl(data)
+  if (!bytes) {
+    return validationErrorResponse('O conteúdo da imagem não é um base64 válido.')
+  }
+
+  const pool = getPool()
+  if (!pool) {
+    return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+  }
 
   const now = new Date().toISOString()
-  const rows = await query<MemberRow>(
-    `UPDATE members
-        SET avatar_url = $1,
-            updated_at = $2
-      WHERE id = $3
-        AND deleted_at IS NULL
-      RETURNING ${MEMBER_RETURNING_COLUMNS}`,
-    [data, now, memberId],
-  )
-  if (rows.length === 0) return memberNotFound()
+  const mediaId = generateToken()
+  const url = `${context.url.origin}/api/media/${mediaId}`
 
-  return json(toMember(rows[0]), 200)
+  const resultado = await withTransaction(pool, async (client) => {
+    // Remove a mídia do avatar anterior (quando ela aponta para o storage da C1).
+    const atual = await client.query<{ avatar_url: string | null }>(
+      `SELECT avatar_url FROM members WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+      [memberId],
+    )
+    const anterior = /\/api\/media\/([0-9a-f]{64})$/.exec(atual.rows[0]?.avatar_url ?? '')
+    if (anterior) {
+      await client.query(`DELETE FROM media WHERE id = $1 AND member_id = $2`, [
+        anterior[1],
+        memberId,
+      ])
+    }
+
+    await client.query(
+      `INSERT INTO media (id, member_id, file_name, content_type, url, size_bytes, data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [mediaId, memberId, fileName.trim(), contentType, url, bytes.length, bytes],
+    )
+
+    return client.query<MemberRow>(
+      `UPDATE members
+          SET avatar_url = $1,
+              updated_at = $2
+        WHERE id = $3
+          AND deleted_at IS NULL
+        RETURNING ${MEMBER_RETURNING_COLUMNS}`,
+      [url, now, memberId],
+    )
+  })
+  if (resultado.rows.length === 0) return memberNotFound()
+
+  return json(toMember(resultado.rows[0]), 200)
 }
 
 /** `DELETE /members/me/avatar` — remove a foto de perfil (sprint B7.4). */

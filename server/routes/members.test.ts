@@ -415,8 +415,11 @@ describe('rotas de membros', () => {
   describe('POST /members/me/avatar', () => {
     const dataUrl = 'data:image/png;base64,iVBORw0KGgo='
 
-    it('atualiza o avatar e retorna o membro', async () => {
-      vi.mocked(query).mockResolvedValueOnce([memberRow({ avatar_url: dataUrl })])
+    it('grava a mídia e devolve a URL pública no lugar do data URL (C1)', async () => {
+      clientQuery
+        .mockResolvedValueOnce({ rows: [{ avatar_url: null }] }) // avatar anterior
+        .mockResolvedValueOnce({ rows: [] }) // INSERT INTO media
+        .mockResolvedValueOnce({ rows: [memberRow({ avatar_url: 'http://localhost/api/media/x' })] })
 
       const ctx = makeContext({
         method: 'POST',
@@ -428,8 +431,41 @@ describe('rotas de membros', () => {
       const body = (await res.json()) as { avatarUrl?: string }
 
       expect(res.status).toBe(200)
-      expect(body.avatarUrl).toBe(dataUrl)
-      expect(vi.mocked(query).mock.calls[0]?.[0]).toContain('avatar_url = $1')
+
+      const [select, insert, update] = clientQuery.mock.calls
+      expect(select?.[0]).toContain('SELECT avatar_url FROM members')
+      expect(insert?.[0]).toContain('INSERT INTO media')
+      expect(update?.[0]).toContain('avatar_url = $1')
+
+      // A URL gravada na `media` é pública e aponta para o arquivo novo; a resposta
+      // devolve o `avatar_url` da linha gravada. Os bytes são o base64 decodificado.
+      const insertParams = insert?.[1] as unknown[]
+      expect(insertParams[4]).toMatch(/^http:\/\/localhost\/api\/media\/[0-9a-f]{64}$/)
+      expect(body.avatarUrl).toBe('http://localhost/api/media/x')
+      expect(Buffer.from(insertParams[6] as Uint8Array).toString('base64')).toBe('iVBORw0KGgo=')
+    })
+
+    it('remove a mídia do avatar anterior ao trocar (C1)', async () => {
+      const anterior = `http://localhost/api/media/${'a'.repeat(64)}`
+      clientQuery
+        .mockResolvedValueOnce({ rows: [{ avatar_url: anterior }] }) // avatar anterior
+        .mockResolvedValueOnce({ rows: [] }) // DELETE da mídia anterior
+        .mockResolvedValueOnce({ rows: [] }) // INSERT INTO media
+        .mockResolvedValueOnce({ rows: [memberRow({ avatar_url: 'http://localhost/api/media/x' })] })
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/members/me/avatar',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: { fileName: 'avatar.png', contentType: 'image/png', data: dataUrl },
+      })
+      const res = await uploadMyAvatarHandler(ctx)
+      expect(res.status).toBe(200)
+
+      const [select, remove] = clientQuery.mock.calls
+      expect(select?.[0]).toContain('SELECT avatar_url FROM members')
+      expect(remove?.[0]).toContain('DELETE FROM media')
+      expect(remove?.[1]).toEqual(['a'.repeat(64), 'm1'])
     })
 
     it('retorna 401 sem token', async () => {

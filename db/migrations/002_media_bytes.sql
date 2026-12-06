@@ -1,0 +1,12 @@
+-- ---------------------------------------------------------------------------
+-- 002 — media: bytes do arquivo (C1 — upload real de mídia)
+-- ---------------------------------------------------------------------------
+-- A C1 implementa `POST /media` com persistência: os bytes decodificados do
+-- data URL são gravados em `media.data` (bytea) e servidos por
+-- `GET /media/{mediaId}` com `Cache-Control: public, immutable` — o id é
+-- aleatório (não enumerável) e a linha nunca é editada: nasce com o upload e
+-- morre junto com a conta do titular (ON DELETE CASCADE de `member_id`).
+--
+-- A tabela está vazia em todos os ambientes (a operação respondia `501`),
+-- por isso a coluna `NOT NULL` é segura sem default.
+ALTER TABLE media ADD COLUMN IF NOT EXISTS data bytea NOT NULL;

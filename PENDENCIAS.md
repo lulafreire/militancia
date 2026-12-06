@@ -1091,7 +1091,6 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | # | Entrega | Ganho |
 | - | ------- | ----- |
-| C1 | Upload real de mídia (`POST /media`) com persistência | hoje fotos e avatares são data URL em memória |
 | C2 | Capacidade atômica no RSVP, fila de espera e confirmação por e-mail | evita overbooking |
 | C3 | Web Push real (chave VAPID, assinatura e envio pelo servidor) | hoje o envio é simulado |
 | C4 | Logs estruturados, dashboards e pipeline de publicação contínua do pacote | o release ainda é manual |
@@ -1164,6 +1163,7 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Sprint C1 entregue — upload real de mídia com persistência.** `POST /media` deixa de ser `501`: recebe a imagem como data URL base64 (formato do contrato, o mesmo que o front já comprime em WebP ≤ 5 MB), valida (`415` contentType não-imagem, `413` acima de 5 MB decodificados, `400` base64 inválido), grava os **bytes** na tabela `media` (migration `002_media_bytes.sql`, coluna `data bytea`) e devolve `{url}` pública. Nova operação no contrato: **`GET /media/{mediaId}`** (serviço de arquivo, pública e sem auth — o `<img>` carrega a URL sem cabeçalho; id aleatório não enumerável, `Cache-Control: public, immutable` + `X-Content-Type-Options: nosniff`). O avatar (`POST /members/me/avatar`) passa a gravar no storage e guardar a **URL** em `members.avatar_url` — as respostas de perfil deixam de carregar o base64 inteiro; o avatar anterior que veio do storage é removido na troca (data URLs antigas continuam válidas). Storage escolhido: **Postgres** (decisão do titular) — zero configuração nova e a suíte de integração segue rodando só com `DATABASE_URL`; a abstração `media.url` permite migrar para Vercel Blob depois sem tocar no front. Suíte viva: **10/10** (novo teste: upload → `GET` público devolve os bytes → a URL funciona como foto de publicação). Tests: `server/routes/media.test.ts` (11), `server/routes/members.test.ts` (48), contrato com 51 operações. |
 | 06/12/2026 | **Fix de paridade (4º gap achado pela suíte viva): `GET /auth/me` devolvia `Session`
   em vez de `Member`.** A primeira execução da suíte B7.6 contra um banco de teste real
   falhou no teste de revalidação de sessão: o handler montava o corpo com

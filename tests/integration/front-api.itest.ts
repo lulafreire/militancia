@@ -55,6 +55,7 @@ import {
   updateAvatar,
   updateProfile,
 } from '@/features/profile/services/profile.service'
+import { uploadImage } from '@/core/services/mediaStorage.service'
 
 /** Porta do servidor local — deve bater com `VITE_API_BASE_URL` do modo integration. */
 const PORT = 4318
@@ -63,6 +64,9 @@ const API = `http://127.0.0.1:${PORT}/api`
 /** PNG 1×1 válido, para o upload de avatar (mesmo data URL usado nos E2E). */
 const AVATAR_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+/** Bytes decodificados do `AVATAR_PNG` — para comparar com o que o storage devolve. */
+const PNG_FIXTURE = Buffer.from(AVATAR_PNG.slice(AVATAR_PNG.indexOf(';base64,') + 8), 'base64')
 
 const stamp = Date.now()
 const memberName = 'Integração B76'
@@ -293,8 +297,15 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
     expect(updated.bio).toContain('suíte de integração')
     expect(updated.onboardingCompleted).toBe(true)
 
+    // Desde a C1 o avatar é gravado no storage (`media`) e a URL pública volta
+    // no lugar do data URL (as respostas deixam de carregar o base64).
     const withAvatar = await updateAvatar(memberId, AVATAR_PNG)
-    expect(withAvatar.avatarUrl).toBe(AVATAR_PNG)
+    expect(withAvatar.avatarUrl).toMatch(
+      new RegExp(`^${API.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/media/[0-9a-f]{64}$`),
+    )
+    const arquivo = await fetch(withAvatar.avatarUrl as string)
+    expect(arquivo.status).toBe(200)
+    expect(Buffer.from(await arquivo.arrayBuffer()).equals(PNG_FIXTURE)).toBe(true)
 
     // Paridade de contrato: sem foto a chave é OMITIDA, nunca `null`.
     const withoutAvatar = await updateAvatar(memberId)
@@ -310,6 +321,28 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
     expect(exported.member.id).toBe(memberId)
     expect(exported.events.some((item) => item.id === eventId)).toBe(true)
     expect(exported.rsvps.some((item) => item.eventId === eventId)).toBe(true)
+  })
+
+  it('mídia: upload devolve URL pública e o arquivo é servido sem login (C1)', async () => {
+    const url = await uploadImage(AVATAR_PNG, 'integracao-c1.png')
+    expect(url).toMatch(new RegExp(`^${API.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/media/[0-9a-f]{64}$`))
+
+    // O `<img>` carrega a URL sem cabeçalho de autorização — o arquivo é público.
+    const response = await fetch(url)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('cache-control')).toContain('immutable')
+    const bytes = Buffer.from(await response.arrayBuffer())
+    expect(bytes.equals(PNG_FIXTURE)).toBe(true)
+
+    // Paridade de ponta a ponta: a URL do storage funciona como foto de publicação.
+    const post = await createPost(memberId, { content: 'C1: foto via POST /media', imageUrls: [url] })
+    postId = post.id
+    const feed = await fetchFeed(memberId)
+    const publicado = feed.find((item) => item.id === postId)
+    expect(publicado?.imageUrls).toContain(url)
+    await deletePost(postId, memberId)
+    postId = ''
   })
 
   it('troca de senha vale para um novo login', async () => {
