@@ -55,6 +55,7 @@ import {
   listAuditEntriesHandler,
 } from './admin.js'
 import { getMediaHandler, uploadMediaHandler } from './media.js'
+import { subscribePushHandler, unsubscribePushHandler } from './push.js'
 import { pending } from './pending.js'
 import { getPublicEventHandler, createPublicRsvpHandler } from './public.js'
 
@@ -346,12 +347,12 @@ export const routes: Route[] = [
     method: 'POST',
     path: '/push/subscriptions',
     operationId: 'subscribePush',
-    handler: pending('subscribePush'),
+    handler: subscribePushHandler,
   },
   {
     method: 'DELETE',
     path: '/push/subscriptions',
     operationId: 'unsubscribePush',
-    handler: pending('unsubscribePush'),
+    handler: unsubscribePushHandler,
   },
 ]
