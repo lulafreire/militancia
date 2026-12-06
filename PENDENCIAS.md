@@ -935,7 +935,7 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 | B7.1 | Fundação da chave | API servida no mesmo dev server do front (`/api`, mesma origem) + senha das contas demo (`SEED_PASSWORD`) + documentação da chave | B6 | ✅ |
 | B7.2 | Leitura P0 | `GET /members` (diretório), `GET /posts` (feed), `GET /events`, `GET /events/:eventId` | B7.1 | ✅ |
 | B7.3 | Escrita P0 | posts (criar, editar, excluir, curtir, comentar, denunciar) e eventos (criar, editar, inscritos, cancelar) | B7.2 | ✅ |
-| B7.4 | Perfil | avatar, troca de senha, exportação de dados (LGPD), preferências de push, exclusão de conta | B7.2 | pendente |
+| B7.4 | Perfil | avatar, troca de senha, exportação de dados (LGPD), preferências de push, exclusão de conta | B7.2 | ✅ |
 | B7.5 | RSVP público | `GET /public/events/:publicToken` e `POST /public/events/:publicToken/rsvps` (sem login) | B7.2 | pendente |
 | B7.6 | Suíte de integração | testes de integração do front contra a API real (`useMocks=false`), com opt-in por `DATABASE_URL` | B7.2–B7.5 | pendente |
 
@@ -1021,9 +1021,36 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
   Tests: `server/routes/posts.test.ts` (27), `server/routes/events.test.ts` (36),
   `server/lib/engagement.test.ts` (22) e `server/lib/authorization.test.ts` (14).
   **Restam 13 operações** em `501` (perfil, RSVP público, mídia, geocodificação e push).
-- **Próxima entrega: B7.4 (perfil)** — avatar, troca de senha, exportação de dados
-  (LGPD), preferências de push e exclusão de conta. As dependências externas (Neon,
-  Resend, variáveis na Vercel) já estão prontas, então nenhuma das B7.x exige ação do
+- **B7.4 entregue (perfil e LGPD)** — as 7 operações de perfil saíram do `501`:
+  `POST /members/me/avatar`, `DELETE /members/me/avatar`, `POST /members/me/password`,
+  `GET /members/me/export`, `GET`/`PUT /members/me/notification-preferences` e
+  `DELETE /members/me`. O avatar entra como **data URL** em `members.avatar_url` (o
+  mesmo formato que o mock persiste; o `storage` real da tabela `media` vem com a C1),
+  com limite de **5 MB** espelhando o front (`MAX_IMAGE_BYTES`) — acima disso o
+  contrato prevê `413`, e o tamanho é medido **decodificado**, não na string base64.
+  A troca de senha confirma a atual com o mesmo `verifyPassword` do login (`401` quando
+  não confere ou quando a conta não tem senha definida) e fica na trilha de auditoria
+  (`member.password.change`), na mesma transação da gravação. A exportação monta o
+  `PersonalDataExport` do contrato — perfil, publicações no formato do feed, eventos
+  **organizados** pelo titular, inscrições e engajamento — reaproveitando `hydratePosts`,
+  `toEvent` e `loadViewerEventState` (agora exportados) para o formato não divergir do
+  feed. Preferências usam `notification_preferences` com *upsert* + `RETURNING`; sem
+  linha gravada o default é push **desligado** (opt-in, como no mock).
+  `DELETE /members/me` **anonimiza tudo na mesma transação**: o e-mail vira o sentinela
+  previsto no schema (`deleted+<id>@anon.invalid`), o nome vira "Conta excluída" e sai
+  avatar, bio, contato, endereço, coordenadas, senha e pontos; as publicações saem do
+  feed (`status = 'removed'`) e perdem o autor (`author_id = NULL` — o snapshot preserva
+  o id no contrato); comentários, denúncias, eventos organizados e a trilha de auditoria
+  apontam para `NULL` no titular; sessões de refresh são **revogadas** e assinaturas
+  push, preferências, tokens de reset/verificação, tentativas de login e mídia são
+  apagados; o histórico de engajamento sai junto e o total materializado volta a 0.
+  O access token é *stateless* e expira sozinho em 15 min — sem refresh, a sessão não
+  se renova. Tests: `server/routes/members.test.ts` (46, **+30**).
+  **Restam 6 operações** em `501` (RSVP público, mídia, geocodificação e push).
+- **Próxima entrega: B7.5 (RSVP público)** — `GET /public/events/:publicToken` e
+  `POST /public/events/:publicToken/rsvps` (sem login), para a página pública de RSVP
+  indexável funcionar contra a API real. As dependências externas (Neon, Resend,
+  variáveis na Vercel) já estão prontas, então nenhuma das B7.x exige ação do
   titular.
 
 ### Trilha C — Operação (P1/P2)
@@ -1103,6 +1130,22 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Sprint B7.4 entregue — perfil e direitos LGPD da API real.** As 7 operações de
+  perfil saíram do `501`: `POST /members/me/avatar`, `DELETE /members/me/avatar`,
+  `POST /members/me/password`, `GET /members/me/export`,
+  `GET`/`PUT /members/me/notification-preferences` e `DELETE /members/me`. O avatar é
+  gravado como data URL em `members.avatar_url` (formato do mock; storage real fica para
+  a C1) com limite de 5 MB medido **decodificado** (`413` acima dele). A troca de senha
+  confirma a atual com o `verifyPassword` do login (`401`) e audita
+  `member.password.change` na mesma transação. A exportação monta o `PersonalDataExport`
+  reaproveitando `hydratePosts`, `toEvent` e `loadViewerEventState` (exportados), para o
+  formato não divergir do feed. `DELETE /members/me` anonimiza **na mesma transação**:
+  e-mail sentinela `deleted+<id>@anon.invalid`, conteúdo publicado sai do feed e perde o
+  autor (snapshot preserva o id), sessões revogadas, push/preferências/tokens/mídia/
+  engajamento apagados e auditoria `member.delete` com o nome original. Sem migração
+  nova: o schema já previa sentinela, `deleted_at`, `notification_preferences` e
+  `ON DELETE SET NULL` nos snapshots. Tests: `server/routes/members.test.ts` (46, +30).
+  **Restam 6 operações** em `501` (RSVP público, mídia, geocodificação e push). |
 | 06/12/2026 | **Sprint B7.3 entregue — escrita P0 da API real.** As 10 operações de escrita saíram
   do `501`: `POST /posts`, `PUT /posts/:postId`, `DELETE /posts/:postId`,
   `POST /posts/:postId/likes`, `POST /posts/:postId/comments`, `POST /posts/:postId/reports`,

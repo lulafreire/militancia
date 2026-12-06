@@ -16,7 +16,7 @@ const EVENTS_DEFAULT_PAGE_SIZE = 12
 const EVENTS_MAX_PAGE_SIZE = 100
 
 /** Projeção completa do evento, usada na listagem e no detalhe. */
-interface EventListRow {
+export interface EventListRow {
   id: string
   title: string
   description: string
@@ -315,8 +315,8 @@ async function findRsvp(eventId: string, memberId: string): Promise<RsvpRow | nu
   return rows[0] ?? null
 }
 
-/** Colunas completas do evento, usadas na listagem e no detalhe. */
-const EVENT_LIST_COLUMNS = `id, title, description, address, city, state, lat, lng,
+/** Colunas completas do evento, usadas na listagem, no detalhe e na exportação LGPD. */
+export const EVENT_LIST_COLUMNS = `id, title, description, address, city, state, lat, lng,
        starts_at, ends_at, created_at, updated_at, capacity, base_rsvp_count,
        public_token, check_in_code, organizer_id, category, image_url, timezone,
        recurrence, status`
@@ -338,8 +338,11 @@ function escapeLikePattern(value: string): string {
  * O `rsvpCount` do contrato soma três parcelas: a base herdada da demonstração
  * (`base_rsvp_count`), os RSVP **confirmados** de membros e os RSVP **públicos**
  * (link sem conta) — as mesmas três que o mock soma em `rsvpCountFor`.
+ *
+ * Exportada porque `GET /members/me/export` (sprint B7.4) remonta os eventos
+ * organizados pelo titular com a mesma contagem da listagem.
  */
-async function loadViewerEventState(
+export async function loadViewerEventState(
   eventIds: string[],
   memberId: string,
 ): Promise<{
@@ -399,8 +402,10 @@ async function loadViewerEventState(
 /**
  * Monta o evento no formato do contrato (`Event`), já com a contagem de inscritos e
  * o estado do observador.
+ *
+ * Exportada porque `GET /members/me/export` (sprint B7.4) usa o mesmo formato.
  */
-function toEvent(
+export function toEvent(
   row: EventListRow,
   rsvpCount: number,
   viewer: { confirmed: boolean; checkedIn: boolean } | undefined,

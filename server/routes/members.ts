@@ -1,17 +1,25 @@
 import { parseEnv } from '../lib/env.js'
-import { json, validationErrorResponse } from '../lib/http.js'
-import { validateAccessToken } from '../lib/auth.js'
+import { json, noContent, validationErrorResponse } from '../lib/http.js'
+import { hashPassword, validateAccessToken, verifyPassword } from '../lib/auth.js'
 import type { RouteContext } from '../lib/types.js'
 import type { Member, MemberRole } from '../../src/core/types/domain.js'
-import { query } from '../lib/db.js'
+import { getPool, query, withTransaction } from '../lib/db.js'
 import { applyMapPrecision } from '../lib/locationPrivacy.js'
 import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
+import { auditInputFrom, recordAudit } from '../lib/audit.js'
+import { hydratePosts } from './posts.js'
+import type { PostRow } from './posts.js'
+import { EVENT_LIST_COLUMNS, loadViewerEventState, toEvent } from './events.js'
+import type { EventListRow } from './events.js'
 
 /** Tamanho de página padrão do diretório (o mesmo do front). */
 const DIRECTORY_DEFAULT_PAGE_SIZE = 12
 
 /** Teto do tamanho de página do diretório (o mesmo do front). */
 const DIRECTORY_MAX_PAGE_SIZE = 100
+
+/** Teto do avatar em bytes (o mesmo do front: `MAX_IMAGE_BYTES` em `feed/utils/images`). */
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
 /** Membro do banco mapeado para o tipo de domínio. */
 interface MemberRow {
@@ -55,6 +63,25 @@ async function currentMemberId(context: RouteContext): Promise<string | null> {
  */
 function unauthorized(message: string, code: string): Response {
   return json({ message, code }, 401)
+}
+
+/** Resposta 404 padronizada quando o membro logado não existe mais. */
+function memberNotFound(): Response {
+  return json({ message: 'Membro não encontrado.', code: 'member_not_found' }, 404)
+}
+
+/**
+ * Calcula o tamanho **decodificado** de um data URL base64.
+ *
+ * O `data` do contrato é a imagem em base64; o limite de 5 MB vale para o arquivo,
+ * não para a string (que cresce ~4/3 com a codificação). O `padding` do base64 é
+ * descontado para não superestimar o tamanho.
+ */
+function decodedBase64Bytes(dataUrl: string): number {
+  const marker = dataUrl.indexOf(';base64,')
+  const payload = dataUrl.slice(marker + ';base64,'.length)
+  const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0
+  return Math.floor((payload.length * 3) / 4) - padding
 }
 
 /**
@@ -241,17 +268,31 @@ export async function getMyEngagementHandler(context: RouteContext): Promise<Res
     [memberId],
   )
 
-  return json(
-    rows.map((row) => ({
-      id: row.id,
-      memberId: row.member_id,
-      type: row.type as EngagementRow['type'],
-      occurredAt: row.occurred_at.toISOString(),
-      quantity: row.quantity,
-      referenceId: row.reference_id ?? undefined,
-    })),
-    200,
-  )
+  return json(rows.map(toEngagementEvent), 200)
+}
+
+/**
+ * Mapeia uma linha de `engagement_events` para o contrato (`EngagementEvent`).
+ *
+ * Usada em `GET /members/me/engagement` e em `GET /members/me/export` (B7.4),
+ * para que o histórico tenha o mesmo formato nos dois caminhos.
+ */
+function toEngagementEvent(row: EngagementRow): {
+  id: string
+  memberId: string
+  type: string
+  occurredAt: string
+  quantity: number
+  referenceId?: string
+} {
+  return {
+    id: row.id,
+    memberId: row.member_id,
+    type: row.type,
+    occurredAt: row.occurred_at.toISOString(),
+    quantity: row.quantity,
+    ...(row.reference_id ? { referenceId: row.reference_id } : {}),
+  }
 }
 
 /** `GET /members/map` — lista de membros com mascaramento de privacidade aplicado. */
@@ -445,4 +486,486 @@ function toMember(row: MemberRow): Member {
     joinedAt: row.joined_at.toISOString(),
     onboardingCompleted: row.onboarding_completed,
   }
+}
+
+/** Projeção completa gravada/retornada pelas operações de avatar (mesmas colunas de `toMember`). */
+const MEMBER_RETURNING_COLUMNS = `id, name, email, role, city, state, avatar_url, lat, lng,
+       map_precision, engagement_points, bio, joined_at, onboarding_completed, contact`
+
+/**
+ * `POST /members/me/avatar` — envia (ou troca) a foto de perfil (sprint B7.4).
+ *
+ * O contrato envia a imagem como **data URL base64** (`AvatarUploadInput`), então o
+ * servidor a grava em `members.avatar_url` — o mesmo formato que o mock persiste.
+ * O armazenamento em `storage` real (tabela `media`) vem com a C1 (`POST /media`).
+ *
+ * O limite de 5 MB espelha a validação do front (`MAX_IMAGE_BYTES`); acima disso o
+ * contrato prevê `413`.
+ */
+export async function uploadMyAvatarHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const body = context.body
+  if (!body || typeof body !== 'object') {
+    return validationErrorResponse('Corpo da requisição inválido.')
+  }
+
+  const { fileName, contentType, data } = body as Record<string, unknown>
+  if (typeof fileName !== 'string' || fileName.trim().length === 0) {
+    return validationErrorResponse('Informe o nome do arquivo.')
+  }
+  if (typeof contentType !== 'string' || !contentType.startsWith('image/')) {
+    return validationErrorResponse('O contentType deve ser uma imagem (image/*).')
+  }
+  if (typeof data !== 'string' || !data.startsWith('data:') || !data.includes(';base64,')) {
+    return validationErrorResponse('O avatar deve ser um data URL base64 (data:image/...;base64,...).')
+  }
+  if (decodedBase64Bytes(data) > MAX_AVATAR_BYTES) {
+    return json({ message: 'A imagem não pode passar de 5 MB.', code: 'payload_too_large' }, 413)
+  }
+
+  const now = new Date().toISOString()
+  const rows = await query<MemberRow>(
+    `UPDATE members
+        SET avatar_url = $1,
+            updated_at = $2
+      WHERE id = $3
+        AND deleted_at IS NULL
+      RETURNING ${MEMBER_RETURNING_COLUMNS}`,
+    [data, now, memberId],
+  )
+  if (rows.length === 0) return memberNotFound()
+
+  return json(toMember(rows[0]), 200)
+}
+
+/** `DELETE /members/me/avatar` — remove a foto de perfil (sprint B7.4). */
+export async function deleteMyAvatarHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const now = new Date().toISOString()
+  const rows = await query<MemberRow>(
+    `UPDATE members
+        SET avatar_url = NULL,
+            updated_at = $1
+      WHERE id = $2
+        AND deleted_at IS NULL
+      RETURNING ${MEMBER_RETURNING_COLUMNS}`,
+    [now, memberId],
+  )
+  if (rows.length === 0) return memberNotFound()
+
+  return json(toMember(rows[0]), 200)
+}
+
+/** Linha mínima usada na troca de senha (não devolve o hash para fora). */
+interface PasswordRow {
+  id: string
+  name: string
+  password_hash: string | null
+}
+
+/**
+ * `POST /members/me/password` — troca a senha do titular (sprint B7.4).
+ *
+ * A senha atual é conferida com o mesmo `verifyPassword` do login; sem senha
+ * definida na conta (contas do seed sem `SEED_PASSWORD`) a troca também é `401`,
+ * porque não há o que conferir. A troca fica na trilha de auditoria, na mesma
+ * transação da gravação.
+ */
+export async function changeMyPasswordHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const body = context.body
+  if (!body || typeof body !== 'object') {
+    return validationErrorResponse('Corpo da requisição inválido.')
+  }
+
+  const { currentPassword, password } = body as Record<string, unknown>
+  if (typeof currentPassword !== 'string' || currentPassword.length < 1) {
+    return validationErrorResponse('Informe a senha atual.')
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    return validationErrorResponse('A senha precisa de ao menos 8 caracteres.')
+  }
+
+  const pool = getPool()
+  if (!pool) {
+    return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+  }
+
+  const rows = await query<PasswordRow>(
+    `SELECT id, name, password_hash
+       FROM members
+      WHERE id = $1
+        AND deleted_at IS NULL`,
+    [memberId],
+  )
+  const member = rows[0]
+  if (!member) return memberNotFound()
+
+  const currentOk = member.password_hash
+    ? await verifyPassword(currentPassword, member.password_hash)
+    : false
+  if (!currentOk) {
+    return json({ message: 'Senha atual incorreta.', code: 'invalid_current_password' }, 401)
+  }
+
+  const passwordHash = await hashPassword(password)
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `UPDATE members
+          SET password_hash = $1,
+              updated_at = $2
+        WHERE id = $3
+          AND deleted_at IS NULL`,
+      [passwordHash, now, memberId],
+    )
+
+    await recordAudit(
+      auditInputFrom(context, { id: member.id, name: member.name }, {
+        action: 'member.password.change',
+        targetType: 'member',
+        targetId: memberId,
+      }),
+      client,
+    )
+  })
+
+  return noContent()
+}
+
+/** Linha de RSVP usada na exportação (formato completo do contrato `Rsvp`). */
+interface RsvpExportRow {
+  id: string
+  event_id: string
+  member_id: string
+  status: string
+  created_at: Date
+  updated_at: Date
+  cancelled_at: Date | null
+  checked_in_at: Date | null
+}
+
+/**
+ * `GET /members/me/export` — exporta os dados do titular (portabilidade LGPD,
+ * sprint B7.4).
+ *
+ * O pacote segue o `PersonalDataExport` do contrato: perfil completo, publicações
+ * (no formato do feed), eventos **organizados** pelo titular, inscrições e
+ * histórico de engajamento — as mesmas fontes que o mock exporta.
+ */
+export async function exportMyDataHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const memberRows = await query<MemberRow>(
+    `SELECT ${MEMBER_RETURNING_COLUMNS}
+       FROM members
+      WHERE id = $1
+        AND deleted_at IS NULL`,
+    [memberId],
+  )
+  const member = memberRows[0]
+  if (!member) return memberNotFound()
+
+  const postRows = await query<PostRow>(
+    `SELECT id, author_id_snapshot, content, status, likes_count, reports_count,
+            edited_at, created_at, updated_at
+       FROM posts
+      WHERE author_id = $1
+      ORDER BY created_at DESC, id`,
+    [memberId],
+  )
+  const posts = await hydratePosts(postRows, memberId)
+
+  const eventRows = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS}
+       FROM events
+      WHERE organizer_id = $1
+      ORDER BY starts_at ASC, id`,
+    [memberId],
+  )
+  const { rsvpCounts, viewerRsvps } = await loadViewerEventState(
+    eventRows.map((row) => row.id),
+    memberId,
+  )
+  const events = eventRows.map((row) =>
+    toEvent(row, rsvpCounts.get(row.id) ?? 0, viewerRsvps.get(row.id)),
+  )
+
+  const rsvpRows = await query<RsvpExportRow>(
+    `SELECT id, event_id, member_id, status, created_at, updated_at, cancelled_at, checked_in_at
+       FROM rsvps
+      WHERE member_id = $1
+      ORDER BY created_at ASC, id`,
+    [memberId],
+  )
+  const rsvps = rsvpRows.map((row) => ({
+    id: row.id,
+    eventId: row.event_id,
+    memberId: row.member_id,
+    status: row.status,
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+    ...(row.cancelled_at ? { cancelledAt: row.cancelled_at.toISOString() } : {}),
+    ...(row.checked_in_at ? { checkedInAt: row.checked_in_at.toISOString() } : {}),
+  }))
+
+  const engagementRows = await query<EngagementRow>(
+    `SELECT id, member_id, type, occurred_at, quantity, reference_id
+       FROM engagement_events
+      WHERE member_id = $1
+      ORDER BY occurred_at DESC`,
+    [memberId],
+  )
+
+  return json(
+    {
+      generatedAt: new Date().toISOString(),
+      member: toMember(member),
+      posts,
+      events,
+      rsvps,
+      engagement: engagementRows.map(toEngagementEvent),
+    },
+    200,
+  )
+}
+
+/** Linha de preferência de notificação. */
+interface NotificationPreferenceRow {
+  push_enabled: boolean
+  updated_at: Date
+}
+
+/** `GET /members/me/notification-preferences` — lê as preferências (sprint B7.4). */
+export async function getNotificationPreferencesHandler(
+  context: RouteContext,
+): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const rows = await query<NotificationPreferenceRow>(
+    `SELECT push_enabled, updated_at
+       FROM notification_preferences
+      WHERE member_id = $1`,
+    [memberId],
+  )
+
+  const stored = rows[0]
+  if (stored) {
+    return json({ pushEnabled: stored.push_enabled, updatedAt: stored.updated_at.toISOString() }, 200)
+  }
+
+  // Sem linha gravada, o push é opt-in desligado — o mesmo default do mock.
+  return json({ pushEnabled: false, updatedAt: new Date().toISOString() }, 200)
+}
+
+/**
+ * `PUT /members/me/notification-preferences` — grava as preferências (sprint B7.4).
+ *
+ * O *upsert* em uma instrução só evita corrida entre criar e atualizar; o
+ * `RETURNING` devolve a linha como ficou (o trigger de `updated_at` roda antes).
+ */
+export async function updateNotificationPreferencesHandler(
+  context: RouteContext,
+): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const body = context.body
+  if (!body || typeof body !== 'object') {
+    return validationErrorResponse('Corpo da requisição inválido.')
+  }
+
+  const { pushEnabled } = body as Record<string, unknown>
+  if (typeof pushEnabled !== 'boolean') {
+    return validationErrorResponse('O campo pushEnabled deve ser booleano.')
+  }
+
+  const now = new Date().toISOString()
+  const rows = await query<NotificationPreferenceRow>(
+    `INSERT INTO notification_preferences (member_id, push_enabled, updated_at)
+          VALUES ($1, $2, $3)
+     ON CONFLICT (member_id) DO UPDATE
+            SET push_enabled = EXCLUDED.push_enabled
+       RETURNING push_enabled, updated_at`,
+    [memberId, pushEnabled, now],
+  )
+
+  const stored = rows[0]
+  return json(
+    stored
+      ? { pushEnabled: stored.push_enabled, updatedAt: stored.updated_at.toISOString() }
+      : { pushEnabled, updatedAt: now },
+    200,
+  )
+}
+
+/**
+ * `DELETE /members/me` — exclui a conta do titular (LGPD, sprint B7.4).
+ *
+ * O contrato pede **anonimização** do conteúdo publicado e revogação de sessões e
+ * assinaturas push — tudo na mesma transação:
+ *
+ * - `members` vira sentinela (`deleted+<id>@anon.invalid`, o previsto no schema),
+ *   sem senha, avatar, bio, contato, coordenadas e pontos; some do diretório.
+ * - Publicações saem do feed (`status = 'removed'`) e perdem o autor
+ *   (`author_id = NULL`; o snapshot preserva o id no contrato).
+ * - Comentários, denúncias, eventos organizados e trilha de auditoria apontam para
+ *   `NULL` no autor (o snapshot de auditoria preserva o id e o nome originais).
+ * - Sessões de refresh são revogadas, assinaturas push e preferências apagadas, e
+ *   tokens de reset/verificação removidos — a conta não pode mais entrar.
+ *
+ * O access token é stateless e expira sozinho em 15 min; sem refresh, a sessão não
+ * se renova. Linhas de `media` (C1) também são removidas quando essa tabela passar
+ * a ser gravada.
+ */
+export async function deleteMyAccountHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const pool = getPool()
+  if (!pool) {
+    return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+  }
+
+  const rows = await query<{ id: string; name: string; email: string }>(
+    `SELECT id, name, email
+       FROM members
+      WHERE id = $1
+        AND deleted_at IS NULL`,
+    [memberId],
+  )
+  const member = rows[0]
+  if (!member) return memberNotFound()
+
+  const anonymizedEmail = `deleted+${memberId}@anon.invalid`
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    // Tentativas de login ficam ligadas ao e-mail original: saem junto.
+    await client.query(`DELETE FROM login_attempts WHERE email = $1`, [member.email])
+
+    // Sessões e dispositivos: nada da conta continua autenticado ou notificável.
+    await client.query(
+      `UPDATE refresh_sessions
+          SET revoked_at = $1
+        WHERE member_id = $2
+          AND revoked_at IS NULL`,
+      [now, memberId],
+    )
+    await client.query(`DELETE FROM push_subscriptions WHERE member_id = $1`, [memberId])
+    await client.query(`DELETE FROM notification_preferences WHERE member_id = $1`, [memberId])
+    await client.query(`DELETE FROM password_reset_tokens WHERE member_id = $1`, [memberId])
+    await client.query(`DELETE FROM email_verification_tokens WHERE member_id = $1`, [memberId])
+    await client.query(`DELETE FROM media WHERE member_id = $1`, [memberId])
+
+    // Conteúdo publicado é anonimizado, não apagado (moderação preserva o histórico).
+    await client.query(
+      `UPDATE posts
+          SET author_id = NULL,
+              status = 'removed'
+        WHERE author_id = $1`,
+      [memberId],
+    )
+    await client.query(`UPDATE post_comments SET author_id = NULL WHERE author_id = $1`, [
+      memberId,
+    ])
+    await client.query(`UPDATE content_reports SET reporter_id = NULL WHERE reporter_id = $1`, [
+      memberId,
+    ])
+    await client.query(`UPDATE events SET organizer_id = NULL WHERE organizer_id = $1`, [memberId])
+    await client.query(`UPDATE audit_log SET actor_id = NULL WHERE actor_id = $1`, [memberId])
+
+    // O histórico de engajamento é pessoal: sai junto com o titular; o total
+    // materializado volta a 0 para não sobrar soma sem fonte.
+    await client.query(`DELETE FROM engagement_events WHERE member_id = $1`, [memberId])
+
+    await client.query(
+      `UPDATE members
+          SET name = 'Conta excluída',
+              email = $1,
+              avatar_url = NULL,
+              bio = NULL,
+              contact = NULL,
+              address_label = NULL,
+              lat = NULL,
+              lng = NULL,
+              password_hash = NULL,
+              engagement_points = 0,
+              deleted_at = $2,
+              updated_at = $2
+        WHERE id = $3
+          AND deleted_at IS NULL`,
+      [anonymizedEmail, now, memberId],
+    )
+
+    // O snapshot do audit_log (id e nome) sobrevive à anonimização do autor.
+    await recordAudit(
+      auditInputFrom(context, { id: member.id, name: member.name }, {
+        action: 'member.delete',
+        targetType: 'member',
+        targetId: memberId,
+      }),
+      client,
+    )
+  })
+
+  return noContent()
 }

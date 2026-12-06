@@ -13,7 +13,7 @@ const FEED_DEFAULT_PAGE_SIZE = 8
 const FEED_MAX_PAGE_SIZE = 50
 
 /** Linha de publicação do banco. */
-interface PostRow {
+export interface PostRow {
   id: string
   author_id_snapshot: string
   content: string
@@ -190,8 +190,11 @@ export async function listPostsHandler(context: RouteContext): Promise<Response>
  *
  * Cada tipo vem em uma única consulta (`= ANY($1)`), e o resultado é indexado por
  * publicação para remontar a lista na ordem original.
+ *
+ * Exportada porque `GET /members/me/export` (sprint B7.4) devolve as publicações
+ * do titular no mesmo formato do contrato (`Post`).
  */
-async function hydratePosts(
+export async function hydratePosts(
   rows: PostRow[],
   viewerId: string,
 ): Promise<HydratedPost[]> {
