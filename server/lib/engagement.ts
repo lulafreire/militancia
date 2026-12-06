@@ -1,4 +1,38 @@
+import { generateToken } from './auth.js'
 import type { EngagementEvent, EngagementLevel, EngagementLevelInfo } from '../../src/core/types/domain.js'
+
+/**
+ * Eventos de engajamento aceitos pela tabela `engagement_events`.
+ *
+ * Mesma lista do `CHECK` do schema e do tipo `EngagementEvent` do front.
+ */
+export type EngagementEventType = 'check-in' | 'rsvp' | 'post' | 'interaction' | 'no-show'
+
+/**
+ * Executor de SQL usado para gravar o evento de engajamento.
+ *
+ * Aceita tanto a função `query` do pool quanto o cliente de uma transação — o
+ * registro do engajamento precisa acontecer **na mesma transação** da ação que o
+ * originou (a publicação, a curtida, o comentário), para que não exista estado
+ * intermediário em que o ponto existe sem a ação (ou vice-versa).
+ */
+export interface EngagementExecutor {
+  query: (text: string, values?: unknown[]) => Promise<unknown>
+}
+
+/** Dados de um evento de engajamento a ser registrado. */
+export interface EngagementInput {
+  /** Membro que pontua. */
+  memberId: string
+  /** Tipo do evento (define quantos pontos vale). */
+  type: EngagementEventType
+  /** Quantidade de pontos (padrão: 1). */
+  quantity?: number
+  /** Objeto que originou o ponto (post, evento, comentário...). */
+  referenceId?: string
+  /** Momento do evento (padrão: agora). */
+  occurredAt?: string
+}
 
 // Regra de pontuação de engajamento.
 // Fonte da verdade: o backend aplica as mesmas regras que o mock do front.
@@ -122,4 +156,86 @@ export function getEngagementLevel(points: number): EngagementLevelInfo {
     nextLevel: next ? { label: next.label, minPoints: next.minPoints } : null,
     progressToNext: Math.min(100, Math.max(0, progressToNext)),
   }
+}
+
+/**
+ * Registra um evento de engajamento e atualiza o total materializado do membro.
+ *
+ * `members.engagement_points` é um **total materializado**: o schema exige que ele
+ * seja atualizado na mesma transação que insere a linha de origem (`engagement_events`).
+ * Sem esse passo, o diretório e o perfil mostrariam sempre o total do *seed*, e o
+ * app em modo API divergiria do mock.
+ *
+ * Para `interaction` (curtir e comentar) vale o teto de **+10 pontos por dia**: quando
+ * a cota do dia já foi usada, o evento nem é gravado — é o mesmo comportamento do
+ * mock (`recordInteraction` em `src/mocks/db.ts`).
+ *
+ * Devolve `true` quando o evento foi registrado e `false` quando a cota diária
+ * impediu o registro.
+ */
+export async function recordEngagementEvent(
+  input: EngagementInput,
+  executor: EngagementExecutor,
+): Promise<boolean> {
+  const quantity = input.quantity ?? 1
+  const occurredAt = input.occurredAt ?? new Date().toISOString()
+
+  if (input.type === 'interaction') {
+    const used = await countDailyInteractionsInDb(input.memberId, occurredAt, executor)
+    if (used >= DAILY_INTERACTION_CAP) return false
+  }
+
+  const points = ENGAGEMENT_POINTS[input.type] * quantity
+
+  await executor.query(
+    `INSERT INTO engagement_events (id, member_id, type, occurred_at, quantity, reference_id)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [
+      generateToken(),
+      input.memberId,
+      input.type,
+      occurredAt,
+      quantity,
+      input.referenceId ?? null,
+    ],
+  )
+
+  // `GREATEST(0, ...)` preserva o `CHECK (engagement_points >= 0)` do schema mesmo
+  // quando o evento é um `no-show` (−5).
+  await executor.query(
+    `UPDATE members
+        SET engagement_points = GREATEST(0, engagement_points + $1)
+      WHERE id = $2`,
+    [points, input.memberId],
+  )
+
+  return true
+}
+
+/**
+ * Soma as interações já registradas no dia do membro (para aplicar o teto diário).
+ *
+ * A janela é calculada em UTC, o mesmo corte usado pelo mock (`dayKey`).
+ */
+async function countDailyInteractionsInDb(
+  memberId: string,
+  occurredAt: string,
+  executor: EngagementExecutor,
+): Promise<number> {
+  const day = occurredAt.slice(0, 10)
+  const start = `${day}T00:00:00.000Z`
+  const end = new Date(`${day}T00:00:00.000Z`)
+  end.setUTCDate(end.getUTCDate() + 1)
+
+  const result = (await executor.query(
+    `SELECT COALESCE(SUM(quantity), 0)::int AS used
+       FROM engagement_events
+      WHERE member_id = $1
+        AND type = 'interaction'
+        AND occurred_at >= $2
+        AND occurred_at < $3`,
+    [memberId, start, end.toISOString()],
+  )) as { rows?: Array<{ used: number }> } | undefined
+
+  return Number(result?.rows?.[0]?.used ?? 0)
 }

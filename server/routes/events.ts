@@ -5,6 +5,9 @@ import type { RouteContext } from '../lib/types.js'
 import { query, withTransaction, getPool } from '../lib/db.js'
 import { generateToken } from '../lib/auth.js'
 import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
+import { requireOrganizer } from '../lib/authorization.js'
+import { auditInputFrom, recordAudit } from '../lib/audit.js'
+import { recordEngagementEvent } from '../lib/engagement.js'
 
 /** Tamanho de página padrão da lista de eventos (o mesmo do front). */
 const EVENTS_DEFAULT_PAGE_SIZE = 12
@@ -80,6 +83,185 @@ function notFound(message: string, code: string): Response {
 /** Erro 409 padronizado (conflito de negócio). */
 function conflict(message: string, code: string): Response {
   return json({ message, code }, 409)
+}
+
+/** Erro 404 padronizado. */
+function notFoundEvent(): Response {
+  return json({ message: 'Evento não encontrado.', code: 'event_not_found' }, 404)
+}
+
+/** Categorias de evento aceitas pelo contrato (`EventCategory`). */
+const EVENT_CATEGORIES = ['assembleia', 'panfletagem', 'formacao', 'ato', 'outro'] as const
+
+/** Frequências de recorrência aceitas pelo contrato (`EventRecurrence`). */
+const RECURRENCE_FREQUENCIES = ['weekly', 'biweekly', 'monthly'] as const
+
+/** Evento validado, pronto para ser gravado. */
+interface EventInputData {
+  title: string
+  description: string
+  address: string
+  city: string
+  state: string
+  lat: number
+  lng: number
+  startsAt: string
+  endsAt?: string
+  capacity: number
+  category: (typeof EVENT_CATEGORIES)[number]
+  timezone: string
+  imageUrl?: string
+  recurrence?: { frequency: (typeof RECURRENCE_FREQUENCIES)[number]; until?: string }
+}
+
+/**
+ * Valida o corpo de criação/edição de evento (`EventInput` do contrato).
+ *
+ * Devolve `{ ok: false, message }` com a mensagem de erro quando o corpo não
+ * bate com o contrato — a rota responde `400` com essa mensagem.
+ */
+function parseEventInput(body: unknown): { ok: true; input: EventInputData } | { ok: false; message: string } {
+  if (!body || typeof body !== 'object') {
+    return { ok: false, message: 'Corpo da requisição inválido.' }
+  }
+
+  const raw = body as Record<string, unknown>
+
+  const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
+  const title = text(raw.title)
+  if (title.length < 3) {
+    return { ok: false, message: 'O título deve ter pelo menos 3 caracteres.' }
+  }
+
+  const description = text(raw.description)
+  if (description.length < 10) {
+    return { ok: false, message: 'A descrição deve ter pelo menos 10 caracteres.' }
+  }
+
+  const address = text(raw.address)
+  if (address.length < 3) {
+    return { ok: false, message: 'O endereço deve ter pelo menos 3 caracteres.' }
+  }
+
+  const city = text(raw.city)
+  if (city.length < 2) {
+    return { ok: false, message: 'A cidade deve ter pelo menos 2 caracteres.' }
+  }
+
+  const state = text(raw.state).toUpperCase()
+  if (!/^[A-Z]{2}$/.test(state)) {
+    return { ok: false, message: 'O estado deve ter 2 letras (ex.: SP).' }
+  }
+
+  const lat = raw.lat
+  if (typeof lat !== 'number' || Number.isNaN(lat) || lat < -90 || lat > 90) {
+    return { ok: false, message: 'A latitude deve estar entre -90 e 90.' }
+  }
+
+  const lng = raw.lng
+  if (typeof lng !== 'number' || Number.isNaN(lng) || lng < -180 || lng > 180) {
+    return { ok: false, message: 'A longitude deve estar entre -180 e 180.' }
+  }
+
+  const startsAt = text(raw.startsAt)
+  const startsAtMs = Date.parse(startsAt)
+  if (!startsAt || Number.isNaN(startsAtMs)) {
+    return { ok: false, message: 'A data de início deve ser uma data válida.' }
+  }
+
+  let endsAt: string | undefined
+  if (raw.endsAt !== undefined && raw.endsAt !== null && raw.endsAt !== '') {
+    const value = text(raw.endsAt)
+    const endsAtMs = Date.parse(value)
+    if (Number.isNaN(endsAtMs)) {
+      return { ok: false, message: 'A data de encerramento deve ser uma data válida.' }
+    }
+    if (endsAtMs < startsAtMs) {
+      return { ok: false, message: 'O encerramento deve ser posterior ao início.' }
+    }
+    endsAt = value
+  }
+
+  const capacity = raw.capacity
+  if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < 1) {
+    return { ok: false, message: 'A capacidade deve ser um número inteiro maior que zero.' }
+  }
+
+  const category = text(raw.category) as (typeof EVENT_CATEGORIES)[number]
+  if (!EVENT_CATEGORIES.includes(category)) {
+    return {
+      ok: false,
+      message: `Categoria inválida. Use ${EVENT_CATEGORIES.map((item) => `\`${item}\``).join(', ')}.`,
+    }
+  }
+
+  const timezone = text(raw.timezone)
+  if (timezone.length === 0) {
+    return { ok: false, message: 'O fuso horário é obrigatório.' }
+  }
+
+  let imageUrl: string | undefined
+  if (raw.imageUrl !== undefined && raw.imageUrl !== null && raw.imageUrl !== '') {
+    if (typeof raw.imageUrl !== 'string') {
+      return { ok: false, message: 'A URL da imagem deve ser uma string.' }
+    }
+    imageUrl = raw.imageUrl.trim()
+  }
+
+  let recurrence: EventInputData['recurrence']
+  if (raw.recurrence !== undefined && raw.recurrence !== null) {
+    const value = raw.recurrence
+    if (typeof value !== 'object') {
+      return { ok: false, message: 'A recorrência deve ser um objeto.' }
+    }
+    const recurrenceRaw = value as Record<string, unknown>
+    const frequency = text(recurrenceRaw.frequency) as (typeof RECURRENCE_FREQUENCIES)[number]
+    if (!RECURRENCE_FREQUENCIES.includes(frequency)) {
+      return {
+        ok: false,
+        message: `Frequência inválida. Use ${RECURRENCE_FREQUENCIES.map((item) => `\`${item}\``).join(', ')}.`,
+      }
+    }
+    recurrence = { frequency }
+    if (recurrenceRaw.until !== undefined && recurrenceRaw.until !== null && recurrenceRaw.until !== '') {
+      const until = text(recurrenceRaw.until)
+      if (Number.isNaN(Date.parse(until))) {
+        return { ok: false, message: 'O fim da recorrência deve ser uma data válida.' }
+      }
+      recurrence.until = until
+    }
+  }
+
+  return {
+    ok: true,
+    input: {
+      title,
+      description,
+      address,
+      city,
+      state,
+      lat,
+      lng,
+      startsAt,
+      ...(endsAt ? { endsAt } : {}),
+      capacity,
+      category,
+      timezone,
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(recurrence ? { recurrence } : {}),
+    },
+  }
+}
+
+/** Gera o token público de compartilhamento do evento (único no banco). */
+function generatePublicToken(): string {
+  return `pub-${generateToken().slice(0, 32)}`
+}
+
+/** Gera o código curto de check-in exibido no QR code (único no banco). */
+function generateCheckInCode(): string {
+  return `CHK${generateToken().slice(0, 8).toUpperCase()}`
 }
 
 /**
@@ -438,10 +620,9 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
   )
 
   // Registra +5 pontos de engajamento.
-  await query(
-    `INSERT INTO engagement_events (id, member_id, type, occurred_at, quantity, reference_id)
-     VALUES ($1, $2, 'rsvp', $3, 1, $4)`,
-    [generateToken(), memberId, now, eventId],
+  await recordEngagementEvent(
+    { memberId, type: 'rsvp', referenceId: eventId, occurredAt: now },
+    { query },
   )
 
   return json({ message: 'Presença confirmada.', code: 'rsvp_confirmed' }, 200)
@@ -558,12 +739,384 @@ export async function checkInHandler(context: RouteContext): Promise<Response> {
        WHERE id = $2`,
       [now.toISOString(), rsvp.id],
     )
-    await client.query(
-      `INSERT INTO engagement_events (id, member_id, type, occurred_at, quantity, reference_id)
-       VALUES ($1, $2, 'check-in', $3, 1, $4)`,
-      [generateToken(), memberId, now.toISOString(), eventId],
+    await recordEngagementEvent(
+      {
+        memberId,
+        type: 'check-in',
+        referenceId: eventId,
+        occurredAt: now.toISOString(),
+      },
+      client,
     )
   })
 
   return json({ message: 'Check-in realizado.', code: 'check_in_done' }, 200)
+}
+
+// ---------------------------------------------------------------------------
+// Gestão de eventos (organização/admin) — sprint B7.3
+// ---------------------------------------------------------------------------
+
+/**
+ * `POST /events` — cria um evento (organização/admin).
+ *
+ * O evento nasce `scheduled`, sem inscritos, com o token público de
+ * compartilhamento e o código de check-in gerados pelo servidor. A criação fica
+ * registrada na trilha de auditoria, na mesma transação da gravação.
+ */
+export async function createEventHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const auth = await requireOrganizer(context)
+  if (!auth.ok) return auth.response
+
+  const parsed = parseEventInput(context.body)
+  if (!parsed.ok) {
+    return validationErrorResponse(parsed.message)
+  }
+  const input = parsed.input
+
+  const pool = getPool()
+  if (!pool) {
+    return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+  }
+
+  const id = generateToken()
+  const publicToken = generatePublicToken()
+  const checkInCode = generateCheckInCode()
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `INSERT INTO events (
+         id, title, description, address, city, state, lat, lng,
+         starts_at, ends_at, capacity, base_rsvp_count, public_token, check_in_code,
+         organizer_id, category, image_url, timezone, recurrence, status,
+         created_at, updated_at
+       ) VALUES (
+         $1, $2, $3, $4, $5, $6, $7, $8,
+         $9, $10, $11, 0, $12, $13,
+         $14, $15, $16, $17, $18, 'scheduled',
+         $19, $19
+       )`,
+      [
+        id,
+        input.title,
+        input.description,
+        input.address,
+        input.city,
+        input.state,
+        input.lat,
+        input.lng,
+        input.startsAt,
+        input.endsAt ?? null,
+        input.capacity,
+        publicToken,
+        checkInCode,
+        auth.actor.id,
+        input.category,
+        input.imageUrl ?? null,
+        input.timezone,
+        input.recurrence ? JSON.stringify(input.recurrence) : null,
+        now,
+      ],
+    )
+
+    await recordAudit(
+      auditInputFrom(context, auth.actor, {
+        action: 'event.create',
+        targetType: 'event',
+        targetId: id,
+        details: input.title,
+      }),
+      client,
+    )
+  })
+
+  return json(
+    {
+      id,
+      title: input.title,
+      description: input.description,
+      address: input.address,
+      city: input.city,
+      state: input.state,
+      lat: input.lat,
+      lng: input.lng,
+      startsAt: input.startsAt,
+      ...(input.endsAt ? { endsAt: input.endsAt } : {}),
+      createdAt: now,
+      updatedAt: now,
+      capacity: input.capacity,
+      rsvpCount: 0,
+      publicToken,
+      checkedIn: false,
+      hasRsvp: false,
+      organizerId: auth.actor.id,
+      category: input.category,
+      ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+      timezone: input.timezone,
+      ...(input.recurrence ? { recurrence: input.recurrence } : {}),
+      status: 'scheduled',
+      checkInCode,
+    },
+    201,
+  )
+}
+
+/**
+ * `PUT /events/:eventId` — atualiza um evento (organização/admin).
+ *
+ * A edição é registrada na trilha de auditoria, na mesma transação da alteração.
+ */
+export async function updateEventHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const auth = await requireOrganizer(context)
+  if (!auth.ok) return auth.response
+
+  const eventId = context.params.eventId
+  if (!eventId) {
+    return validationErrorResponse('Identificador do evento não informado.')
+  }
+
+  const parsed = parseEventInput(context.body)
+  if (!parsed.ok) {
+    return validationErrorResponse(parsed.message)
+  }
+  const input = parsed.input
+
+  const existing = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
+    [eventId],
+  )
+  if (existing.length === 0) {
+    return notFoundEvent()
+  }
+
+  const pool = getPool()
+  if (!pool) {
+    return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+  }
+
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `UPDATE events
+          SET title = $1,
+              description = $2,
+              address = $3,
+              city = $4,
+              state = $5,
+              lat = $6,
+              lng = $7,
+              starts_at = $8,
+              ends_at = $9,
+              capacity = $10,
+              category = $11,
+              timezone = $12,
+              image_url = $13,
+              recurrence = $14,
+              updated_at = $15
+        WHERE id = $16`,
+      [
+        input.title,
+        input.description,
+        input.address,
+        input.city,
+        input.state,
+        input.lat,
+        input.lng,
+        input.startsAt,
+        input.endsAt ?? null,
+        input.capacity,
+        input.category,
+        input.timezone,
+        input.imageUrl ?? null,
+        input.recurrence ? JSON.stringify(input.recurrence) : null,
+        new Date().toISOString(),
+        eventId,
+      ],
+    )
+
+    await recordAudit(
+      auditInputFrom(context, auth.actor, {
+        action: 'event.update',
+        targetType: 'event',
+        targetId: eventId,
+        details: input.title,
+      }),
+      client,
+    )
+  })
+
+  const updated = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
+    [eventId],
+  )
+  if (updated.length === 0) {
+    return notFoundEvent()
+  }
+
+  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], auth.actor.id)
+
+  return json(
+    toEvent(updated[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)),
+    200,
+  )
+}
+
+/**
+ * `POST /events/:eventId/cancellation` — cancela um evento (organização/admin).
+ *
+ * O cancelamento é irreversível para os participantes e fica registrado na
+ * auditoria, como o contrato descreve.
+ */
+export async function cancelEventHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const auth = await requireOrganizer(context)
+  if (!auth.ok) return auth.response
+
+  const eventId = context.params.eventId
+  if (!eventId) {
+    return validationErrorResponse('Identificador do evento não informado.')
+  }
+
+  const existing = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
+    [eventId],
+  )
+  if (existing.length === 0) {
+    return notFoundEvent()
+  }
+
+  const pool = getPool()
+  if (!pool) {
+    return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+  }
+
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `UPDATE events
+          SET status = 'cancelled',
+              updated_at = $1
+        WHERE id = $2`,
+      [new Date().toISOString(), eventId],
+    )
+
+    await recordAudit(
+      auditInputFrom(context, auth.actor, {
+        action: 'event.cancel',
+        targetType: 'event',
+        targetId: eventId,
+        details: existing[0].title,
+      }),
+      client,
+    )
+  })
+
+  const updated = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
+    [eventId],
+  )
+  if (updated.length === 0) {
+    return notFoundEvent()
+  }
+
+  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], auth.actor.id)
+
+  return json(
+    toEvent(updated[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)),
+    200,
+  )
+}
+
+/**
+ * `GET /events/:eventId/attendees` — lista os inscritos do evento (organização/admin).
+ *
+ * Junta as inscrições de membros (`rsvps`) e as inscrições públicas (link sem
+ * conta), da mais recente para a mais antiga — a mesma ordem do mock.
+ */
+export async function listEventAttendeesHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const auth = await requireOrganizer(context)
+  if (!auth.ok) return auth.response
+
+  const eventId = context.params.eventId
+  if (!eventId) {
+    return validationErrorResponse('Identificador do evento não informado.')
+  }
+
+  const existing = await query<{ id: string }>(`SELECT id FROM events WHERE id = $1`, [eventId])
+  if (existing.length === 0) {
+    return notFoundEvent()
+  }
+
+  const memberRows = await query<{
+    id: string
+    status: string
+    created_at: Date
+    checked_in_at: Date | null
+    name: string | null
+    email: string | null
+  }>(
+    `SELECT r.id, r.status, r.created_at, r.checked_in_at, m.name, m.email
+       FROM rsvps r
+       LEFT JOIN members m ON m.id = r.member_id
+      WHERE r.event_id = $1
+      ORDER BY r.created_at DESC`,
+    [eventId],
+  )
+
+  const publicRows = await query<{
+    id: string
+    name: string
+    email: string
+    phone: string | null
+    created_at: Date
+  }>(
+    `SELECT id, name, email, phone, created_at
+       FROM public_rsvps
+      WHERE event_id = $1
+        AND deleted_at IS NULL
+      ORDER BY created_at DESC`,
+    [eventId],
+  )
+
+  const attendees = [
+    ...memberRows.map((row) => ({
+      id: row.id,
+      // O titular removido continua na lista (anonimizado), como no mock.
+      name: row.name ?? 'Militante',
+      ...(row.email ? { email: row.email } : {}),
+      source: 'member' as const,
+      status: row.status === 'cancelled' ? ('cancelled' as const) : ('confirmed' as const),
+      registeredAt: row.created_at.toISOString(),
+      ...(row.checked_in_at ? { checkedInAt: row.checked_in_at.toISOString() } : {}),
+    })),
+    ...publicRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      ...(row.phone ? { phone: row.phone } : {}),
+      source: 'public' as const,
+      status: 'confirmed' as const,
+      registeredAt: row.created_at.toISOString(),
+    })),
+  ].sort((left, right) => right.registeredAt.localeCompare(left.registeredAt))
+
+  return json(attendees, 200)
 }

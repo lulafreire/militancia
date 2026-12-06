@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ENGAGEMENT_POINTS,
   countDailyInteractions,
   hasDailyInteractionQuota,
   computeEngagementPoints,
   getEngagementLevel,
+  recordEngagementEvent,
 } from './engagement.js'
 
 const today = new Date().toISOString().slice(0, 10)
@@ -140,6 +141,96 @@ describe('camada de engajamento', () => {
 
     it('progresso é 100% no último nível', () => {
       expect(getEngagementLevel(2000).progressToNext).toBe(100)
+    })
+  })
+
+  describe('recordEngagementEvent', () => {
+    it('grava o evento e atualiza o total materializado do membro', async () => {
+      const executor = {
+        query: vi.fn(async (_sql: string, _values?: unknown[]) => ({ rows: [] as unknown[] })),
+      }
+
+      const recorded = await recordEngagementEvent(
+        { memberId: 'm1', type: 'post', referenceId: 'p1' },
+        executor,
+      )
+
+      expect(recorded).toBe(true)
+      const [insert, update] = executor.query.mock.calls
+      expect(String(insert[0])).toContain('INSERT INTO engagement_events')
+      expect(insert[1]).toEqual([
+        expect.any(String),
+        'm1',
+        'post',
+        expect.any(String),
+        1,
+        'p1',
+      ])
+      expect(String(update[0])).toContain('UPDATE members')
+      expect(update[1]).toEqual([3, 'm1'])
+    })
+
+    it('não deixa o total ficar negativo no no-show', async () => {
+      const executor = {
+        query: vi.fn(async (_sql: string, _values?: unknown[]) => ({ rows: [] as unknown[] })),
+      }
+
+      await recordEngagementEvent({ memberId: 'm1', type: 'no-show' }, executor)
+
+      const update = executor.query.mock.calls[1]
+      expect(String(update[0])).toContain('GREATEST(0, engagement_points + $1)')
+      expect(update[1]).toEqual([-5, 'm1'])
+    })
+
+    it('aplica o teto diário de interações', async () => {
+      const executor = {
+        query: vi.fn(async (sql: string, _values?: unknown[]) =>
+          sql.includes('COALESCE(SUM(quantity)') ? { rows: [{ used: 10 }] } : { rows: [] },
+        ),
+      }
+
+      const recorded = await recordEngagementEvent(
+        { memberId: 'm1', type: 'interaction', referenceId: 'p1' },
+        executor,
+      )
+
+      // Cota esgotada: nem o evento é gravado.
+      expect(recorded).toBe(false)
+      expect(executor.query).toHaveBeenCalledTimes(1)
+      expect(String(executor.query.mock.calls[0][0])).toContain('COALESCE(SUM(quantity)')
+    })
+
+    it('registra a interação enquanto houver cota', async () => {
+      const executor = {
+        query: vi.fn(async (sql: string, _values?: unknown[]) =>
+          sql.includes('COALESCE(SUM(quantity)') ? { rows: [{ used: 2 }] } : { rows: [] },
+        ),
+      }
+
+      const recorded = await recordEngagementEvent(
+        { memberId: 'm1', type: 'interaction', referenceId: 'p1' },
+        executor,
+      )
+
+      expect(recorded).toBe(true)
+      expect(executor.query).toHaveBeenCalledTimes(3)
+    })
+
+    it('conta as interações do dia em UTC', async () => {
+      const executor = {
+        query: vi.fn(async (sql: string, _values?: unknown[]) =>
+          sql.includes('COALESCE(SUM(quantity)') ? { rows: [{ used: 0 }] } : { rows: [] },
+        ),
+      }
+
+      await recordEngagementEvent(
+        { memberId: 'm1', type: 'interaction', occurredAt: '2026-12-06T23:30:00.000Z' },
+        executor,
+      )
+
+      const values = executor.query.mock.calls[0][1] as unknown[]
+      expect(values[1]).toBe('2026-12-06T00:00:00.000Z')
+      expect(values[2]).toBe('2026-12-07T00:00:00.000Z')
     })
   })
 })

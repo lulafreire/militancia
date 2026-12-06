@@ -16,15 +16,26 @@ import type { MemberRole } from '../../src/core/types/domain.js'
  * no login e uma promoção de papel não poderia ser refletida até o próximo login.
  */
 
-/** Membro autenticado com papel administrativo. */
-export interface AdminActor {
+/** Membro autenticado, com o papel conferido no banco. */
+export interface Actor {
   id: string
   name: string
   role: MemberRole
 }
 
 /** Resultado da autorização: o ator ou a resposta de erro pronta para ser devolvida. */
-export type AdminAuthorization = { ok: true; actor: AdminActor } | { ok: false; response: Response }
+export type Authorization = { ok: true; actor: Actor } | { ok: false; response: Response }
+
+/**
+ * Alias histórico do resultado da autorização.
+ *
+ * A sprint B6 só tinha `requireAdmin`; a B7.3 passou a ter mais de um perfil de
+ * acesso (`requireOrganizer`), e o nome antigo continua valendo para o painel.
+ */
+export type AdminAuthorization = Authorization
+
+/** Alias histórico do ator (o painel administrativo usa este tipo). */
+export type AdminActor = Actor
 
 /** Linha de `members` usada na checagem de papel. */
 interface ActorRow {
@@ -45,12 +56,15 @@ export function bearerToken(context: RouteContext): string | null {
 }
 
 /**
- * Exige uma sessão válida **e** papel `admin`.
+ * Exige uma sessão válida **e** um dos papéis informados.
  *
  * - `401` quando não há token, o token é inválido/expirado ou a sessão não existe mais.
  * - `403` quando o membro está autenticado mas o papel não permite a operação.
  */
-export async function requireAdmin(context: RouteContext): Promise<AdminAuthorization> {
+export async function requireRoles(
+  context: RouteContext,
+  allowed: readonly MemberRole[],
+): Promise<Authorization> {
   const token = bearerToken(context)
   if (!token) {
     return {
@@ -89,7 +103,7 @@ export async function requireAdmin(context: RouteContext): Promise<AdminAuthoriz
     }
   }
 
-  if (row.role !== 'admin') {
+  if (!allowed.includes(row.role as MemberRole)) {
     return {
       ok: false,
       response: json({ message: 'Você não tem permissão para esta ação.', code: 'forbidden' }, 403),
@@ -97,4 +111,26 @@ export async function requireAdmin(context: RouteContext): Promise<AdminAuthoriz
   }
 
   return { ok: true, actor: { id: row.id, name: row.name, role: row.role as MemberRole } }
+}
+
+/**
+ * Exige uma sessão válida **e** papel `admin`.
+ *
+ * - `401` quando não há token, o token é inválido/expirado ou a sessão não existe mais.
+ * - `403` quando o membro está autenticado mas o papel não permite a operação.
+ */
+export async function requireAdmin(context: RouteContext): Promise<AdminAuthorization> {
+  return requireRoles(context, ['admin'])
+}
+
+/**
+ * Exige uma sessão válida **e** papel de organização (`admin` ou `coordenador`).
+ *
+ * A gestão de eventos (criar, editar, cancelar e listar inscritos) é do grupo de
+ * organização: o contrato descreve essas operações como "organização/admin" e prevê
+ * `403` para quem não tem o papel. O `militante` comum organiza o dia a dia (confirma
+ * presença, comenta, curte), mas não mexe nos eventos da campanha.
+ */
+export async function requireOrganizer(context: RouteContext): Promise<Authorization> {
+  return requireRoles(context, ['admin', 'coordenador'])
 }

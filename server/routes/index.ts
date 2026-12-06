@@ -17,13 +17,25 @@ import {
   listMembersHandler,
   updateMyProfileHandler,
 } from './members.js'
-import { listPostsHandler } from './posts.js'
 import {
+  createCommentHandler,
+  createPostHandler,
+  deletePostHandler,
+  likePostHandler,
+  listPostsHandler,
+  reportPostHandler,
+  updatePostHandler,
+} from './posts.js'
+import {
+  cancelEventHandler,
+  createEventHandler,
   createRsvpHandler,
   deleteRsvpHandler,
   checkInHandler,
   getEventHandler,
+  listEventAttendeesHandler,
   listEventsHandler,
+  updateEventHandler,
 } from './events.js'
 import {
   getAdminSummaryHandler,
@@ -159,43 +171,43 @@ export const routes: Route[] = [
     handler: pending('updateNotificationPreferences'),
   },
 
-  // ── posts — sprint B7.2 ───────────────────────────────────────────────────────
+  // ── posts — sprints B7.2 e B7.3 ───────────────────────────────────────────────
   { method: 'GET', path: '/posts', operationId: 'listPosts', handler: listPostsHandler },
-  { method: 'POST', path: '/posts', operationId: 'createPost', handler: pending('createPost') },
+  { method: 'POST', path: '/posts', operationId: 'createPost', handler: createPostHandler },
   {
     method: 'PUT',
     path: '/posts/:postId',
     operationId: 'updatePost',
-    handler: pending('updatePost'),
+    handler: updatePostHandler,
   },
   {
     method: 'DELETE',
     path: '/posts/:postId',
     operationId: 'deletePost',
-    handler: pending('deletePost'),
+    handler: deletePostHandler,
   },
   {
     method: 'POST',
     path: '/posts/:postId/likes',
     operationId: 'likePost',
-    handler: pending('likePost'),
+    handler: likePostHandler,
   },
   {
     method: 'POST',
     path: '/posts/:postId/comments',
     operationId: 'createComment',
-    handler: pending('createComment'),
+    handler: createCommentHandler,
   },
   {
     method: 'POST',
     path: '/posts/:postId/reports',
     operationId: 'reportPost',
-    handler: pending('reportPost'),
+    handler: reportPostHandler,
   },
 
-  // ── events — sprints B4 e B7.2 ────────────────────────────────────────────────
+  // ── events — sprints B4, B7.2 e B7.3 ─────────────────────────────────────────
   { method: 'GET', path: '/events', operationId: 'listEvents', handler: listEventsHandler },
-  { method: 'POST', path: '/events', operationId: 'createEvent', handler: pending('createEvent') },
+  { method: 'POST', path: '/events', operationId: 'createEvent', handler: createEventHandler },
   {
     method: 'GET',
     path: '/events/:eventId',
@@ -206,19 +218,19 @@ export const routes: Route[] = [
     method: 'PUT',
     path: '/events/:eventId',
     operationId: 'updateEvent',
-    handler: pending('updateEvent'),
+    handler: updateEventHandler,
   },
   {
     method: 'GET',
     path: '/events/:eventId/attendees',
     operationId: 'listEventAttendees',
-    handler: pending('listEventAttendees'),
+    handler: listEventAttendeesHandler,
   },
   {
     method: 'POST',
     path: '/events/:eventId/cancellation',
     operationId: 'cancelEvent',
-    handler: pending('cancelEvent'),
+    handler: cancelEventHandler,
   },
   {
     method: 'POST',
