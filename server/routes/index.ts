@@ -11,11 +11,18 @@ import {
   verifyEmailHandler,
 } from './auth.js'
 import {
+  changeMyPasswordHandler,
+  deleteMyAccountHandler,
+  deleteMyAvatarHandler,
+  exportMyDataHandler,
   getMyEngagementHandler,
   getMapMembersHandler,
   getMemberHandler,
+  getNotificationPreferencesHandler,
   listMembersHandler,
   updateMyProfileHandler,
+  updateNotificationPreferencesHandler,
+  uploadMyAvatarHandler,
 } from './members.js'
 import {
   createCommentHandler,
@@ -97,7 +104,7 @@ export const routes: Route[] = [
     handler: verifyEmailHandler,
   },
 
-  // ── members — sprints B4 e B7.2 ───────────────────────────────────────────────
+  // ── members — sprints B4, B7.2 e B7.4 ─────────────────────────────────────────
   {
     method: 'GET',
     path: '/members',
@@ -126,7 +133,7 @@ export const routes: Route[] = [
     method: 'DELETE',
     path: '/members/me',
     operationId: 'deleteMyAccount',
-    handler: pending('deleteMyAccount'),
+    handler: deleteMyAccountHandler,
   },
   {
     method: 'GET',
@@ -138,37 +145,37 @@ export const routes: Route[] = [
     method: 'POST',
     path: '/members/me/avatar',
     operationId: 'uploadMyAvatar',
-    handler: pending('uploadMyAvatar'),
+    handler: uploadMyAvatarHandler,
   },
   {
     method: 'DELETE',
     path: '/members/me/avatar',
     operationId: 'deleteMyAvatar',
-    handler: pending('deleteMyAvatar'),
+    handler: deleteMyAvatarHandler,
   },
   {
     method: 'POST',
     path: '/members/me/password',
     operationId: 'changeMyPassword',
-    handler: pending('changeMyPassword'),
+    handler: changeMyPasswordHandler,
   },
   {
     method: 'GET',
     path: '/members/me/export',
     operationId: 'exportMyData',
-    handler: pending('exportMyData'),
+    handler: exportMyDataHandler,
   },
   {
     method: 'GET',
     path: '/members/me/notification-preferences',
     operationId: 'getNotificationPreferences',
-    handler: pending('getNotificationPreferences'),
+    handler: getNotificationPreferencesHandler,
   },
   {
     method: 'PUT',
     path: '/members/me/notification-preferences',
     operationId: 'updateNotificationPreferences',
-    handler: pending('updateNotificationPreferences'),
+    handler: updateNotificationPreferencesHandler,
   },
 
   // ── posts — sprints B7.2 e B7.3 ───────────────────────────────────────────────
