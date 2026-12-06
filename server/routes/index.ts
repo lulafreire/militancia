@@ -14,9 +14,17 @@ import {
   getMyEngagementHandler,
   getMapMembersHandler,
   getMemberHandler,
+  listMembersHandler,
   updateMyProfileHandler,
 } from './members.js'
-import { createRsvpHandler, deleteRsvpHandler, checkInHandler } from './events.js'
+import { listPostsHandler } from './posts.js'
+import {
+  createRsvpHandler,
+  deleteRsvpHandler,
+  checkInHandler,
+  getEventHandler,
+  listEventsHandler,
+} from './events.js'
 import {
   getAdminSummaryHandler,
   listAdminMembersHandler,
@@ -77,8 +85,13 @@ export const routes: Route[] = [
     handler: verifyEmailHandler,
   },
 
-  // ── members — sprint B4 ───────────────────────────────────────────────────────
-  { method: 'GET', path: '/members', operationId: 'listMembers', handler: pending('listMembers') },
+  // ── members — sprints B4 e B7.2 ───────────────────────────────────────────────
+  {
+    method: 'GET',
+    path: '/members',
+    operationId: 'listMembers',
+    handler: listMembersHandler,
+  },
   {
     method: 'GET',
     path: '/members/map',
@@ -146,8 +159,8 @@ export const routes: Route[] = [
     handler: pending('updateNotificationPreferences'),
   },
 
-  // ── posts — sprint B4 ─────────────────────────────────────────────────────────
-  { method: 'GET', path: '/posts', operationId: 'listPosts', handler: pending('listPosts') },
+  // ── posts — sprint B7.2 ───────────────────────────────────────────────────────
+  { method: 'GET', path: '/posts', operationId: 'listPosts', handler: listPostsHandler },
   { method: 'POST', path: '/posts', operationId: 'createPost', handler: pending('createPost') },
   {
     method: 'PUT',
@@ -180,14 +193,14 @@ export const routes: Route[] = [
     handler: pending('reportPost'),
   },
 
-  // ── events — sprint B4 ────────────────────────────────────────────────────────
-  { method: 'GET', path: '/events', operationId: 'listEvents', handler: pending('listEvents') },
+  // ── events — sprints B4 e B7.2 ────────────────────────────────────────────────
+  { method: 'GET', path: '/events', operationId: 'listEvents', handler: listEventsHandler },
   { method: 'POST', path: '/events', operationId: 'createEvent', handler: pending('createEvent') },
   {
     method: 'GET',
     path: '/events/:eventId',
     operationId: 'getEvent',
-    handler: pending('getEvent'),
+    handler: getEventHandler,
   },
   {
     method: 'PUT',

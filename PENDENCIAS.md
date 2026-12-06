@@ -933,7 +933,7 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 | # | Entrega | Escopo | Depende de | Status |
 | - | ------- | ------ | ---------- | ------ |
 | B7.1 | Fundação da chave | API servida no mesmo dev server do front (`/api`, mesma origem) + senha das contas demo (`SEED_PASSWORD`) + documentação da chave | B6 | ✅ |
-| B7.2 | Leitura P0 | `GET /members` (diretório), `GET /posts` (feed), `GET /events`, `GET /events/:eventId` | B7.1 | pendente |
+| B7.2 | Leitura P0 | `GET /members` (diretório), `GET /posts` (feed), `GET /events`, `GET /events/:eventId` | B7.1 | ✅ |
 | B7.3 | Escrita P0 | posts (criar, editar, excluir, curtir, comentar, denunciar) e eventos (criar, editar, inscritos, cancelar) | B7.2 | pendente |
 | B7.4 | Perfil | avatar, troca de senha, exportação de dados (LGPD), preferências de push, exclusão de conta | B7.2 | pendente |
 | B7.5 | RSVP público | `GET /public/events/:publicToken` e `POST /public/events/:publicToken/rsvps` (sem login) | B7.2 | pendente |
@@ -988,10 +988,22 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
   Verificado no dev local: `/api/health` → `200`, `/api/members/m1` → `401`,
   `/api/posts` → `501`, rota inexistente → `404`, front → `200`.
   Tests: `tests/http-adapter.test.ts` (9) e `tests/password.test.ts` (5).
-- **Próxima entrega: B7.2 (leitura P0)** — `GET /members`, `GET /posts`, `GET /events` e
-  `GET /events/:eventId`, que são o mínimo para o front renderizar em modo API. As
-  dependências externas (Neon, Resend, variáveis na Vercel) já estão prontas, então nenhuma
-  das B7.x exige ação do titular.
+- **B7.2 entregue (leitura P0)** — as 4 operações de leitura saíram do `501`:
+  `GET /members` (diretório paginado com busca textual, filtro de cidade/papel e facetas
+  de cidades), `GET /posts` (feed paginado, só com publicações **publicadas** — as
+  removidas ficam no banco para moderação), `GET /events` (lista paginada com busca,
+  cidade, categoria e período) e `GET /events/:eventId` (detalhe). O `server/lib/pagination.ts`
+  centraliza a normalização de `page`/`pageSize` (o servidor não confia no cliente:
+  valor absurdo vira padrão, e o teto é o mesmo do front). O feed carrega fotos,
+  comentários e curtidas **em lote** (uma consulta por tipo, filtrando pelos ids da
+  página), e não por publicação — `N+1` em um feed de 8 itens viraria 25 consultas.
+  O termo de busca escapa os curingas do SQL (`%`, `_`, `\`), para que `%` não traga a
+  lista inteira. Tests: `server/routes/posts.test.ts` (8), `server/lib/pagination.test.ts` (9),
+  mais 7 em `members.test.ts` e 12 em `events.test.ts`. **Restam 23 operações** em `501`.
+- **Próxima entrega: B7.3 (escrita P0)** — posts (criar, editar, excluir, curtir,
+  comentar, denunciar) e eventos (criar, editar, inscritos, cancelar). As dependências
+  externas (Neon, Resend, variáveis na Vercel) já estão prontas, então nenhuma das B7.x
+  exige ação do titular.
 
 ### Trilha C — Operação (P1/P2)
 
@@ -1070,6 +1082,16 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 05/12/2026 | **Sprint B7.2 entregue — leitura P0 da API real.** As 4 operações de leitura
+  saíram do `501`: `GET /members` (diretório paginado com busca, filtros e facetas de
+  cidades), `GET /posts` (feed paginado, só com publicações publicadas), `GET /events`
+  (lista com busca, cidade, categoria e período) e `GET /events/:eventId` (detalhe).
+  `server/lib/pagination.ts` centraliza a normalização de `page`/`pageSize` — o servidor
+  não confia no cliente. O feed carrega fotos, comentários e curtidas em lote (uma
+  consulta por tipo), evitando `N+1`. O termo de busca escapa os curingas do SQL.
+  Tests novos: `server/routes/posts.test.ts` (8) e `server/lib/pagination.test.ts` (9),
+  mais 19 adicionados em `members.test.ts` e `events.test.ts`. **Restam 23 operações** em
+  `501`. |
 | 05/12/2026 | **Sprint B7.1 entregue — fundação da chave de API real.** O dev server do Vite passa a
   montar a API em `/api`, na mesma origem do front (`server/dev/apiDevPlugin.ts`), com a
   ponte Node ↔ Web Platform em `server/lib/httpAdapter.ts` — a mesma topologia de produção
