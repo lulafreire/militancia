@@ -20,7 +20,11 @@ export const memberSchema = z.object({
   name: z.string().min(3, 'Informe o nome completo'),
   email: z.string().email('E-mail inválido'),
   role: memberRoleSchema,
-  city: z.string().min(2),
+  // `city` sem `min`: o contrato (`Member.city: string`) não exige comprimento e um
+  // registro recém-criado vem com `''` até o onboarding — mesmo valor do mock.
+  // Exigir 2+ caracteres aqui quebraria o parse de `register`/`login`/`/auth/me` e
+  // do diretório (que lista quem ainda não fez onboarding) em modo API.
+  city: z.string(),
   state: z.string().length(2, 'Use a sigla da UF (ex.: SP)'),
   avatarUrl: z.string().url().optional(),
   lat: z.number().min(-90).max(90),
@@ -52,7 +56,7 @@ export const paginationMetaSchema = z.object({
 })
 
 export const memberCityFacetSchema = z.object({
-  city: z.string().min(1),
+  city: z.string(),
   state: z.string().length(2),
   count: z.number().int().positive(),
 })
