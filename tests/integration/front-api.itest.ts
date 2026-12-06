@@ -56,6 +56,7 @@ import {
   updateProfile,
 } from '@/features/profile/services/profile.service'
 import { uploadImage } from '@/core/services/mediaStorage.service'
+import { apiClient } from '@/core/services/api.client'
 
 /** Porta do servidor local — deve bater com `VITE_API_BASE_URL` do modo integration. */
 const PORT = 4318
@@ -343,6 +344,34 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
     expect(publicado?.imageUrls).toContain(url)
     await deletePost(postId, memberId)
     postId = ''
+  })
+
+  it('push: registra, atualiza e remove a assinatura (C3)', async () => {
+    // O fluxo real (PushManager) exige navegador; aqui o contrato direto é
+    // exercitado com um endpoint de push service simulado.
+    const endpoint = `https://fcm.googleapis.com/fcm/send/it-c3-${stamp}`
+    const keys = { p256dh: `p256dh-${stamp}`, auth: `auth-${stamp}` }
+
+    const primeira = await apiClient.post('/push/subscriptions', { endpoint, keys })
+    expect(primeira.status).toBe(201)
+
+    // Reenviar o mesmo endpoint atualiza a assinatura (upsert), não duplica.
+    const segunda = await apiClient.post('/push/subscriptions', {
+      endpoint,
+      keys: { p256dh: `p256dh-novo-${stamp}`, auth: keys.auth },
+    })
+    expect(segunda.status).toBe(201)
+    const storage = await query<{ p256dh: string; user_agent: string | null }>(
+      `SELECT p256dh, user_agent FROM push_subscriptions WHERE endpoint = $1`,
+      [endpoint],
+    )
+    expect(storage).toHaveLength(1)
+    expect(storage[0].p256dh).toBe(`p256dh-novo-${stamp}`)
+
+    const removida = await apiClient.delete('/push/subscriptions', { data: { endpoint } })
+    expect(removida.status).toBe(204)
+    const deNovo = await apiClient.delete('/push/subscriptions', { data: { endpoint } })
+    expect(deNovo.status).toBe(204) // idempotente
   })
 
   it('troca de senha vale para um novo login', async () => {
