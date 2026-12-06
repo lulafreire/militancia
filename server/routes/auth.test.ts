@@ -67,6 +67,9 @@ interface ErrorBody {
   code: string
 }
 
+/** Corpo de `GET /auth/me` — o contrato define `Member`, não `Session`. */
+type MemberBody = LoginSuccessBody['member']
+
 function makeContext(overrides: {
   method?: string
   url?: string
@@ -261,14 +264,16 @@ describe('rotas de auth', () => {
         headers: { authorization: `Bearer ${token}` },
       })
       const res = await getCurrentMemberHandler(ctx)
-      const body = (await res.json()) as LoginSuccessBody
+      const body = (await res.json()) as MemberBody
 
       expect(res.status).toBe(200)
-      expect(body.member.id).toBe('m1')
-      expect(body.member.email).toBe('ana@exemplo.com')
+      expect(body.id).toBe('m1')
+      expect(body.email).toBe('ana@exemplo.com')
+      // Diferente de login/refresh, não há token novo na resposta.
+      expect(body).not.toHaveProperty('token')
       // Sem foto/bio a chave some do JSON — `null` quebraria o parse do front.
-      expect(body.member.avatarUrl).toBeUndefined()
-      expect(body.member.bio).toBeUndefined()
+      expect(body.avatarUrl).toBeUndefined()
+      expect(body.bio).toBeUndefined()
     })
 
     it('inclui avatarUrl e bio quando existem', async () => {
@@ -286,11 +291,11 @@ describe('rotas de auth', () => {
         headers: { authorization: `Bearer ${token}` },
       })
       const res = await getCurrentMemberHandler(ctx)
-      const body = (await res.json()) as LoginSuccessBody
+      const body = (await res.json()) as MemberBody
 
       expect(res.status).toBe(200)
-      expect(body.member.avatarUrl).toBe('https://exemplo.com/foto.png')
-      expect(body.member.bio).toBe('Bio da Ana.')
+      expect(body.avatarUrl).toBe('https://exemplo.com/foto.png')
+      expect(body.bio).toBe('Bio da Ana.')
     })
 
     it('retorna 401 quando não há token de acesso', async () => {
