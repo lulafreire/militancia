@@ -152,6 +152,10 @@ function escapeLikePattern(value: string): string {
  * `hasRsvp` e `checkedIn` são por usuário: vêm do RSVP do membro que está olhando.
  * As contagens são agregadas em uma consulta só, para não repetir a contagem por
  * evento.
+ *
+ * O `rsvpCount` do contrato soma três parcelas: a base herdada da demonstração
+ * (`base_rsvp_count`), os RSVP **confirmados** de membros e os RSVP **públicos**
+ * (link sem conta) — as mesmas três que o mock soma em `rsvpCountFor`.
  */
 async function loadViewerEventState(
   eventIds: string[],
@@ -175,6 +179,18 @@ async function loadViewerEventState(
   )
   for (const row of counts) {
     rsvpCounts.set(row.event_id, Number(row.count))
+  }
+
+  const publicCounts = await query<{ event_id: string; count: string }>(
+    `SELECT event_id, COUNT(*)::text AS count
+       FROM public_rsvps
+      WHERE event_id = ANY($1)
+        AND deleted_at IS NULL
+      GROUP BY event_id`,
+    [eventIds],
+  )
+  for (const row of publicCounts) {
+    rsvpCounts.set(row.event_id, (rsvpCounts.get(row.event_id) ?? 0) + Number(row.count))
   }
 
   const viewer = await query<{

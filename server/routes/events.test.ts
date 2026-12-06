@@ -152,6 +152,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([{ count: '1' }]) // contagem
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // página
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '2' }]) // inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
       vi.mocked(query).mockResolvedValueOnce([]) // rsvp do observador
 
       const ctx = makeContext({
@@ -184,6 +185,25 @@ describe('rotas de eventos', () => {
       expect(body.pagination).toEqual({ page: 1, pageSize: 12, total: 1, totalPages: 1 })
     })
 
+    it('soma os RSVPs públicos no total de inscritos', async () => {
+      vi.mocked(query).mockResolvedValueOnce([{ count: '1' }])
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()])
+      vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '2' }]) // membros
+      vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '4' }]) // públicos
+      vi.mocked(query).mockResolvedValueOnce([])
+
+      const ctx = makeContext({
+        method: 'GET',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+      })
+      const res = await listEventsHandler(ctx)
+      const body = (await res.json()) as { items: { rsvpCount: number }[] }
+
+      // base (3) + confirmados (2) + públicos (4)
+      expect(body.items[0].rsvpCount).toBe(9)
+    })
+
     it('retorna 401 sem token', async () => {
       const ctx = makeContext({ method: 'GET', url: 'http://localhost/api/events' })
       const res = await listEventsHandler(ctx)
@@ -197,6 +217,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([{ count: '1' }])
       vi.mocked(query).mockResolvedValueOnce([eventListRow()])
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '1' }])
+      vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'confirmed', checked_in_at: new Date('2026-12-10T12:30:00Z') },
       ])
@@ -217,6 +238,8 @@ describe('rotas de eventos', () => {
 
     it('aplica os filtros de cidade, categoria, busca e período', async () => {
       vi.mocked(query).mockResolvedValueOnce([{ count: '0' }])
+      vi.mocked(query).mockResolvedValueOnce([])
+      vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
 
@@ -240,6 +263,8 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([{ count: '0' }])
       vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
+      vi.mocked(query).mockResolvedValueOnce([])
+      vi.mocked(query).mockResolvedValueOnce([])
 
       const ctx = makeContext({
         method: 'GET',
@@ -253,6 +278,8 @@ describe('rotas de eventos', () => {
 
     it('escapa os curingas do SQL no termo de busca', async () => {
       vi.mocked(query).mockResolvedValueOnce([{ count: '0' }])
+      vi.mocked(query).mockResolvedValueOnce([])
+      vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
 
@@ -287,6 +314,7 @@ describe('rotas de eventos', () => {
     it('retorna 200 com o evento', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()])
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '2' }])
+      vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
 
       const ctx = makeContext({
@@ -347,6 +375,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([
         eventListRow({ recurrence: { frequency: 'weekly', until: '2026-12-31T00:00:00Z' } }),
       ])
+      vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
 
