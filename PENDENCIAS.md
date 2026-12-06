@@ -937,7 +937,7 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 | B7.3 | Escrita P0 | posts (criar, editar, excluir, curtir, comentar, denunciar) e eventos (criar, editar, inscritos, cancelar) | B7.2 | ✅ |
 | B7.4 | Perfil | avatar, troca de senha, exportação de dados (LGPD), preferências de push, exclusão de conta | B7.2 | ✅ |
 | B7.5 | RSVP público | `GET /public/events/:publicToken` e `POST /public/events/:publicToken/rsvps` (sem login) | B7.2 | ✅ |
-| B7.6 | Suíte de integração | testes de integração do front contra a API real (`useMocks=false`), com opt-in por `DATABASE_URL` | B7.2–B7.5 | pendente |
+| B7.6 | Suíte de integração | testes de integração do front contra a API real (`useMocks=false`), com opt-in por `DATABASE_URL` | B7.2–B7.5 | ✅ |
 
 > A B7.6 cobre a parte de **integração** da C5 (que segue como E2E com injeção de falhas).
 > `POST /media`, `GET /geocode/search` e `POST /push/subscriptions` continuam na Trilha C
@@ -1061,15 +1061,31 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
   (`2026-11-01`). Rate limit por IP em memória (10 tentativas/10 min → `429`; janelas
   expiradas são varridas — a limitação global fica com o WAF da Vercel). Tests:
   `server/routes/public.test.ts` (14).
-- **Próxima entrega: B7.6 (suíte de integração)** — testes do front contra a API real
-  (`useMocks=false`), com opt-in por `DATABASE_URL`. As dependências externas (Neon,
-  Resend, variáveis na Vercel) já estão prontas, então nenhuma das B7.x exige ação do
-  titular.
-- **Gap de paridade registrado na B7.5** — em modo API o `HttpError` do front não
-  promove `response.data.message`, então as telas mostram o texto genérico
-  "Falha na requisição ..." em vez da mensagem do servidor (ex.: "Vagas esgotadas").
-  É um gap **anterior à B7.5** (afeta toda mutação em modo API); resolver junto com a
-  B7.6, que é onde a suíte de integração mede a paridade de UX.
+- **B7.6 entregue (suíte de integração)** — `tests/integration/front-api.itest.ts`
+  sobe a **API real** (`createApiHandler` + `node:http`, porta 4318) e chama os
+  **serviços reais do front** (`VITE_USE_MOCKS=false`): auth (registro, login, `/auth/me`,
+  401 com mensagem do servidor), diretório, feed completo, eventos (criação, RSVP,
+  inscritos, listagem), RSVP público (duplicado `409`, `rsvpCount` +1), perfil (bio,
+  avatar data URL, preferências, exportação LGPD), troca de senha e logout — 9 testes
+  com opt-in por `DATABASE_URL` (sem a variável tudo é pulado e o `npm test` nem enxerga
+  o arquivo: o `include` do modo `integration` isola `tests/integration`). Rode com
+  `npm run test:integration` (`vitest run --mode integration`) apontando para um banco
+  **de teste migrado**; a suíte cria e apaga os próprios dados (posts, evento, RSVPs,
+  auditoria, login_attempts e a conta) no `afterAll`. O `beforeAll` valida cedo
+  `useMocks=false`/`apiBaseUrl`, o health do banco e o schema (mensagens acionáveis).
+- **3 gaps de paridade achados e corrigidos pela B7.6** — (1) o `HttpError` do front
+  não promovia `response.data.message` (gap registrado na B7.5): agora a UI mostra a
+  mensagem do servidor (ex.: "Vagas esgotadas", "E-mail ou senha inválidos."); (2) o
+  `memberSchema`/`memberCityFacetSchema` exigiam `city` ≥ 1–2 caracteres, mais estrito
+  que o contrato (`Member.city: string`, sem `minLength`) e que o mock (`''` até o
+  onboarding) — quebrava `register`/`login`/`/auth/me` e o diretório (que lista membros
+  sem onboarding e agrega facetas com `city: ''`) em modo API; (3) `POST|DELETE
+  /events/:eventId/rsvps` e `POST /events/:eventId/check-ins` devolviam
+  `{message, code}` violando o contrato ("Evento atualizado." → `Event`) e o
+  `eventSchema.parse` do front — todos os 200 agora passam por
+  `eventUpdatedResponse` (relê o evento com `rsvpCount`/`hasRsvp`/`checkedIn`),
+  incluindo os casos idempotentes. Tests: `server/routes/events.test.ts` (36, 6
+  atualizados para o shape `Event`).
 
 ### Trilha C — Operação (P1/P2)
 
@@ -1148,6 +1164,20 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Sprint B7.6 entregue — suíte de integração front ↔ API real.** `tests/integration/
+  front-api.itest.ts` (9 testes) sobe a API verdadeira (`createApiHandler` + `node:http`,
+  porta 4318) e chama os serviços reais do front com `VITE_USE_MOCKS=false`: auth,
+  diretório, feed, eventos, RSVP público, perfil/avatar/preferências/exportação LGPD,
+  troca de senha e logout. Opt-in por `DATABASE_URL` (`describe.runIf`): sem a variável o
+  `npm test` nem enxerga o arquivo (include isolado no modo `--mode integration`), e o CI
+  segue verde sem banco. A camada `vite.config.ts`/`tsconfig.integration.json`/`.env.integration`
+  força `useMocks=false` + `apiBaseUrl=http://127.0.0.1:4318/api` (validado em `beforeAll`).
+  A suíte achou e corrigiu **3 gaps de paridade**: `HttpError` sem `response.data.message`
+  (gap da B7.5), `city` mais estrito que o contrato/mock (quebrava registro, login,
+  `/auth/me` e o diretório com `city: ''`) e RSVP/check-in devolvendo `{message, code}`
+  em vez do `Event` do contrato (agora via `eventUpdatedResponse`, incluindo idempotentes).
+  Tests: `server/routes/events.test.ts` (36, 6 atualizados). Próxima = C1/C6 (mídia,
+  geocodificação) — restam 4 operações em `501`. |
 | 06/12/2026 | **Sprint B7.5 entregue — RSVP público (sem login).** `GET /public/events/:publicToken`
   e `POST /public/events/:publicToken/rsvps` saíram do `501`: a página de RSVP
   compartilhável renderiza contra a API real. O GET devolve o `Event` completo do contrato
