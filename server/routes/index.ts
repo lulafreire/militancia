@@ -55,6 +55,7 @@ import {
   listAuditEntriesHandler,
 } from './admin.js'
 import { pending } from './pending.js'
+import { getPublicEventHandler, createPublicRsvpHandler } from './public.js'
 
 /**
  * Tabela de rotas da API.
@@ -258,18 +259,18 @@ export const routes: Route[] = [
     handler: deleteRsvpHandler,
   },
 
-  // ── public — sprint B5 ────────────────────────────────────────────────────────
+  // ── public — sprint B7.5 ───────────────────────────────────────────────────────
   {
     method: 'GET',
     path: '/public/events/:publicToken',
     operationId: 'getPublicEvent',
-    handler: pending('getPublicEvent'),
+    handler: getPublicEventHandler,
   },
   {
     method: 'POST',
     path: '/public/events/:publicToken/rsvps',
     operationId: 'createPublicRsvp',
-    handler: pending('createPublicRsvp'),
+    handler: createPublicRsvpHandler,
   },
 
   // ── admin — sprint B6 ─────────────────────────────────────────────────────────
