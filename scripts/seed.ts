@@ -8,6 +8,7 @@
 // Uso:
 //   npm run db:seed
 //   SEED_PASSWORD=... npm run db:seed   # grava senha nas contas de demonstração
+//   SEED_ADMIN_EMAIL=... npm run db:seed  # promove a conta indicada a `admin`
 //
 // O seed é **idempotente**: pode ser executado quantas vezes for preciso; cada
 // linha é reescrita (upsert) sem duplicar registros. Ele **não** apaga dados:
@@ -17,6 +18,9 @@
 // variável o seed não toca em `password_hash` (e, portanto, não apaga a senha que
 // já estava no banco). Sem senha, as contas de exemplo não conseguem entrar na
 // API real — o login exige `password_hash`.
+//
+// A promoção a `admin` também é **opt-in** (`SEED_ADMIN_EMAIL`): sem a variável o
+// seed não altera nenhum papel.
 //
 // Execução: Node 22 com *type stripping* (o script importa os seeds em
 // TypeScript diretamente, sem etapa de build).
@@ -56,6 +60,22 @@ function seedPassword(): string | undefined {
 }
 
 /**
+ * E-mail da conta que o seed promove a `admin`.
+ *
+ * Vem da variável `SEED_ADMIN_EMAIL` e **não tem valor padrão**: promover uma conta
+ * fixa no repositório criaria um administrador conhecido em produção. Sem a variável,
+ * o seed não altera nenhum papel.
+ *
+ * Serve para validar as operações de **organização** (gestão de eventos) contra a API
+ * real sem depender do painel: a conta precisa existir, então ela é criada antes pelo
+ * cadastro público (`POST /auth/register`).
+ */
+function seedAdminEmail(): string | undefined {
+  const value = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase()
+  return value && value.includes('@') ? value : undefined
+}
+
+/**
  * Grava a senha das contas de demonstração.
  *
  * Fica em um passo separado do *upsert* de membros para que a senha só seja tocada
@@ -67,6 +87,20 @@ async function applySeedPassword(client, password) {
   const ids = membersSeed.map((member) => member.id)
   await client.query(`update members set password_hash = $1 where id = any($2)`, [hash, ids])
   return ids.length
+}
+
+/**
+ * Promove a conta indicada a `admin`.
+ *
+ * A conta precisa existir (criada pelo cadastro público); se não existir, nada é
+ * alterado — o seed não inventa contas nem senhas.
+ */
+async function applySeedAdmin(client, email) {
+  const result = await client.query(
+    `update members set role = 'admin', updated_at = now() where email = $1 and deleted_at is null`,
+    [email],
+  )
+  return result.rowCount ?? 0
 }
 
 async function seedMembers(client) {
@@ -310,6 +344,14 @@ async function main() {
       passwordCount = await applySeedPassword(client, password)
     }
 
+    // A promoção a `admin` também é opt-in (`SEED_ADMIN_EMAIL`): sem a variável, o
+    // seed não altera nenhum papel.
+    const adminEmail = seedAdminEmail()
+    let adminCount = 0
+    if (adminEmail) {
+      adminCount = await applySeedAdmin(client, adminEmail)
+    }
+
     await client.query('commit')
 
     console.log(
@@ -325,6 +367,13 @@ async function main() {
       console.log(
         'nenhuma senha de demonstração aplicada: defina SEED_PASSWORD para que as contas ' +
           'de exemplo consigam entrar na API real.',
+      )
+    }
+    if (adminEmail) {
+      console.log(
+        adminCount > 0
+          ? `conta ${adminEmail} promovida a admin (variável SEED_ADMIN_EMAIL).`
+          : `nenhuma conta promovida: ${adminEmail} não existe no banco.`,
       )
     }
   } catch (error) {

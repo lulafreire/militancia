@@ -934,7 +934,7 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 | - | ------- | ------ | ---------- | ------ |
 | B7.1 | Fundação da chave | API servida no mesmo dev server do front (`/api`, mesma origem) + senha das contas demo (`SEED_PASSWORD`) + documentação da chave | B6 | ✅ |
 | B7.2 | Leitura P0 | `GET /members` (diretório), `GET /posts` (feed), `GET /events`, `GET /events/:eventId` | B7.1 | ✅ |
-| B7.3 | Escrita P0 | posts (criar, editar, excluir, curtir, comentar, denunciar) e eventos (criar, editar, inscritos, cancelar) | B7.2 | pendente |
+| B7.3 | Escrita P0 | posts (criar, editar, excluir, curtir, comentar, denunciar) e eventos (criar, editar, inscritos, cancelar) | B7.2 | ✅ |
 | B7.4 | Perfil | avatar, troca de senha, exportação de dados (LGPD), preferências de push, exclusão de conta | B7.2 | pendente |
 | B7.5 | RSVP público | `GET /public/events/:publicToken` e `POST /public/events/:publicToken/rsvps` (sem login) | B7.2 | pendente |
 | B7.6 | Suíte de integração | testes de integração do front contra a API real (`useMocks=false`), com opt-in por `DATABASE_URL` | B7.2–B7.5 | pendente |
@@ -1000,10 +1000,31 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
   O termo de busca escapa os curingas do SQL (`%`, `_`, `\`), para que `%` não traga a
   lista inteira. Tests: `server/routes/posts.test.ts` (8), `server/lib/pagination.test.ts` (9),
   mais 7 em `members.test.ts` e 12 em `events.test.ts`. **Restam 23 operações** em `501`.
-- **Próxima entrega: B7.3 (escrita P0)** — posts (criar, editar, excluir, curtir,
-  comentar, denunciar) e eventos (criar, editar, inscritos, cancelar). As dependências
-  externas (Neon, Resend, variáveis na Vercel) já estão prontas, então nenhuma das B7.x
-  exige ação do titular.
+- **B7.3 entregue (escrita P0)** — as 10 operações de escrita saíram do `501`:
+  `POST /posts`, `PUT /posts/:postId`, `DELETE /posts/:postId`,
+  `POST /posts/:postId/likes`, `POST /posts/:postId/comments` e
+  `POST /posts/:postId/reports`, mais `POST /events`, `PUT /events/:eventId`,
+  `GET /events/:eventId/attendees` e `POST /events/:eventId/cancellation`.
+  Regras replicadas do mock: a edição e a exclusão são **só do autor** (`403` para os
+  demais), a exclusão é **lógica** (o conteúdo sai do feed e continua para a moderação),
+  a curtida é um *toggle* e o comentário rendem **+1 ponto** de interação, e a
+  publicação rende **+3 pontos** ao autor. A gestão de eventos é do grupo de
+  **organização**: `server/lib/authorization.ts` ganhou `requireOrganizer`, que aceita
+  `admin` e `coordenador` e devolve `403` para o `militante` — como o contrato
+  ("organização/admin") prevê. Criar, editar e cancelar evento ficam registrados na
+  trilha de auditoria, na mesma transação da gravação.
+  `server/lib/engagement.ts` ganhou `recordEngagementEvent`, que grava o evento de
+  engajamento **e** atualiza o total materializado `members.engagement_points` (o
+  schema exige os dois na mesma transação, e sem isso o diretório em modo API
+  mostraria o total do *seed*, congelado). O teto de **+10 interações por dia** é
+  conferido no banco, em UTC.
+  Tests: `server/routes/posts.test.ts` (27), `server/routes/events.test.ts` (36),
+  `server/lib/engagement.test.ts` (22) e `server/lib/authorization.test.ts` (14).
+  **Restam 13 operações** em `501` (perfil, RSVP público, mídia, geocodificação e push).
+- **Próxima entrega: B7.4 (perfil)** — avatar, troca de senha, exportação de dados
+  (LGPD), preferências de push e exclusão de conta. As dependências externas (Neon,
+  Resend, variáveis na Vercel) já estão prontas, então nenhuma das B7.x exige ação do
+  titular.
 
 ### Trilha C — Operação (P1/P2)
 
@@ -1048,13 +1069,13 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 | ------------------- | ------------------------------------------------------------------------------------------------------- |
 | Sessão/auth         | `src/core/stores/auth.store.ts`, `src/core/services/api.client.ts`, `src/core/services/auth.service.ts` |
 | Camada HTTP         | `src/core/services/httpFetch.ts`, `src/core/services/httpError.ts`, `src/core/services/tokenRefresh.ts` |
-| Engajamento         | `src/mocks/db.ts`, `src/core/services/engagementCalculator.ts`                                          |
+| Engajamento         | `src/mocks/db.ts`, `src/core/services/engagementCalculator.ts`, `server/lib/engagement.ts`           |
 | Privacidade do mapa | `src/core/services/locationPrivacy.ts`                                                                  |
 | Ambiente            | `.env.development`, `.env.example`, `README.md`                                                         |
 | RSVP público        | `src/features/events/PublicRsvpPage.tsx`, `src/mocks/db.ts`                                             |
 | Autorização         | `src/core/components/RequireAdmin.tsx`, `src/mocks/db.ts`, `server/lib/authorization.ts`, `server/routes/admin.ts` |
-| Feed                | `src/features/feed/`                                                                                    |
-| Eventos             | `src/features/events/`                                                                                  |
+| Feed                | `src/features/feed/`, `server/routes/posts.ts`                                                          |
+| Eventos             | `src/features/events/`, `server/routes/events.ts`                                                       |
 | Admin               | `src/features/admin/`                                                                                   |
 | Perfil/push         | `src/features/profile/`, `src/core/services/push.service.ts`                                            |
 | Diretório           | `src/features/directory/`                                                                               |
@@ -1082,6 +1103,23 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Sprint B7.3 entregue — escrita P0 da API real.** As 10 operações de escrita saíram
+  do `501`: `POST /posts`, `PUT /posts/:postId`, `DELETE /posts/:postId`,
+  `POST /posts/:postId/likes`, `POST /posts/:postId/comments`, `POST /posts/:postId/reports`,
+  `POST /events`, `PUT /events/:eventId`, `GET /events/:eventId/attendees` e
+  `POST /events/:eventId/cancellation`. Edição e exclusão de publicação são **só do
+  autor** (`403` para os demais) e a exclusão é **lógica** (o conteúdo sai do feed e
+  continua disponível para a moderação). A gestão de eventos é do grupo de
+  **organização**: `requireOrganizer` (novo em `server/lib/authorization.ts`) aceita
+  `admin` e `coordenador` e devolve `403` para o `militante`; criar, editar e cancelar
+  evento ficam na trilha de auditoria, na mesma transação da gravação.
+  `server/lib/engagement.ts` ganhou `recordEngagementEvent`: grava o evento de
+  engajamento e atualiza o total materializado `members.engagement_points` na mesma
+  transação (sem isso o diretório em modo API mostraria o total do *seed*, congelado),
+  com o teto de **+10 interações por dia** conferido no banco em UTC.
+  Tests: `server/routes/posts.test.ts` (27), `server/routes/events.test.ts` (36),
+  `server/lib/engagement.test.ts` (22) e `server/lib/authorization.test.ts` (14).
+  **Restam 13 operações** em `501` (perfil, RSVP público, mídia, geocodificação e push). |
 | 05/12/2026 | **Sprint B7.2 entregue — leitura P0 da API real.** As 4 operações de leitura
   saíram do `501`: `GET /members` (diretório paginado com busca, filtros e facetas de
   cidades), `GET /posts` (feed paginado, só com publicações publicadas), `GET /events`

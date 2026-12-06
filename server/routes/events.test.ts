@@ -1,15 +1,21 @@
 // @vitest-environment node
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import {
+  cancelEventHandler,
+  createEventHandler,
   createRsvpHandler,
   deleteRsvpHandler,
   checkInHandler,
   getEventHandler,
+  listEventAttendeesHandler,
   listEventsHandler,
+  updateEventHandler,
 } from './events.js'
 import { createAccessToken } from '../lib/auth.js'
 import { query } from '../lib/db.js'
 import type { RouteContext } from '../lib/types.js'
+
+const { clientQuery } = vi.hoisted(() => ({ clientQuery: vi.fn() }))
 
 vi.mock('../lib/env.js', () => ({
   parseEnv: vi.fn(() => ({
@@ -35,22 +41,13 @@ vi.mock('../lib/env.js', () => ({
 
 vi.mock('../lib/db.js', () => ({
   query: vi.fn(),
-  getPool: vi.fn(() => ({
-    connect: vi.fn(() => ({
-      query: vi.fn(),
-      release: vi.fn(),
-    })),
-  })),
-  withTransaction: vi.fn(async (_pool: unknown, callback: (client: unknown) => Promise<unknown>) => {
-    const client = {
-      query: vi.fn(),
-      release: vi.fn(),
-    }
-    await client.query('begin')
-    const result = await callback(client)
-    await client.query('commit')
-    return result
-  }),
+  getPool: vi.fn(() => ({ connect: vi.fn() })),
+  // O cliente da transação é o mesmo em todas as chamadas: assim o teste
+  // consegue inspecionar as instruções gravadas.
+  withTransaction: vi.fn(
+    async (_pool: unknown, callback: (client: unknown) => Promise<unknown>) =>
+      callback({ query: clientQuery, release: vi.fn() }),
+  ),
 }))
 
 function makeContext(overrides: {
@@ -75,6 +72,7 @@ function makeContext(overrides: {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  clientQuery.mockResolvedValue({ rowCount: 1, rows: [] })
 })
 
 afterEach(() => {
@@ -555,6 +553,359 @@ describe('rotas de eventos', () => {
 
       expect(res.status).toBe(409)
       expect(body.code).toBe('invalid_check_in_code')
+    })
+  })
+})
+
+/** Instruções gravadas pela transação (na ordem em que foram executadas). */
+function writtenSql(): string[] {
+  return clientQuery.mock.calls.map((call) => String(call[0]))
+}
+
+/** Valores gravados pela instrução cujo SQL contém o trecho informado. */
+function writtenValues(fragment: string): unknown[] {
+  const call = clientQuery.mock.calls.find((entry) => String(entry[0]).includes(fragment))
+  return (call?.[1] ?? []) as unknown[]
+}
+
+/** Corpo válido de criação/edição de evento (`EventInput` do contrato). */
+function eventInput(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    title: 'Assembleia da bairro',
+    description: 'Pauta completa da assembleia',
+    address: 'Praça Central',
+    city: 'Recife',
+    state: 'PE',
+    lat: -8.0476,
+    lng: -34.877,
+    startsAt: '2026-12-20T12:00:00.000Z',
+    capacity: 50,
+    category: 'assembleia',
+    timezone: 'America/Sao_Paulo',
+    ...overrides,
+  }
+}
+
+/** Resposta do papel do ator (`requireOrganizer` consulta o papel no banco). */
+function actorRole(role: string): void {
+  vi.mocked(query).mockResolvedValueOnce([{ id: 'm1', name: 'Ana', role }])
+}
+
+describe('gestão de eventos (organização/admin)', () => {
+  describe('POST /events', () => {
+    it('cria o evento e devolve 201', async () => {
+      actorRole('admin')
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput(),
+      })
+      const res = await createEventHandler(ctx)
+      const body = (await res.json()) as {
+        id: string
+        title: string
+        city: string
+        state: string
+        status: string
+        rsvpCount: number
+        publicToken: string
+        checkInCode: string
+        organizerId: string
+        startsAt: string
+      }
+
+      expect(res.status).toBe(201)
+      expect(body.title).toBe('Assembleia da bairro')
+      expect(body.city).toBe('Recife')
+      expect(body.state).toBe('PE')
+      expect(body.status).toBe('scheduled')
+      expect(body.rsvpCount).toBe(0)
+      expect(body.organizerId).toBe('m1')
+      expect(body.startsAt).toBe('2026-12-20T12:00:00.000Z')
+      // O token público e o código de check-in têm o tamanho mínimo do contrato.
+      expect(body.publicToken.length).toBeGreaterThanOrEqual(8)
+      expect(body.checkInCode.length).toBeGreaterThanOrEqual(4)
+
+      const sql = writtenSql().join('\n')
+      expect(sql).toContain('INSERT INTO events')
+      expect(sql).toContain('INSERT INTO audit_log')
+      expect(writtenValues('INSERT INTO audit_log')[4]).toBe('event.create')
+    })
+
+    it('devolve 403 para o militante comum', async () => {
+      actorRole('militante')
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput(),
+      })
+      const res = await createEventHandler(ctx)
+      const body = (await res.json()) as { code: string }
+
+      expect(res.status).toBe(403)
+      expect(body.code).toBe('forbidden')
+      expect(clientQuery).not.toHaveBeenCalled()
+    })
+
+    it('aceita o coordenador como organização', async () => {
+      actorRole('coordenador')
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput(),
+      })
+      const res = await createEventHandler(ctx)
+
+      expect(res.status).toBe(201)
+    })
+
+    it('devolve 401 sem token', async () => {
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        body: eventInput(),
+      })
+      const res = await createEventHandler(ctx)
+      const body = (await res.json()) as { code: string }
+
+      expect(res.status).toBe(401)
+      expect(body.code).toBe('missing_access_token')
+    })
+
+    it('recusa evento sem título válido', async () => {
+      actorRole('admin')
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput({ title: 'ab' }),
+      })
+      const res = await createEventHandler(ctx)
+
+      expect(res.status).toBe(400)
+      expect(clientQuery).not.toHaveBeenCalled()
+    })
+
+    it('recusa evento que termina antes de começar', async () => {
+      actorRole('admin')
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput({ endsAt: '2026-12-19T12:00:00.000Z' }),
+      })
+      const res = await createEventHandler(ctx)
+
+      expect(res.status).toBe(400)
+    })
+
+    it('recusa categoria inválida', async () => {
+      actorRole('admin')
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput({ category: 'balada' }),
+      })
+      const res = await createEventHandler(ctx)
+
+      expect(res.status).toBe(400)
+    })
+  })
+
+  describe('PUT /events/:eventId', () => {
+    it('atualiza o evento e devolve 200', async () => {
+      actorRole('admin')
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento atual
+      vi.mocked(query).mockResolvedValueOnce([eventListRow({ title: 'Título novo' })]) // evento atualizado
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos confirmados
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // rsvp do observador
+
+      const ctx = makeContext({
+        method: 'PUT',
+        url: 'http://localhost/api/events/e1',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e1' },
+        body: eventInput({ title: 'Título novo' }),
+      })
+      const res = await updateEventHandler(ctx)
+      const body = (await res.json()) as { title: string; rsvpCount: number }
+
+      expect(res.status).toBe(200)
+      expect(body.title).toBe('Título novo')
+      expect(body.rsvpCount).toBe(3)
+      expect(writtenSql().join('\n')).toContain('UPDATE events')
+      expect(writtenValues('INSERT INTO audit_log')[4]).toBe('event.update')
+    })
+
+    it('devolve 404 quando o evento não existe', async () => {
+      actorRole('admin')
+      vi.mocked(query).mockResolvedValueOnce([])
+
+      const ctx = makeContext({
+        method: 'PUT',
+        url: 'http://localhost/api/events/e9',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e9' },
+        body: eventInput(),
+      })
+      const res = await updateEventHandler(ctx)
+      const body = (await res.json()) as { code: string }
+
+      expect(res.status).toBe(404)
+      expect(body.code).toBe('event_not_found')
+    })
+
+    it('devolve 403 para o militante comum', async () => {
+      actorRole('militante')
+
+      const ctx = makeContext({
+        method: 'PUT',
+        url: 'http://localhost/api/events/e1',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e1' },
+        body: eventInput(),
+      })
+      const res = await updateEventHandler(ctx)
+
+      expect(res.status).toBe(403)
+    })
+  })
+
+  describe('POST /events/:eventId/cancellation', () => {
+    it('cancela o evento e devolve 200', async () => {
+      actorRole('admin')
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento atual
+      vi.mocked(query).mockResolvedValueOnce([eventListRow({ status: 'cancelled' })]) // evento atualizado
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos confirmados
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // rsvp do observador
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events/e1/cancellation',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e1' },
+      })
+      const res = await cancelEventHandler(ctx)
+      const body = (await res.json()) as { status: string }
+
+      expect(res.status).toBe(200)
+      expect(body.status).toBe('cancelled')
+      const sql = writtenSql().join('\n')
+      expect(sql).toContain("status = 'cancelled'")
+      expect(sql).toContain('INSERT INTO audit_log')
+      expect(writtenValues('INSERT INTO audit_log')[4]).toBe('event.cancel')
+    })
+
+    it('devolve 404 quando o evento não existe', async () => {
+      actorRole('admin')
+      vi.mocked(query).mockResolvedValueOnce([])
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events/e9/cancellation',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e9' },
+      })
+      const res = await cancelEventHandler(ctx)
+
+      expect(res.status).toBe(404)
+    })
+  })
+
+  describe('GET /events/:eventId/attendees', () => {
+    it('lista os inscritos de membros e públicos, do mais recente ao mais antigo', async () => {
+      actorRole('admin')
+      vi.mocked(query).mockResolvedValueOnce([{ id: 'e1' }]) // evento existe
+      vi.mocked(query).mockResolvedValueOnce([
+        {
+          id: 'rsvp1',
+          status: 'confirmed',
+          created_at: new Date('2026-12-01T10:00:00Z'),
+          checked_in_at: new Date('2026-12-01T11:00:00Z'),
+          name: 'Ana Souza',
+          email: 'ana.souza@militancia.org',
+        },
+      ])
+      vi.mocked(query).mockResolvedValueOnce([
+        {
+          id: 'pub1',
+          name: 'Visitante',
+          email: 'visitante@example.org',
+          phone: '11999999999',
+          created_at: new Date('2026-12-02T10:00:00Z'),
+        },
+      ])
+
+      const ctx = makeContext({
+        method: 'GET',
+        url: 'http://localhost/api/events/e1/attendees',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e1' },
+      })
+      const res = await listEventAttendeesHandler(ctx)
+      const body = (await res.json()) as {
+        id: string
+        name: string
+        source: string
+        status: string
+        registeredAt: string
+        checkedInAt?: string
+        email?: string
+        phone?: string
+      }[]
+
+      expect(res.status).toBe(200)
+      expect(body).toHaveLength(2)
+      // O mais recente primeiro: a inscrição pública (02/12) vem antes da de membro.
+      expect(body[0].source).toBe('public')
+      expect(body[0].name).toBe('Visitante')
+      expect(body[0].phone).toBe('11999999999')
+      expect(body[1].source).toBe('member')
+      expect(body[1].name).toBe('Ana Souza')
+      expect(body[1].email).toBe('ana.souza@militancia.org')
+      expect(body[1].status).toBe('confirmed')
+      expect(body[1].checkedInAt).toBe('2026-12-01T11:00:00.000Z')
+    })
+
+    it('devolve 404 quando o evento não existe', async () => {
+      actorRole('admin')
+      vi.mocked(query).mockResolvedValueOnce([])
+
+      const ctx = makeContext({
+        method: 'GET',
+        url: 'http://localhost/api/events/e9/attendees',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e9' },
+      })
+      const res = await listEventAttendeesHandler(ctx)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('devolve 403 para o militante comum', async () => {
+      actorRole('militante')
+
+      const ctx = makeContext({
+        method: 'GET',
+        url: 'http://localhost/api/events/e1/attendees',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e1' },
+      })
+      const res = await listEventAttendeesHandler(ctx)
+
+      expect(res.status).toBe(403)
     })
   })
 })

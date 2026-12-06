@@ -1,9 +1,10 @@
 import { parseEnv } from '../lib/env.js'
-import { json } from '../lib/http.js'
-import { validateAccessToken } from '../lib/auth.js'
+import { json, noContent, validationErrorResponse } from '../lib/http.js'
+import { generateToken, validateAccessToken } from '../lib/auth.js'
 import type { RouteContext } from '../lib/types.js'
-import { query } from '../lib/db.js'
+import { getPool, query, withTransaction } from '../lib/db.js'
 import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
+import { recordEngagementEvent } from '../lib/engagement.js'
 
 /** Tamanho de página padrão do feed (o mesmo do front). */
 const FEED_DEFAULT_PAGE_SIZE = 8
@@ -39,6 +40,42 @@ interface PostCommentRow {
   created_at: Date
 }
 
+/** Motivos de denúncia aceitos pelo contrato (`ReportReason`). */
+const REPORT_REASONS = ['spam', 'violence', 'misinformation', 'privacy', 'other'] as const
+
+/** Máximo de fotos por publicação (limite do contrato). */
+const MAX_POST_IMAGES = 4
+
+/** Máximo de caracteres do texto da publicação (limite do contrato). */
+const MAX_POST_CONTENT = 1000
+
+/** Máximo de caracteres de um comentário (limite do contrato). */
+const MAX_COMMENT_CONTENT = 500
+
+/** Comentário serializado no formato do contrato (`PostComment`). */
+interface PostComment {
+  id: string
+  authorId: string
+  content: string
+  createdAt: string
+}
+
+/** Publicação serializada no formato do contrato (`Post`). */
+interface HydratedPost {
+  id: string
+  authorId: string
+  content: string
+  imageUrls?: string[]
+  likes: number
+  likedByMe: boolean
+  comments: PostComment[]
+  createdAt: string
+  updatedAt: string
+  editedAt?: string
+  status: string
+  reportsCount: number
+}
+
 /** Identifica o membro logado a partir do token de acesso. */
 async function currentMemberId(context: RouteContext): Promise<string | null> {
   const authHeader = context.request.headers.get('authorization') ?? ''
@@ -50,6 +87,48 @@ async function currentMemberId(context: RouteContext): Promise<string | null> {
 /** Erro 401 padronizado. */
 function unauthorized(message: string, code: string): Response {
   return json({ message, code }, 401)
+}
+
+/** Erro 403 padronizado (papel ou autoria insuficiente). */
+function forbidden(message: string, code: string): Response {
+  return json({ message, code }, 403)
+}
+
+/** Erro 404 padronizado. */
+function notFound(message: string, code: string): Response {
+  return json({ message, code }, 404)
+}
+
+/** Erro 503 padronizado (banco não configurado). */
+function databaseUnavailable(): Response {
+  return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+}
+
+/**
+ * Normaliza a lista de fotos da publicação.
+ *
+ * Devolve `null` quando o valor não é uma lista válida (o chamador responde `400`).
+ * A lista vazia é válida: o contrato permite uma publicação só com texto, e
+ * `imageUrls: []` significa "sem fotos".
+ */
+function normalizeImageUrls(value: unknown): string[] | null {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) return null
+  if (value.length > MAX_POST_IMAGES) return null
+  const urls: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string' || item.trim().length === 0) return null
+    urls.push(item.trim())
+  }
+  return urls
+}
+
+/** Lê o número de linhas afetadas por uma instrução (compatível com `pg` e com mocks). */
+function affectedRows(result: unknown): number {
+  const rowCount = (result as { rowCount?: number } | undefined)?.rowCount
+  if (typeof rowCount === 'number') return rowCount
+  const rows = (result as { rows?: unknown[] } | undefined)?.rows
+  return Array.isArray(rows) ? rows.length : 0
 }
 
 /**
@@ -115,22 +194,7 @@ export async function listPostsHandler(context: RouteContext): Promise<Response>
 async function hydratePosts(
   rows: PostRow[],
   viewerId: string,
-): Promise<
-  {
-    id: string
-    authorId: string
-    content: string
-    imageUrls?: string[]
-    likes: number
-    likedByMe: boolean
-    comments: { id: string; authorId: string; content: string; createdAt: string }[]
-    createdAt: string
-    updatedAt: string
-    editedAt?: string
-    status: string
-    reportsCount: number
-  }[]
-> {
+): Promise<HydratedPost[]> {
   if (rows.length === 0) return []
   const ids = rows.map((row) => row.id)
 
@@ -159,10 +223,7 @@ async function hydratePosts(
     else imagesByPost.set(image.post_id, [image.url])
   }
 
-  const commentsByPost = new Map<
-    string,
-    { id: string; authorId: string; content: string; createdAt: string }[]
-  >()
+  const commentsByPost = new Map<string, PostComment[]>()
   for (const comment of comments) {
     const list = commentsByPost.get(comment.post_id)
     const mapped = {
@@ -195,4 +256,507 @@ async function hydratePosts(
       reportsCount: row.reports_count,
     }
   })
+}
+
+/**
+ * Busca uma publicação pelo id, em qualquer situação (publicada ou removida).
+ *
+ * A remoção é lógica: a linha continua no banco para a moderação, então o
+ * `404` é reservado para o id que realmente não existe.
+ */
+async function findPost(postId: string): Promise<PostRow | null> {
+  const rows = await query<PostRow>(
+    `SELECT id, author_id_snapshot, content, status, likes_count, reports_count,
+            edited_at, created_at, updated_at
+       FROM posts
+      WHERE id = $1`,
+    [postId],
+  )
+  return rows[0] ?? null
+}
+
+/**
+ * Carrega uma publicação já serializada (fotos, comentários e curtida do observador).
+ */
+async function loadHydratedPost(
+  postId: string,
+  viewerId: string,
+): Promise<HydratedPost | null> {
+  const row = await findPost(postId)
+  if (!row) return null
+  const [post] = await hydratePosts([row], viewerId)
+  return post ?? null
+}
+
+/**
+ * `POST /posts` — cria uma publicação (texto, fotos ou ambos).
+ *
+ * A publicação entra no feed como `published` e rende **+3 pontos** de engajamento
+ * ao autor. Texto e fotos são gravados na mesma transação: um post sem foto (ou com
+ * foto e sem texto) nunca fica pela metade.
+ */
+export async function createPostHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const body = context.body
+  if (!body || typeof body !== 'object') {
+    return validationErrorResponse('Corpo da requisição inválido.')
+  }
+
+  const { content, imageUrls } = body as Record<string, unknown>
+  if (content !== undefined && content !== null && typeof content !== 'string') {
+    return validationErrorResponse('O conteúdo deve ser uma string.')
+  }
+  const text = typeof content === 'string' ? content.trim() : ''
+  if (text.length > MAX_POST_CONTENT) {
+    return validationErrorResponse(
+      `A publicação não pode passar de ${MAX_POST_CONTENT} caracteres.`,
+    )
+  }
+
+  const images = normalizeImageUrls(imageUrls)
+  if (images === null) {
+    return validationErrorResponse(
+      `As fotos devem ser uma lista de até ${MAX_POST_IMAGES} URLs.`,
+    )
+  }
+
+  if (text.length === 0 && images.length === 0) {
+    return validationErrorResponse('A publicação precisa de texto ou foto.')
+  }
+
+  const pool = getPool()
+  if (!pool) return databaseUnavailable()
+
+  const id = generateToken()
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `INSERT INTO posts (
+         id, author_id, author_id_snapshot, content, status,
+         likes_count, reports_count, created_at, updated_at
+       ) VALUES ($1, $2, $2, $3, 'published', 0, 0, $4, $4)`,
+      [id, memberId, text, now],
+    )
+
+    for (const [position, url] of images.entries()) {
+      await client.query(
+        `INSERT INTO post_images (post_id, url, position) VALUES ($1, $2, $3)`,
+        [id, url, position],
+      )
+    }
+
+    await recordEngagementEvent(
+      { memberId, type: 'post', referenceId: id, occurredAt: now },
+      client,
+    )
+  })
+
+  return json(
+    {
+      id,
+      authorId: memberId,
+      content: text,
+      ...(images.length > 0 ? { imageUrls: images } : {}),
+      likes: 0,
+      likedByMe: false,
+      comments: [],
+      createdAt: now,
+      updatedAt: now,
+      status: 'published',
+      reportsCount: 0,
+    },
+    201,
+  )
+}
+
+/**
+ * `PUT /posts/:postId` — edita uma publicação (apenas o autor).
+ *
+ * O texto e as fotos são atualizados **independentemente**: quem edita só o texto
+ * não perde as fotos, e quem troca as fotos não apaga o texto. O campo `editedAt`
+ * passa a existir a partir da primeira edição.
+ */
+export async function updatePostHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const postId = context.params.postId
+  if (!postId) {
+    return validationErrorResponse('Identificador da publicação não informado.')
+  }
+
+  const body = context.body
+  if (!body || typeof body !== 'object') {
+    return validationErrorResponse('Corpo da requisição inválido.')
+  }
+
+  const { content, imageUrls } = body as Record<string, unknown>
+  const hasContent = content !== undefined && content !== null
+  const hasImages = imageUrls !== undefined && imageUrls !== null
+  if (!hasContent && !hasImages) {
+    return validationErrorResponse('Informe o texto ou as fotos da publicação.')
+  }
+
+  let text: string | null = null
+  if (hasContent) {
+    if (typeof content !== 'string') {
+      return validationErrorResponse('O conteúdo deve ser uma string.')
+    }
+    text = content.trim()
+    if (text.length > MAX_POST_CONTENT) {
+      return validationErrorResponse(
+        `A publicação não pode passar de ${MAX_POST_CONTENT} caracteres.`,
+      )
+    }
+  }
+
+  let images: string[] | null = null
+  if (hasImages) {
+    images = normalizeImageUrls(imageUrls)
+    if (images === null) {
+      return validationErrorResponse(
+        `As fotos devem ser uma lista de até ${MAX_POST_IMAGES} URLs.`,
+      )
+    }
+  }
+
+  const existing = await findPost(postId)
+  if (!existing) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+  if (existing.author_id_snapshot !== memberId) {
+    return forbidden(
+      'Você só pode editar suas próprias publicações.',
+      'not_post_author',
+    )
+  }
+
+  const pool = getPool()
+  if (!pool) return databaseUnavailable()
+
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    if (text !== null) {
+      await client.query(
+        `UPDATE posts
+            SET content = $1,
+                edited_at = $2,
+                updated_at = $2
+          WHERE id = $3`,
+        [text, now, postId],
+      )
+    } else {
+      await client.query(`UPDATE posts SET edited_at = $1, updated_at = $1 WHERE id = $2`, [
+        now,
+        postId,
+      ])
+    }
+
+    if (images !== null) {
+      await client.query(`DELETE FROM post_images WHERE post_id = $1`, [postId])
+      for (const [position, url] of images.entries()) {
+        await client.query(
+          `INSERT INTO post_images (post_id, url, position) VALUES ($1, $2, $3)`,
+          [postId, url, position],
+        )
+      }
+    }
+  })
+
+  const post = await loadHydratedPost(postId, memberId)
+  if (!post) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+
+  return json(post, 200)
+}
+
+/**
+ * `DELETE /posts/:postId` — exclui uma publicação (apenas o autor).
+ *
+ * A remoção é **lógica**: o conteúdo sai do feed, mas continua no banco para a
+ * moderação (é o que o contrato descreve e o que o mock faz).
+ */
+export async function deletePostHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const postId = context.params.postId
+  if (!postId) {
+    return validationErrorResponse('Identificador da publicação não informado.')
+  }
+
+  const existing = await findPost(postId)
+  if (!existing) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+  if (existing.author_id_snapshot !== memberId) {
+    return forbidden(
+      'Você só pode excluir suas próprias publicações.',
+      'not_post_author',
+    )
+  }
+
+  const now = new Date().toISOString()
+  await query(
+    `UPDATE posts
+        SET status = 'removed',
+            updated_at = $1
+      WHERE id = $2`,
+    [now, postId],
+  )
+
+  return noContent()
+}
+
+/**
+ * `POST /posts/:postId/likes` — curti ou descurti uma publicação (idempotente).
+ *
+ * O "toggle" é feito com um único `INSERT ... ON CONFLICT DO NOTHING`: se a linha
+ * foi inserida, a curtida é nova; se houve conflito, a curtida já existia e o
+ * registro é removido. O contador `likes_count` é atualizado na mesma transação
+ * da linha de origem — é o que o schema exige.
+ *
+ * Curtir rende **+1 ponto** de interação (sujeito ao teto de +10 por dia).
+ */
+export async function likePostHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const postId = context.params.postId
+  if (!postId) {
+    return validationErrorResponse('Identificador da publicação não informado.')
+  }
+
+  const existing = await findPost(postId)
+  if (!existing) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+
+  const pool = getPool()
+  if (!pool) return databaseUnavailable()
+
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    const inserted = await client.query(
+      `INSERT INTO post_likes (post_id, member_id, created_at)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (post_id, member_id) DO NOTHING`,
+      [postId, memberId, now],
+    )
+
+    if (affectedRows(inserted) > 0) {
+      await client.query(
+        `UPDATE posts SET likes_count = likes_count + 1 WHERE id = $1`,
+        [postId],
+      )
+      await recordEngagementEvent(
+        { memberId, type: 'interaction', referenceId: postId, occurredAt: now },
+        client,
+      )
+      return
+    }
+
+    await client.query(`DELETE FROM post_likes WHERE post_id = $1 AND member_id = $2`, [
+      postId,
+      memberId,
+    ])
+    await client.query(
+      `UPDATE posts SET likes_count = GREATEST(0, likes_count - 1) WHERE id = $1`,
+      [postId],
+    )
+  })
+
+  const post = await loadHydratedPost(postId, memberId)
+  if (!post) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+
+  return json(post, 200)
+}
+
+/**
+ * `POST /posts/:postId/comments` — comenta uma publicação.
+ *
+ * O comentário rende **+1 ponto** de interação ao autor (sujeito ao teto diário),
+ * e a publicação passa a ter `updatedAt` mais recente — como no mock.
+ */
+export async function createCommentHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const postId = context.params.postId
+  if (!postId) {
+    return validationErrorResponse('Identificador da publicação não informado.')
+  }
+
+  const body = context.body
+  if (!body || typeof body !== 'object') {
+    return validationErrorResponse('Corpo da requisição inválido.')
+  }
+
+  const content = (body as Record<string, unknown>).content
+  if (typeof content !== 'string') {
+    return validationErrorResponse('O comentário deve ser uma string.')
+  }
+  const text = content.trim()
+  if (text.length < 1 || text.length > MAX_COMMENT_CONTENT) {
+    return validationErrorResponse(
+      `O comentário deve ter entre 1 e ${MAX_COMMENT_CONTENT} caracteres.`,
+    )
+  }
+
+  const existing = await findPost(postId)
+  if (!existing) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+
+  const pool = getPool()
+  if (!pool) return databaseUnavailable()
+
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `INSERT INTO post_comments (id, post_id, author_id, author_id_snapshot, content, created_at)
+       VALUES ($1, $2, $3, $3, $4, $5)`,
+      [generateToken(), postId, memberId, text, now],
+    )
+    await client.query(`UPDATE posts SET updated_at = $1 WHERE id = $2`, [now, postId])
+    await recordEngagementEvent(
+      { memberId, type: 'interaction', referenceId: postId, occurredAt: now },
+      client,
+    )
+  })
+
+  const post = await loadHydratedPost(postId, memberId)
+  if (!post) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+
+  return json(post, 200)
+}
+
+/**
+ * `POST /posts/:postId/reports` — registra uma denúncia sobre a publicação.
+ *
+ * A denúncia entra na fila de moderação (`content_reports`) e o contador
+ * `reports_count` da publicação é incrementado na mesma transação — como o schema
+ * exige para o total materializado.
+ */
+export async function reportPostHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const postId = context.params.postId
+  if (!postId) {
+    return validationErrorResponse('Identificador da publicação não informado.')
+  }
+
+  const body = context.body
+  if (!body || typeof body !== 'object') {
+    return validationErrorResponse('Corpo da requisição inválido.')
+  }
+
+  const { reason, details } = body as Record<string, unknown>
+  if (typeof reason !== 'string' || !REPORT_REASONS.includes(reason as (typeof REPORT_REASONS)[number])) {
+    return validationErrorResponse(
+      `Motivo inválido. Use ${REPORT_REASONS.map((item) => `\`${item}\``).join(', ')}.`,
+    )
+  }
+  if (
+    details !== undefined &&
+    details !== null &&
+    (typeof details !== 'string' || details.length > MAX_COMMENT_CONTENT)
+  ) {
+    return validationErrorResponse(
+      `O detalhe da denúncia deve ter no máximo ${MAX_COMMENT_CONTENT} caracteres.`,
+    )
+  }
+
+  const existing = await findPost(postId)
+  if (!existing) {
+    return notFound('Publicação não encontrada.', 'post_not_found')
+  }
+
+  const pool = getPool()
+  if (!pool) return databaseUnavailable()
+
+  const id = generateToken()
+  const now = new Date().toISOString()
+
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `INSERT INTO content_reports (
+         id, target_type, target_id, reporter_id, reporter_id_snapshot,
+         reason, details, status, created_at
+       ) VALUES ($1, 'post', $2, $3, $3, $4, $5, 'open', $6)`,
+      [id, postId, memberId, reason, details ?? null, now],
+    )
+    await client.query(
+      `UPDATE posts SET reports_count = reports_count + 1 WHERE id = $1`,
+      [postId],
+    )
+  })
+
+  return json(
+    {
+      id,
+      targetType: 'post',
+      targetId: postId,
+      reporterId: memberId,
+      reason,
+      ...(typeof details === 'string' && details.length > 0 ? { details } : {}),
+      status: 'open',
+      createdAt: now,
+    },
+    201,
+  )
 }

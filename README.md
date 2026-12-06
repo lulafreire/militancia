@@ -147,6 +147,7 @@ arquivo versionado.
 | `EMAIL_FROM`     | para envio de e-mail | remetente dos e-mails transacionais                        |
 | `LOG_LEVEL`      | não                 | `debug` \| `info` \| `warn` \| `error`                     |
 | `SEED_PASSWORD`  | não                 | senha das contas de demonstração gravada pelo `db:seed` — **sem valor padrão**, para não deixar uma credencial conhecida no repositório |
+| `SEED_ADMIN_EMAIL` | não               | e-mail da conta que o `db:seed` promove a `admin` — **sem valor padrão**, para não criar um administrador conhecido |
 
 ## Arquitetura (feature-first)
 
@@ -254,6 +255,7 @@ npm run db:migrate -- --status
 
 # 4. carregar a base de demonstração (a mesma dos mocks)
 #    SEED_PASSWORD define a senha das contas de exemplo (sem ela, elas não conseguem entrar)
+#    SEED_ADMIN_EMAIL promove a conta indicada a `admin` (ela precisa existir)
 SEED_PASSWORD=... npm run db:seed
 ```
 
@@ -264,6 +266,8 @@ SEED_PASSWORD=... npm run db:seed
 - O `seed` é idempotente (`upsert`): pode rodar quantas vezes for preciso, sem duplicar.
 - A senha das contas de demonstração é **opt-in** (`SEED_PASSWORD`): sem a variável o seed
   não toca em `password_hash`, e reexecutá-lo não apaga a senha que já estava no banco.
+- A promoção a `admin` também é **opt-in** (`SEED_ADMIN_EMAIL`): sem a variável o seed não
+  altera nenhum papel.
 
 ## Funcionalidades
 

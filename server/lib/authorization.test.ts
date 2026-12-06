@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { bearerToken, requireAdmin, MEMBER_ROLES } from './authorization.js'
+import { bearerToken, requireAdmin, requireOrganizer, MEMBER_ROLES } from './authorization.js'
 import { query } from './db.js'
 import { createAccessToken } from './auth.js'
 import type { RouteContext } from './types.js'
@@ -129,6 +129,56 @@ describe('autorização por papel (sprint B6)', () => {
 
       const call = vi.mocked(query).mock.calls[0]
       expect(call[0]).toContain('deleted_at IS NULL')
+    })
+  })
+
+  describe('requireOrganizer', () => {
+    it('devolve 401 sem token de acesso', async () => {
+      const result = await requireOrganizer(makeContext())
+
+      expect(result.ok).toBe(false)
+      if (result.ok) return
+      expect(result.response.status).toBe(401)
+      await expect(result.response.json()).resolves.toMatchObject({
+        code: 'missing_access_token',
+      })
+    })
+
+    it('aceita o admin', async () => {
+      vi.mocked(query).mockResolvedValueOnce([{ id: 'm1', name: 'Ana', role: 'admin' }])
+
+      const result = await requireOrganizer(
+        makeContext({ authorization: `Bearer ${createAccessToken('m1')}` }),
+      )
+
+      expect(result.ok).toBe(true)
+      if (!result.ok) return
+      expect(result.actor.role).toBe('admin')
+    })
+
+    it('aceita o coordenador (organização)', async () => {
+      vi.mocked(query).mockResolvedValueOnce([{ id: 'm2', name: 'Bruno', role: 'coordenador' }])
+
+      const result = await requireOrganizer(
+        makeContext({ authorization: `Bearer ${createAccessToken('m2')}` }),
+      )
+
+      expect(result.ok).toBe(true)
+      if (!result.ok) return
+      expect(result.actor.role).toBe('coordenador')
+    })
+
+    it('devolve 403 para o militante comum', async () => {
+      vi.mocked(query).mockResolvedValueOnce([{ id: 'm3', name: 'Carla', role: 'militante' }])
+
+      const result = await requireOrganizer(
+        makeContext({ authorization: `Bearer ${createAccessToken('m3')}` }),
+      )
+
+      expect(result.ok).toBe(false)
+      if (result.ok) return
+      expect(result.response.status).toBe(403)
+      await expect(result.response.json()).resolves.toMatchObject({ code: 'forbidden' })
     })
   })
 })
