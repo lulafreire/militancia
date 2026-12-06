@@ -460,6 +460,9 @@ export async function refreshHandler(context: RouteContext): Promise<Response> {
 
 /**
  * `GET /auth/me` — revalida a sessão e devolve o militante logado.
+ *
+ * O corpo é `Member`, conforme o contrato (diferente de login/refresh, que
+ * devolvem `Session`): o front faz `memberSchema.parse(data)` direto no corpo.
  */
 export async function getCurrentMemberHandler(context: RouteContext): Promise<Response> {
   const authHeader = context.request.headers.get('authorization') ?? ''
@@ -487,7 +490,7 @@ export async function getCurrentMemberHandler(context: RouteContext): Promise<Re
   }
 
   logger.info('auth.me.success', { memberId })
-  return json(buildSessionBody(rows[0]), 200)
+  return json(mapMemberToSessionBody(rows[0]), 200)
 }
 
 /**
