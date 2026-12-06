@@ -329,30 +329,21 @@ function escapeLikePattern(value: string): string {
 }
 
 /**
- * Carrega os dados dependentes do observador (RSVP e check-in) de uma lista de eventos.
- *
- * `hasRsvp` e `checkedIn` são por usuário: vêm do RSVP do membro que está olhando.
- * As contagens são agregadas em uma consulta só, para não repetir a contagem por
- * evento.
+ * Conta os RSVPs de uma lista de eventos (parcelas de membros confirmados e de
+ * inscrições públicas).
  *
  * O `rsvpCount` do contrato soma três parcelas: a base herdada da demonstração
- * (`base_rsvp_count`), os RSVP **confirmados** de membros e os RSVP **públicos**
- * (link sem conta) — as mesmas três que o mock soma em `rsvpCountFor`.
+ * (`base_rsvp_count` — somada pelo chamador), os RSVP **confirmados** de membros
+ * e os RSVP **públicos** (link sem conta) — as mesmas três que o mock soma em
+ * `rsvpCountFor`.
  *
- * Exportada porque `GET /members/me/export` (sprint B7.4) remonta os eventos
- * organizados pelo titular com a mesma contagem da listagem.
+ * Exportada porque `GET /public/events/:publicToken` (sprint B7.5) monta o
+ * evento sem observador autenticado e só precisa das contagens.
  */
-export async function loadViewerEventState(
-  eventIds: string[],
-  memberId: string,
-): Promise<{
-  rsvpCounts: Map<string, number>
-  viewerRsvps: Map<string, { confirmed: boolean; checkedIn: boolean }>
-}> {
+export async function loadEventRsvpCounts(eventIds: string[]): Promise<Map<string, number>> {
   const rsvpCounts = new Map<string, number>()
-  const viewerRsvps = new Map<string, { confirmed: boolean; checkedIn: boolean }>()
 
-  if (eventIds.length === 0) return { rsvpCounts, viewerRsvps }
+  if (eventIds.length === 0) return rsvpCounts
 
   const counts = await query<{ event_id: string; count: string }>(
     `SELECT event_id, COUNT(*)::text AS count
@@ -377,6 +368,31 @@ export async function loadViewerEventState(
   for (const row of publicCounts) {
     rsvpCounts.set(row.event_id, (rsvpCounts.get(row.event_id) ?? 0) + Number(row.count))
   }
+
+  return rsvpCounts
+}
+
+/**
+ * Carrega os dados dependentes do observador (RSVP e check-in) de uma lista de eventos.
+ *
+ * `hasRsvp` e `checkedIn` são por usuário: vêm do RSVP do membro que está olhando.
+ * As contagens são agregadas em uma consulta só, para não repetir a contagem por
+ * evento.
+ *
+ * Exportada porque `GET /members/me/export` (sprint B7.4) remonta os eventos
+ * organizados pelo titular com a mesma contagem da listagem.
+ */
+export async function loadViewerEventState(
+  eventIds: string[],
+  memberId: string,
+): Promise<{
+  rsvpCounts: Map<string, number>
+  viewerRsvps: Map<string, { confirmed: boolean; checkedIn: boolean }>
+}> {
+  const rsvpCounts = await loadEventRsvpCounts(eventIds)
+  const viewerRsvps = new Map<string, { confirmed: boolean; checkedIn: boolean }>()
+
+  if (eventIds.length === 0) return { rsvpCounts, viewerRsvps }
 
   const viewer = await query<{
     event_id: string

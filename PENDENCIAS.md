@@ -936,7 +936,7 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 | B7.2 | Leitura P0 | `GET /members` (diretório), `GET /posts` (feed), `GET /events`, `GET /events/:eventId` | B7.1 | ✅ |
 | B7.3 | Escrita P0 | posts (criar, editar, excluir, curtir, comentar, denunciar) e eventos (criar, editar, inscritos, cancelar) | B7.2 | ✅ |
 | B7.4 | Perfil | avatar, troca de senha, exportação de dados (LGPD), preferências de push, exclusão de conta | B7.2 | ✅ |
-| B7.5 | RSVP público | `GET /public/events/:publicToken` e `POST /public/events/:publicToken/rsvps` (sem login) | B7.2 | pendente |
+| B7.5 | RSVP público | `GET /public/events/:publicToken` e `POST /public/events/:publicToken/rsvps` (sem login) | B7.2 | ✅ |
 | B7.6 | Suíte de integração | testes de integração do front contra a API real (`useMocks=false`), com opt-in por `DATABASE_URL` | B7.2–B7.5 | pendente |
 
 > A B7.6 cobre a parte de **integração** da C5 (que segue como E2E com injeção de falhas).
@@ -1046,12 +1046,30 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
   apagados; o histórico de engajamento sai junto e o total materializado volta a 0.
   O access token é *stateless* e expira sozinho em 15 min — sem refresh, a sessão não
   se renova. Tests: `server/routes/members.test.ts` (46, **+30**).
-  **Restam 6 operações** em `501` (RSVP público, mídia, geocodificação e push).
-- **Próxima entrega: B7.5 (RSVP público)** — `GET /public/events/:publicToken` e
-  `POST /public/events/:publicToken/rsvps` (sem login), para a página pública de RSVP
-  indexável funcionar contra a API real. As dependências externas (Neon, Resend,
-  variáveis na Vercel) já estão prontas, então nenhuma das B7.x exige ação do
+  **Restam 4 operações** em `501` (mídia, geocodificação e push).
+- **B7.5 entregue (RSVP público)** — `GET /public/events/:publicToken` e
+  `POST /public/events/:publicToken/rsvps` funcionam **sem login**: a página de RSVP
+  compartilhável renderiza contra a API real. O GET devolve o evento completo no formato
+  do contrato (inclusive cancelado, com `status` para a página avisar) e sem observador
+  (`hasRsvp`/`checkedIn` = `false`), com `rsvpCount` = base + membros confirmados +
+  públicos (a mesma soma do mock — `loadEventRsvpCounts`, extraída de
+  `loadViewerEventState`). O POST valida consentimento LGPD (`400`), e-mail único por
+  evento (`409`), vagas esgotadas (`409`) e evento cancelado (`409`), e **garante a
+  capacidade de forma atômica**: a checagem roda dentro de uma transação após
+  `SELECT ... FOR UPDATE` na linha do evento (serializa confirmações concorrentes e
+  também a checagem de duplicado), gravando `consent_given_at` + `consent_version`
+  (`2026-11-01`). Rate limit por IP em memória (10 tentativas/10 min → `429`; janelas
+  expiradas são varridas — a limitação global fica com o WAF da Vercel). Tests:
+  `server/routes/public.test.ts` (14).
+- **Próxima entrega: B7.6 (suíte de integração)** — testes do front contra a API real
+  (`useMocks=false`), com opt-in por `DATABASE_URL`. As dependências externas (Neon,
+  Resend, variáveis na Vercel) já estão prontas, então nenhuma das B7.x exige ação do
   titular.
+- **Gap de paridade registrado na B7.5** — em modo API o `HttpError` do front não
+  promove `response.data.message`, então as telas mostram o texto genérico
+  "Falha na requisição ..." em vez da mensagem do servidor (ex.: "Vagas esgotadas").
+  É um gap **anterior à B7.5** (afeta toda mutação em modo API); resolver junto com a
+  B7.6, que é onde a suíte de integração mede a paridade de UX.
 
 ### Trilha C — Operação (P1/P2)
 
@@ -1130,6 +1148,20 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Sprint B7.5 entregue — RSVP público (sem login).** `GET /public/events/:publicToken`
+  e `POST /public/events/:publicToken/rsvps` saíram do `501`: a página de RSVP
+  compartilhável renderiza contra a API real. O GET devolve o `Event` completo do contrato
+  (cancelado inclusive, com `status` para a página avisar) sem observador autenticado
+  (`hasRsvp`/`checkedIn` = `false`), com `rsvpCount` = base + membros confirmados + públicos
+  (`loadEventRsvpCounts`, extraída de `loadViewerEventState`). O POST valida input (`400`),
+  token (`404`), evento cancelado (`409`), vagas esgotadas (`409`) e e-mail duplicado
+  (`409`), com **capacidade atômica**: transação após `SELECT ... FOR UPDATE` na linha do
+  evento (o lock serializa concorrência e a checagem de duplicado), gravando consentimento
+  LGPD (`consent_given_at` + versão `2026-11-01`). Rate limit por IP em memória
+  (10 tentativas/10 min → `429`). Registrado também o gap de UX em modo API (o `HttpError`
+  não promove `response.data.message`) — resolvido junto com a B7.6. Tests:
+  `server/routes/public.test.ts` (14, novo). **Restam 4 operações** em `501` (mídia,
+  geocodificação e push); próxima = B7.6 (suíte de integração). |
 | 06/12/2026 | **Fix de paridade: opcionais do `Member` omitidos em vez de `null`.** A validação E2E
   da B7.4 expôs que `GET /auth/me` (e login/register/refresh) devolviam `"avatarUrl": null`
   e `"bio": null`: o `memberSchema`/`sessionSchema` do front usam `z.string().optional()`
