@@ -160,18 +160,37 @@ export default defineConfig(({ mode }) => {
       // Os testes do servidor (`server/**`, `api/**` e `tests/**`) usam
       // `// @vitest-environment node`, porque precisam da Web Platform nativa
       // (Request/Response) e do ambiente Node.
-      include: [
-        'src/**/*.test.{ts,tsx}',
-        'server/**/*.test.ts',
-        'api/**/*.test.ts',
-        'tests/**/*.test.ts',
-      ],
+      //
+      // Suíte de integração front ↔ API real (B7.6): roda SOMENTE com
+      // `npm run test:integration` (`vitest run --mode integration`), quando o
+      // `include` aponta exclusivamente para `tests/integration`. O `npm test`
+      // comum nunca enxerga esses arquivos (padrão `*.itest.ts` fora do include
+      // normal) e o CI continua sem depender de banco.
+      include:
+        mode === 'integration'
+          ? ['tests/integration/**/*.itest.ts']
+          : [
+              'src/**/*.test.{ts,tsx}',
+              'server/**/*.test.ts',
+              'api/**/*.test.ts',
+              'tests/**/*.test.ts',
+            ],
       // Silencia o logger da API durante os testes (ver `server/lib/logger.ts`).
-      env: { LOG_LEVEL: 'error' },
-      // Suíte com muitos testes de componente: 15 s evita falsos negativos em
-      // máquinas mais lentas (CI) sem mascarar travamentos reais.
-      testTimeout: 15_000,
-      hookTimeout: 15_000,
+      // Em modo `integration` o front precisa apontar para a API **real** que o
+      // próprio teste sobe na porta 4318, e o servidor exige `SESSION_SECRET`
+      // (valor público, usado só contra o banco de teste local).
+      env:
+        mode === 'integration'
+          ? {
+              LOG_LEVEL: 'error',
+              VITE_USE_MOCKS: 'false',
+              VITE_API_BASE_URL: 'http://127.0.0.1:4318/api',
+              SESSION_SECRET: 'segredo-de-teste-de-integracao-32-chars!',
+            }
+          : { LOG_LEVEL: 'error' },
+      // Suíte de integração fala com banco e rede reais: mais folga que a unitária.
+      testTimeout: mode === 'integration' ? 60_000 : 15_000,
+      hookTimeout: mode === 'integration' ? 60_000 : 15_000,
       coverage: {
         provider: 'v8',
         reporter: ['text', 'html', 'lcov'],

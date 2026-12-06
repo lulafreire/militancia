@@ -81,7 +81,10 @@ export async function toWebRequest(req: IncomingMessage): Promise<Request> {
   return new Request(url.toString(), {
     method: (req.method ?? 'GET').toUpperCase(),
     headers: toHeaders(req.headers),
-    ...(body ? { body } : {}),
+    // `Buffer` é corpo válido para o `fetch` do Node (undici); os projetos de
+    // compilação divergem no `BodyInit` (DOM × undici), daí o caminho via
+    // `RequestInit['body']`, presente nos dois.
+    ...(body ? { body: body as unknown as RequestInit['body'] } : {}),
   })
 }
 
