@@ -12,6 +12,7 @@ import {
   PUBLIC_INDEXABLE_ROUTES,
 } from './src/core/config/seoFiles'
 import { eventsSeed } from './src/mocks/data/events'
+import { apiDevPlugin } from './server/dev/apiDevPlugin'
 
 const DEFAULT_SITE_URL = 'https://militancia.lulafreire.com.br'
 
@@ -71,6 +72,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       seoFilesPlugin(env),
+      // A API sobe no mesmo dev server (mesma origem do front), como em produção.
+      apiDevPlugin(mode),
       VitePWA({
         // SW sob controle do usuário: a nova versão só é ativada após a confirmação.
         strategies: 'injectManifest',

@@ -64,8 +64,15 @@ Contas de demonstração (qualquer senha com 6+ caracteres):
 | `diego.ferreira@militancia.org` | militante   | onboarding incompleto       |
 
 Para usar a API real em desenvolvimento, crie `.env.development.local` (ou `.env.local`) com
-`VITE_USE_MOCKS=false` e `VITE_API_BASE_URL=http://localhost:8080/api`. O `.env.development`
+`VITE_USE_MOCKS=false` e `VITE_API_BASE_URL=/api`. O `.env.development`
 não força mocks, então a configuração local tem precedência.
+
+> **`npm run dev` sobe a API junto.** O dev server do Vite monta a API em `/api`, na mesma
+> origem do front — a mesma topologia de produção (ADR 0004). Isso dispensa CORS e faz o
+> cookie `httpOnly`/`SameSite=Lax` do refresh token funcionar igual em dev e em produção.
+> A API precisa de `DATABASE_URL` (e `SESSION_SECRET`) para as rotas que usam o banco;
+> sem elas, `GET /api/health` responde `200` com `database: "not_configured"` e as rotas
+> que dependem do banco respondem `503`.
 
 Build/preview também funciona sem backend: se `VITE_USE_MOCKS` e `VITE_API_BASE_URL`
 não estiverem definidas, o app assume mocks automaticamente
@@ -108,7 +115,7 @@ malformada) interrompem o startup com uma mensagem de erro clara.
 | Variável                | Padrão                        | Descrição                                         |
 | ----------------------- | ----------------------------- | ------------------------------------------------- |
 | `VITE_USE_MOCKS`        | mocks quando não há API       | `true`/`false` em dev/produção; testes usam mocks |
-| `VITE_API_BASE_URL`     | `http://localhost:8080/api`   | URL da API real: absoluta em dev, `/api` em produção (mesmo domínio) |
+| `VITE_API_BASE_URL`     | `/api`                        | URL da API real: `/api` (mesmo domínio, dev e produção) ou absoluta se a API estiver em outra origem |
 | `VITE_PARTY_NAME`       | Partido da Militância Popular | nome exibido no app                               |
 | `VITE_TILE_PROVIDER`    | `osm`                         | `osm` (sem chave) ou `maptiler`                   |
 | `VITE_MAPTILER_KEY`     | —                             | chave pública do MapTiler (opcional)              |
@@ -139,6 +146,7 @@ arquivo versionado.
 | `RESEND_API_KEY` | para envio de e-mail | chave da API do Resend (e-mail transacional)              |
 | `EMAIL_FROM`     | para envio de e-mail | remetente dos e-mails transacionais                        |
 | `LOG_LEVEL`      | não                 | `debug` \| `info` \| `warn` \| `error`                     |
+| `SEED_PASSWORD`  | não                 | senha das contas de demonstração gravada pelo `db:seed` — **sem valor padrão**, para não deixar uma credencial conhecida no repositório |
 
 ## Arquitetura (feature-first)
 
@@ -182,8 +190,11 @@ api/
   index.ts              única função serverless da API (entry point na Vercel)
 server/                 código do servidor — fica fora de `api/`, conforme a doc da Vercel
   app.ts                handler HTTP (resolve caminho, corpo, erros e log)
-  lib/                  types, http (respostas do contrato), router, env, logger, db
+  dev/                  plugin do Vite que sobe a API em /api no desenvolvimento
+  lib/                  types, http (respostas do contrato), router, env, logger, db,
+                        authorization, audit, engagement, locationPrivacy, httpAdapter
   routes/               tabela de rotas do contrato OpenAPI + health
+  password.mjs          hash de senha (scrypt) compartilhado entre a API e o seed
 tests/                  testes que precisam ficar fora de `api/` (a Vercel transforma
                         todo arquivo em `api/` numa função serverless)
 db/migrations/          migrações versionadas do Postgres
@@ -210,6 +221,11 @@ transacional (Resend). Ver `docs/adr/0001-backend-na-vercel-com-postgres.md` e
   servido por um único handler (`server/app.ts`), que resolve caminho, método, corpo e
   erros. O `vercel.json` reescreve `/api/*` para essa função **antes** do rewrite da SPA.
 - **Uma função, não 41:** o plano Hobby da Vercel limita a 12 funções por deploy.
+- **Mesma topologia em dev e em produção:** o handler fala `Request`/`Response` (Web
+  Platform), então roda igual na Vercel e no dev server do Vite — lá ele é montado em
+  `/api` pelo plugin `server/dev/apiDevPlugin.ts`, com a ponte Node ↔ Web em
+  `server/lib/httpAdapter.ts`. Sem isso, o dev local apontaria para outra porta e o front
+  não poderia ser desenvolvido contra o backend em edição.
 - **Módulos fora de `api/`:** o entry point (`api/index.ts`) importa `server/`, conforme a
   documentação da Vercel ("keep shared utilities outside `api/`").
 - **Contrato como fonte da verdade:** `server/routes/contract.test.ts` garante a
@@ -237,7 +253,8 @@ npm run db:migrate
 npm run db:migrate -- --status
 
 # 4. carregar a base de demonstração (a mesma dos mocks)
-npm run db:seed
+#    SEED_PASSWORD define a senha das contas de exemplo (sem ela, elas não conseguem entrar)
+SEED_PASSWORD=... npm run db:seed
 ```
 
 - O runner é **idempotente** e grava o SHA-256 de cada arquivo aplicado: se uma migração já
@@ -245,6 +262,8 @@ npm run db:seed
 - Migrações e seed usam a conexão **direta**: o PgBouncer em modo transação (endpoint com
   *pooling*) não garante sessão contínua.
 - O `seed` é idempotente (`upsert`): pode rodar quantas vezes for preciso, sem duplicar.
+- A senha das contas de demonstração é **opt-in** (`SEED_PASSWORD`): sem a variável o seed
+  não toca em `password_hash`, e reexecutá-lo não apaga a senha que já estava no banco.
 
 ## Funcionalidades
 
@@ -567,14 +586,15 @@ Sem DSN, o app segue funcionando e apenas registra os erros no console em desenv
 
 ## Limitações conhecidas
 
-- **A API existe, mas as regras de negócio ainda não.** O esqueleto está no ar (função única,
-  roteamento interno, health check e schema do banco), e as operações do contrato respondem
-  `501` com o `operationId` até a sprint que as implementa. O front segue em modo mock
-  (`VITE_USE_MOCKS=true`); o corte para a API real é o item B7 da Trilha B do `PENDENCIAS.md`.
-  O **contrato da API está publicado e versionado** em `openapi/openapi.json` (OpenAPI 3.1.0,
-  `info.version: 1.1.0`) e dois testes garantem a coerência: `src/core/api/openapi.contract.test.ts`
-  (todo endpoint usado pelo front existe no contrato) e `server/routes/contract.test.ts`
-  (toda operação do contrato tem rota, e vice-versa).
+- **A API existe, mas parte das regras de negócio ainda não.** As operações do contrato que
+  ainda não foram implementadas respondem `501` com o `operationId` — hoje são **27**
+  (feed, CRUD de eventos, diretório e perfil). O front continua em modo mock
+  (`VITE_USE_MOCKS=true`); o corte para a API real é a sprint B7 do `PENDENCIAS.md`, que
+  está subdividida em B7.1–B7.6. O **contrato da API está publicado e versionado** em
+  `openapi/openapi.json` (OpenAPI 3.1.0, `info.version: 1.1.0`) e dois testes garantem a
+  coerência: `src/core/api/openapi.contract.test.ts` (todo endpoint usado pelo front
+  existe no contrato) e `server/routes/contract.test.ts` (toda operação do contrato tem
+  rota, e vice-versa).
 - Web Push é simulado no modo mock; o fluxo real depende de chave VAPID e endpoint no backend.
 - Cadastro, recuperação de senha e verificação de e-mail **existem no front** (validação,
   estados de carregamento/erro e integração com o contrato), mas o envio do e-mail depende do
