@@ -1,21 +1,16 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 import { getEnv } from './env.js'
+import {
+  hashPassword as hashPasswordImpl,
+  verifyPassword as verifyPasswordImpl,
+} from './password.mjs'
 
 /** Algoritmo de hash usado para tokens armazenados no banco. */
 const TOKEN_HASH_ALGORITHM = 'sha256'
 
 /** Comprimento do token em bytes (32 bytes = 256 bits). */
 const TOKEN_BYTES = 32
-
-/** Comprimento do salt em bytes para hash de senha. */
-const SALT_BYTES = 16
-
-/** Parâmetros de custo do scrypt (mémoria, CPU e paralelismo). */
-const SCRYPT_N = 2 ** 14
-const SCRYPT_R = 8
-const SCRYPT_P = 1
-const SCRYPT_KEYLEN = 64
 
 /** Duração do access token: 15 minutos. */
 export const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000
@@ -61,15 +56,12 @@ export function hashToken(token: string): string {
 /**
  * Faz o hash de uma senha com scrypt + salt aleatório.
  * Retorna `$scrypt$salt$hash` (salt e hash em base64).
+ *
+ * A implementação mora em `password.mjs` (módulo `.mjs`) para que o *seed* — que roda
+ * direto no Node — possa reutilizá-la sem duplicar os parâmetros de custo.
  */
 export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(SALT_BYTES)
-  const derived = scryptSync(password, salt, SCRYPT_KEYLEN, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
-  })
-  return `$scrypt$${salt.toString('base64')}$${derived.toString('base64')}`
+  return hashPasswordImpl(password)
 }
 
 /**
@@ -80,23 +72,7 @@ export async function verifyPassword(
   candidate: string,
   storedHash: string,
 ): Promise<boolean> {
-  const parts = storedHash.split('$')
-  // Formato esperado: $scrypt$salt$hash -> ['', 'scrypt', salt, hash]
-  if (parts.length !== 4 || parts[0] !== '' || parts[1] !== 'scrypt') return false
-  const [, , saltB64, hashB64] = parts
-  try {
-    const salt = Buffer.from(saltB64, 'base64')
-    const expected = Buffer.from(hashB64, 'base64')
-    const derived = scryptSync(candidate, salt, expected.length, {
-      N: SCRYPT_N,
-      r: SCRYPT_R,
-      p: SCRYPT_P,
-    })
-    if (derived.length !== expected.length) return false
-    return timingSafeEqual(derived, expected)
-  } catch {
-    return false
-  }
+  return verifyPasswordImpl(candidate, storedHash)
 }
 
 /**

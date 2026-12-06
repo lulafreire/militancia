@@ -824,7 +824,7 @@ operação**, com a **Trilha A (go-live)** como condição de partida.
 
 > **Regra de ouro:** enquanto o backend não existir, **não abrir novas features de front** — o
 > backlog de interface já está completo e o gargalo é servidor. Novas funcionalidades entram
-> depois de B7 (o front falando com a API real).
+> depois da B7 (o front falando com a API real).
 
 ### Trilha A — Go-live (1–2 dias)
 
@@ -922,7 +922,28 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 | B4 | Regras de negócio no servidor | replicar engajamento (`engagementCalculator`), teto diário, no-show e mascaramento do mapa (`locationPrivacy.ts`) | B2 | ✅ |
 | B5 | Cadastro, recuperação de senha, e-mail e rate limiting | provedor de e-mail transacional | B3, B4 | ✅ |
 | B6 | Autorização e auditoria | papéis → `403`; log de ações administrativas | B2, B3 | ✅ |
-| B7 | Chave de API real | `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL`; suíte rodando contra a API | B3–B6 | pendente (próxima entrega) |
+| B7 | Chave de API real | `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL`; suíte rodando contra a API | B3–B6 | em curso (subdividida abaixo) |
+
+**A B7 foi subdividida** depois da análise de 05/12/2026: virar o front para a API real não é
+uma entrega só — **27 operações do contrato ainda respondem `501`** e são exatamente as que o
+front usa nos fluxos centrais (feed, eventos, diretório e perfil). Sem elas, o app não
+renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o trabalho) das
+*operações* que fecham os fluxos:
+
+| # | Entrega | Escopo | Depende de | Status |
+| - | ------- | ------ | ---------- | ------ |
+| B7.1 | Fundação da chave | API servida no mesmo dev server do front (`/api`, mesma origem) + senha das contas demo (`SEED_PASSWORD`) + documentação da chave | B6 | ✅ |
+| B7.2 | Leitura P0 | `GET /members` (diretório), `GET /posts` (feed), `GET /events`, `GET /events/:eventId` | B7.1 | pendente |
+| B7.3 | Escrita P0 | posts (criar, editar, excluir, curtir, comentar, denunciar) e eventos (criar, editar, inscritos, cancelar) | B7.2 | pendente |
+| B7.4 | Perfil | avatar, troca de senha, exportação de dados (LGPD), preferências de push, exclusão de conta | B7.2 | pendente |
+| B7.5 | RSVP público | `GET /public/events/:publicToken` e `POST /public/events/:publicToken/rsvps` (sem login) | B7.2 | pendente |
+| B7.6 | Suíte de integração | testes de integração do front contra a API real (`useMocks=false`), com opt-in por `DATABASE_URL` | B7.2–B7.5 | pendente |
+
+> A B7.6 cobre a parte de **integração** da C5 (que segue como E2E com injeção de falhas).
+> `POST /media`, `GET /geocode/search` e `POST /push/subscriptions` continuam na Trilha C
+> (C1, C6 e C3): são serviços de infraestrutura, não de fluxo, e o front degrada com
+> elegância enquanto eles não existem.
+
 
 **Estado da trilha:**
 
@@ -954,7 +975,23 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 - **B5 entregue (cadastro, recuperação, e-mail e rate limit)** — registro, recuperação de senha, redefinição com token de uso único, verificação de e-mail e envio via Resend (domínio verificado). O rate limit de login (5 falhas / 15 min) usa a tabela `login_attempts`.
 - **B6 entregue (autorização e auditoria)** — `server/lib/authorization.ts` confere o papel **no banco** e devolve `401` (sessão ausente/inválida) ou `403` (papel insuficiente) em todas as 8 rotas de `/admin`; `server/lib/audit.ts` grava as ações sensíveis na tabela `audit_log` **na mesma transação** da alteração, e `GET /admin/audit` expõe a trilha (mais recentes primeiro). As 8 operações do painel saíram do `501`: `getAdminSummary`, `listAdminMembers`, `updateMemberRole`, `listReports`, `updateReport`, `moderatePost`, `getAdminMetrics` e `listAuditEntries`. Tests: `server/routes/admin.test.ts` (28), `server/lib/authorization.test.ts` (10) e `server/lib/audit.test.ts` (8).
 - **Criterio de papel replicado do front** — o front já restringe o painel a `role === 'admin'` (`RequireAdmin`), mas isso é apenas interface: a decisão final é do servidor, que consulta `members.role` a cada requisição (o token não carrega o papel, para que uma promoção passe a valer sem novo login).
-- **Próxima entrega: B7 (chave de API real)** — virar o front para `VITE_USE_MOCKS=false` + `VITE_API_BASE_URL` e rodar a suíte contra a API real, com os testes de integração do contrato. As dependências externas (Neon, Resend, variáveis na Vercel) já estão prontas, então a B7 não exige ação do titular.
+- **B7.1 entregue (fundação da chave)** — o dev server do Vite agora monta a API em `/api`, na
+  mesma origem do front (`server/dev/apiDevPlugin.ts`), reproduzindo a topologia de produção
+  (ADR 0004): sem CORS e com o cookie `httpOnly`/`SameSite=Lax` do refresh token funcionando
+  igual em dev e em produção. A ponte Node ↔ Web Platform ficou em `server/lib/httpAdapter.ts`
+  (o handler já falava `Request`/`Response`, então roda igual na Vercel e no dev server).
+  O segundo bloqueio — as contas demo **não tinham senha** (`password_hash` nunca era gravado
+  pelo seed, então nenhum login funcionava contra a API real) — foi resolvido extraindo o
+  hash scrypt para `server/lib/password.mjs` (módulo `.mjs`, como `database-url.mjs`, para o
+  seed rodar direto no Node) e tornando a senha **opt-in** via `SEED_PASSWORD`: sem a
+  variável o seed não toca em `password_hash`, e reexecutá-lo não apaga a senha existente.
+  Verificado no dev local: `/api/health` → `200`, `/api/members/m1` → `401`,
+  `/api/posts` → `501`, rota inexistente → `404`, front → `200`.
+  Tests: `tests/http-adapter.test.ts` (9) e `tests/password.test.ts` (5).
+- **Próxima entrega: B7.2 (leitura P0)** — `GET /members`, `GET /posts`, `GET /events` e
+  `GET /events/:eventId`, que são o mínimo para o front renderizar em modo API. As
+  dependências externas (Neon, Resend, variáveis na Vercel) já estão prontas, então nenhuma
+  das B7.x exige ação do titular.
 
 ### Trilha C — Operação (P1/P2)
 
@@ -1022,6 +1059,7 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 | Banco e migrações   | `server/lib/db.ts`, `db/migrations/001_init.sql`, `scripts/migrate.mjs`, `scripts/seed.ts`          |
 | Contrato da API     | `openapi/openapi.json`, `server/routes/contract.test.ts`                                           |
 | E-mail transacional | `server/lib/`, `README.md` (registros DNS de envio e de entrada)                                  |
+| Chave de API real   | `server/dev/apiDevPlugin.ts`, `server/lib/httpAdapter.ts`, `server/lib/password.mjs`, `scripts/seed.ts` |
 
 > Os números de linha podem mudar com o tempo; use os nomes de arquivos e funções como
 > referência principal.
@@ -1032,6 +1070,19 @@ Sequência pensada para manter o front sempre verde: o contrato OpenAPI
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 05/12/2026 | **Sprint B7.1 entregue — fundação da chave de API real.** O dev server do Vite passa a
+  montar a API em `/api`, na mesma origem do front (`server/dev/apiDevPlugin.ts`), com a
+  ponte Node ↔ Web Platform em `server/lib/httpAdapter.ts` — a mesma topologia de produção
+  (ADR 0004), sem CORS e com o cookie `httpOnly`/`SameSite=Lax` funcionando igual em dev.
+  Diagnosticados e resolvidos os dois bloqueios que impediam o login contra a API real:
+  **(a)** o seed nunca gravava `password_hash`, então as contas demo não conseguiam entrar —
+  o hash scrypt foi extraído para `server/lib/password.mjs` (`.mjs`, como `database-url.mjs`,
+  para o seed rodar direto no Node) e a senha virou **opt-in** via `SEED_PASSWORD` (sem a
+  variável o seed não toca em `password_hash`); **(b)** não havia como rodar a API fora da
+  Vercel. A B7 foi **subdividida em B7.1–B7.6** depois de medir o gap real: **27 operações
+  ainda respondem `501`** e são exatamente as que o front usa no feed, nos eventos, no
+  diretório e no perfil. Tests novos: `tests/http-adapter.test.ts` (9) e
+  `tests/password.test.ts` (5). |
 | 05/12/2026 | **Sprint B6 entregue — autorização e auditoria no servidor.** `server/lib/authorization.ts`
   confere o papel **no banco** (`members.role`, não o token) e devolve `401` sem sessão
   válida ou `403` para papel insuficiente em todas as 8 rotas de `/admin`; `server/lib/audit.ts`

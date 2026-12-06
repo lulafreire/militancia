@@ -7,16 +7,23 @@
 //
 // Uso:
 //   npm run db:seed
+//   SEED_PASSWORD=... npm run db:seed   # grava senha nas contas de demonstração
 //
 // O seed é **idempotente**: pode ser executado quantas vezes for preciso; cada
 // linha é reescrita (upsert) sem duplicar registros. Ele **não** apaga dados:
 // para uma base limpa, use um banco novo (ou rode o rollback da migração).
+//
+// A senha das contas de demonstração é **opt-in** (`SEED_PASSWORD`): sem essa
+// variável o seed não toca em `password_hash` (e, portanto, não apaga a senha que
+// já estava no banco). Sem senha, as contas de exemplo não conseguem entrar na
+// API real — o login exige `password_hash`.
 //
 // Execução: Node 22 com *type stripping* (o script importa os seeds em
 // TypeScript diretamente, sem etapa de build).
 
 import pg from 'pg'
 import { normalizeDatabaseUrl } from '../server/lib/database-url.mjs'
+import { hashPassword } from '../server/lib/password.mjs'
 import { membersSeed } from '../src/mocks/data/members.ts'
 import { postsSeed } from '../src/mocks/data/posts.ts'
 import { eventsSeed } from '../src/mocks/data/events.ts'
@@ -35,6 +42,32 @@ const CONSENT_VERSION = '2026-11-01'
 
 /** Número de linhas afetadas por operação (para o resumo final). */
 const counters = { members: 0, posts: 0, comments: 0, events: 0, engagement: 0 }
+
+/**
+ * Senha das contas de demonstração.
+ *
+ * Vem da variável `SEED_PASSWORD` e **não tem valor padrão**: gravar uma senha fixa no
+ * repositório colocaria uma credencial conhecida em produção. Sem a variável, o seed
+ * apenas avisa e deixa as contas sem senha — o que era o estado anterior.
+ */
+function seedPassword(): string | undefined {
+  const value = process.env.SEED_PASSWORD?.trim()
+  return value && value.length > 0 ? value : undefined
+}
+
+/**
+ * Grava a senha das contas de demonstração.
+ *
+ * Fica em um passo separado do *upsert* de membros para que a senha só seja tocada
+ * quando explicitamente pedida — reexecutar o seed sem `SEED_PASSWORD` não apaga a
+ * senha que já estava no banco.
+ */
+async function applySeedPassword(client, password) {
+  const hash = hashPassword(password)
+  const ids = membersSeed.map((member) => member.id)
+  await client.query(`update members set password_hash = $1 where id = any($2)`, [hash, ids])
+  return ids.length
+}
 
 async function seedMembers(client) {
   for (const member of membersSeed) {
@@ -268,6 +301,15 @@ async function main() {
     await seedPosts(client)
     await seedEvents(client)
     await seedEngagement(client)
+
+    // A senha das contas demo é opt-in (`SEED_PASSWORD`): sem ela, as contas ficam sem
+    // senha e não conseguem entrar — como antes desta sprint.
+    const password = seedPassword()
+    let passwordCount = 0
+    if (password) {
+      passwordCount = await applySeedPassword(client, password)
+    }
+
     await client.query('commit')
 
     console.log(
@@ -275,6 +317,16 @@ async function main() {
         `${counters.comments} comentários, ${counters.events} eventos, ` +
         `${counters.engagement} eventos de engajamento.`,
     )
+    if (passwordCount > 0) {
+      console.log(
+        `senha de demonstração aplicada às ${passwordCount} contas (variável SEED_PASSWORD).`,
+      )
+    } else {
+      console.log(
+        'nenhuma senha de demonstração aplicada: defina SEED_PASSWORD para que as contas ' +
+          'de exemplo consigam entrar na API real.',
+      )
+    }
   } catch (error) {
     await client.query('rollback')
     throw error
