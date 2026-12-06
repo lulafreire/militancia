@@ -54,6 +54,7 @@ import {
   getAdminMetricsHandler,
   listAuditEntriesHandler,
 } from './admin.js'
+import { getMediaHandler, uploadMediaHandler } from './media.js'
 import { pending } from './pending.js'
 import { getPublicEventHandler, createPublicRsvpHandler } from './public.js'
 
@@ -324,7 +325,13 @@ export const routes: Route[] = [
   },
 
   // ── media — sprint C1 ─────────────────────────────────────────────────────────
-  { method: 'POST', path: '/media', operationId: 'uploadMedia', handler: pending('uploadMedia') },
+  { method: 'POST', path: '/media', operationId: 'uploadMedia', handler: uploadMediaHandler },
+  {
+    method: 'GET',
+    path: '/media/:mediaId',
+    operationId: 'getMedia',
+    handler: getMediaHandler,
+  },
 
   // ── geocode — sprint C6 ───────────────────────────────────────────────────────
   {

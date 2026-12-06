@@ -498,6 +498,33 @@
         }
       }
     },
+    "/media/{mediaId}": {
+      "get": {
+        "operationId": "getMedia",
+        "tags": ["media"],
+        "summary": "Serve o arquivo de mídia armazenado.",
+        "description": "Operação de serviço de arquivo: o `<img>` do front carrega a URL diretamente, sem cabeçalho de autorização (mesmo nível de exposição de quando o data URL vinha embutido nas respostas). O id é aleatório, não enumerável, e a imagem é imutável — a resposta usa `Cache-Control: public, max-age=31536000, immutable` e `X-Content-Type-Options: nosniff`.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "description": "Identificador do arquivo devolvido por `POST /media`.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bytes da imagem (content-type conforme o upload).",
+            "content": {
+              "image/*": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/geocode/search": {
       "get": {
         "operationId": "searchGeocode",
