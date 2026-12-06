@@ -396,22 +396,30 @@ describe('rotas de eventos', () => {
   })
 
   describe('POST /events/:eventId/rsvps', () => {
-    it('confirma presença e retorna 200', async () => {
+    it('confirma presença e retorna o Event atualizado', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([]) // findRsvp (não existe)
       vi.mocked(query).mockResolvedValueOnce([{ count: '0' }]) // confirmedRsvpCount
       vi.mocked(query).mockResolvedValueOnce([]) // INSERT rsvp
-      vi.mocked(query).mockResolvedValueOnce([]) // INSERT engagement
+      vi.mocked(query).mockResolvedValueOnce([]) // INSERT engagement_events
+      vi.mocked(query).mockResolvedValueOnce([]) // UPDATE engagement_points
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'confirmed', checked_in_at: null },
+      ]) // RSVP do observador
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
         params: { eventId: 'e1' },
       })
       const res = await createRsvpHandler(ctx)
-      const body = (await res.json()) as { code: string }
+      const body = (await res.json()) as { id: string; hasRsvp: boolean }
 
       expect(res.status).toBe(200)
-      expect(body.code).toBe('rsvp_confirmed')
+      expect(body.id).toBe('e1')
+      expect(body.hasRsvp).toBe(true)
     })
 
     it('retorna 409 quando vagas esgotadas', async () => {
@@ -430,27 +438,40 @@ describe('rotas de eventos', () => {
       expect(body.code).toBe('event_full')
     })
 
-    it('é idempotente: confirmação duplicada retorna 200', async () => {
+    it('é idempotente: confirmação duplicada retorna o Event (sem duplicar pontos)', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([rsvpRow()]) // findRsvp (já confirmado)
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'confirmed', checked_in_at: null },
+      ]) // RSVP do observador
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
         params: { eventId: 'e1' },
       })
       const res = await createRsvpHandler(ctx)
-      const body = (await res.json()) as { code: string }
+      const body = (await res.json()) as { id: string; hasRsvp: boolean }
 
       expect(res.status).toBe(200)
-      expect(body.code).toBe('rsvp_already_confirmed')
+      expect(body.id).toBe('e1')
+      expect(body.hasRsvp).toBe(true)
     })
   })
 
   describe('DELETE /events/:eventId/rsvps', () => {
-    it('cancela presença e retorna 200', async () => {
+    it('cancela presença e retorna o Event atualizado', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([rsvpRow()]) // findRsvp (confirmado)
       vi.mocked(query).mockResolvedValueOnce([]) // UPDATE cancelled
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'cancelled', checked_in_at: null },
+      ]) // RSVP do observador
 
       const ctx = makeContext({
         method: 'DELETE',
@@ -458,17 +479,24 @@ describe('rotas de eventos', () => {
         params: { eventId: 'e1' },
       })
       const res = await deleteRsvpHandler(ctx)
-      const body = (await res.json()) as { code: string }
+      const body = (await res.json()) as { id: string; hasRsvp: boolean }
 
       expect(res.status).toBe(200)
-      expect(body.code).toBe('rsvp_cancelled')
+      expect(body.id).toBe('e1')
+      expect(body.hasRsvp).toBe(false)
     })
 
-    it('é idempotente: cancelamento duplicado retorna 200', async () => {
+    it('é idempotente: cancelamento duplicado retorna o Event', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([
         rsvpRow({ status: 'cancelled' }),
       ]) // findRsvp (já cancelado)
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'cancelled', checked_in_at: null },
+      ]) // RSVP do observador
 
       const ctx = makeContext({
         method: 'DELETE',
@@ -476,50 +504,64 @@ describe('rotas de eventos', () => {
         params: { eventId: 'e1' },
       })
       const res = await deleteRsvpHandler(ctx)
-      const body = (await res.json()) as { code: string }
+      const body = (await res.json()) as { id: string; hasRsvp: boolean }
 
       expect(res.status).toBe(200)
-      expect(body.code).toBe('rsvp_already_cancelled')
+      expect(body.id).toBe('e1')
+      expect(body.hasRsvp).toBe(false)
     })
   })
 
   describe('POST /events/:eventId/check-ins', () => {
-    it('faz check-in e retorna 200', async () => {
+    it('faz check-in e retorna o Event com checkedIn', async () => {
       const now = new Date('2026-12-10T10:30:00Z')
       vi.useFakeTimers().setSystemTime(now)
 
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([rsvpRow()]) // findRsvp (confirmado, sem check-in)
-      vi.mocked(query).mockResolvedValueOnce([]) // UPDATE checked_in_at
-      vi.mocked(query).mockResolvedValueOnce([]) // INSERT engagement
+      // UPDATE do RSVP e as 2 queries de engajamento rodam na transação (clientQuery).
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'confirmed', checked_in_at: now.toISOString() },
+      ]) // RSVP do observador
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
         params: { eventId: 'e1' },
       })
       const res = await checkInHandler(ctx)
-      const body = (await res.json()) as { code: string }
+      const body = (await res.json()) as { id: string; checkedIn: boolean }
 
       expect(res.status).toBe(200)
-      expect(body.code).toBe('check_in_done')
+      expect(body.id).toBe('e1')
+      expect(body.checkedIn).toBe(true)
       vi.useRealTimers()
     })
 
-    it('retorna 409 quando check-in já foi feito', async () => {
+    it('é idempotente: check-in duplicado retorna o Event', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([
         rsvpRow({ checked_in_at: new Date().toISOString() }),
       ]) // findRsvp (já fez check-in)
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'confirmed', checked_in_at: new Date().toISOString() },
+      ]) // RSVP do observador
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
         params: { eventId: 'e1' },
       })
       const res = await checkInHandler(ctx)
-      const body = (await res.json()) as { code: string }
+      const body = (await res.json()) as { id: string; checkedIn: boolean }
 
       expect(res.status).toBe(200)
-      expect(body.code).toBe('check_in_already_done')
+      expect(body.id).toBe('e1')
+      expect(body.checkedIn).toBe(true)
     })
 
     it('retorna 409 quando janela de check-in está fechada (antes)', async () => {

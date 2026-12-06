@@ -67,6 +67,23 @@ function readHeaders(headers: Headers): Record<string, string> {
   return result
 }
 
+/**
+ * Mensagem de erro da API (`{ message, code }` do contrato), quando o corpo a traz.
+ *
+ * Em modo API as telas exibem `error.message`: promover a mensagem do servidor
+ * mantém a paridade com o mock, que lança `Error('Vagas esgotadas')` — sem isto a
+ * UI mostraria o texto genérico "Falha na requisição ..." para todo erro 4xx.
+ * O genérico fica como fallback para respostas sem JSON (ex.: página de erro de
+ * proxy ou de sobrecarga).
+ */
+function serverErrorMessage(data: unknown): string | undefined {
+  if (data && typeof data === 'object' && 'message' in data) {
+    const { message } = data as { message: unknown }
+    if (typeof message === 'string' && message.trim().length > 0) return message
+  }
+  return undefined
+}
+
 /** Lê o corpo da resposta como JSON (com fallback para texto puro). */
 async function readBody(response: Response): Promise<unknown> {
   const text = await response.text()
@@ -130,16 +147,19 @@ export async function httpFetch(options: HttpFetchOptions): Promise<HttpFetchRes
     const data = await readBody(response)
 
     if (!response.ok) {
-      throw new HttpError(`Falha na requisição ${config.method} ${options.url}.`, {
-        config,
-        code: response.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST',
-        response: {
-          status: response.status,
-          statusText: response.statusText,
-          data,
-          headers: readHeaders(response.headers),
+      throw new HttpError(
+        serverErrorMessage(data) ?? `Falha na requisição ${config.method} ${options.url}.`,
+        {
+          config,
+          code: response.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST',
+          response: {
+            status: response.status,
+            statusText: response.statusText,
+            data,
+            headers: readHeaders(response.headers),
+          },
         },
-      })
+      )
     }
 
     return {

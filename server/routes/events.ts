@@ -471,6 +471,26 @@ export function toEvent(
   }
 }
 
+/**
+ * Responde com o `Event` atualizado — formato que o contrato exige para `GET`,
+ * `POST|DELETE /events/:id/rsvps` e `POST /events/:id/check-ins` ("Evento
+ * atualizado.") e que o front valida com `eventSchema.parse`.
+ *
+ * O evento é relido da gravação para que `rsvpCount`, `hasRsvp` e `checkedIn`
+ * reflitam a mutação recém-executada (o mock devolve o mesmo `Event`).
+ */
+async function eventUpdatedResponse(eventId: string, memberId: string): Promise<Response> {
+  const rows = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
+    [eventId],
+  )
+  if (rows.length === 0) {
+    return notFound('Evento não encontrado.', 'event_not_found')
+  }
+  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], memberId)
+  return json(toEvent(rows[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)), 200)
+}
+
 /** `GET /events` — lista paginada de eventos com busca e filtros. */
 export async function listEventsHandler(context: RouteContext): Promise<Response> {
   const env = parseEnv()
@@ -578,20 +598,7 @@ export async function getEventHandler(context: RouteContext): Promise<Response> 
     return json({ message: 'Identificador do evento não informado.', code: 'event_id_required' }, 400)
   }
 
-  const rows = await query<EventListRow>(
-    `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
-    [eventId],
-  )
-  if (rows.length === 0) {
-    return notFound('Evento não encontrado.', 'event_not_found')
-  }
-
-  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], memberId)
-
-  return json(
-    toEvent(rows[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)),
-    200,
-  )
+  return eventUpdatedResponse(eventId, memberId)
 }
 
 /** `POST /events/:eventId/rsvps` — confirma presença de forma idempotente. */
@@ -618,8 +625,9 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
 
   const existing = await findRsvp(eventId, memberId)
   if (existing?.status === 'confirmed') {
-    // Idempotente: já confirmado, não duplica pontos.
-    return json({ message: 'Inscrição já confirmada.', code: 'rsvp_already_confirmed' }, 200)
+    // Idempotente: já confirmado, não duplica pontos — e o contrato segue
+    // devolvendo o `Event` atualizado, como na primeira confirmação.
+    return eventUpdatedResponse(eventId, memberId)
   }
 
   // Verifica capacidade de forma atômica: conta confirmações + base já existente.
@@ -646,7 +654,7 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
     { query },
   )
 
-  return json({ message: 'Presença confirmada.', code: 'rsvp_confirmed' }, 200)
+  return eventUpdatedResponse(eventId, memberId)
 }
 
 /** `DELETE /events/:eventId/rsvps` — cancela presença de forma idempotente. */
@@ -673,8 +681,8 @@ export async function deleteRsvpHandler(context: RouteContext): Promise<Response
 
   const existing = await findRsvp(eventId, memberId)
   if (!existing || existing.status === 'cancelled') {
-    // Idempotente: já cancelado ou não existe.
-    return json({ message: 'Inscrição já cancelada.', code: 'rsvp_already_cancelled' }, 200)
+    // Idempotente: já cancelado ou não existe — devolve o `Event`, como o contrato.
+    return eventUpdatedResponse(eventId, memberId)
   }
 
   const now = new Date().toISOString()
@@ -688,7 +696,7 @@ export async function deleteRsvpHandler(context: RouteContext): Promise<Response
   )
 
   // O cancelamento preserva o histórico de engajamento e não estorna pontos.
-  return json({ message: 'Presença cancelada.', code: 'rsvp_cancelled' }, 200)
+  return eventUpdatedResponse(eventId, memberId)
 }
 
 /** `POST /events/:eventId/check-ins` — registra check-in (exige RSVP confirmado e janela aberta). */
@@ -732,7 +740,8 @@ export async function checkInHandler(context: RouteContext): Promise<Response> {
     )
   }
   if (rsvp.checked_in_at) {
-    return json({ message: 'Check-in já registrado.', code: 'check_in_already_done' }, 200)
+    // Idempotente: já registrado — devolve o `Event`, como o contrato.
+    return eventUpdatedResponse(eventId, memberId)
   }
 
   // Se um código foi informado, verifica se corresponde ao evento.
@@ -771,7 +780,7 @@ export async function checkInHandler(context: RouteContext): Promise<Response> {
     )
   })
 
-  return json({ message: 'Check-in realizado.', code: 'check_in_done' }, 200)
+  return eventUpdatedResponse(eventId, memberId)
 }
 
 // ---------------------------------------------------------------------------
