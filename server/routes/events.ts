@@ -4,8 +4,41 @@ import { validateAccessToken } from '../lib/auth.js'
 import type { RouteContext } from '../lib/types.js'
 import { query, withTransaction, getPool } from '../lib/db.js'
 import { generateToken } from '../lib/auth.js'
+import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
 
-/** Linha de evento do banco. */
+/** Tamanho de página padrão da lista de eventos (o mesmo do front). */
+const EVENTS_DEFAULT_PAGE_SIZE = 12
+
+/** Teto do tamanho de página da lista de eventos (o mesmo do front). */
+const EVENTS_MAX_PAGE_SIZE = 100
+
+/** Projeção completa do evento, usada na listagem e no detalhe. */
+interface EventListRow {
+  id: string
+  title: string
+  description: string
+  address: string
+  city: string
+  state: string
+  lat: number
+  lng: number
+  starts_at: Date
+  ends_at: Date | null
+  created_at: Date
+  updated_at: Date
+  capacity: number
+  base_rsvp_count: number
+  public_token: string
+  check_in_code: string
+  organizer_id: string | null
+  category: string
+  image_url: string | null
+  timezone: string
+  recurrence: { frequency?: string; until?: string } | null
+  status: string
+}
+
+/** Linha de evento do banco (projeção mínima, para RSVP e check-in). */
 interface EventRow {
   id: string
   title: string
@@ -98,6 +131,248 @@ async function findRsvp(eventId: string, memberId: string): Promise<RsvpRow | nu
     [eventId, memberId],
   )
   return rows[0] ?? null
+}
+
+/** Colunas completas do evento, usadas na listagem e no detalhe. */
+const EVENT_LIST_COLUMNS = `id, title, description, address, city, state, lat, lng,
+       starts_at, ends_at, created_at, updated_at, capacity, base_rsvp_count,
+       public_token, check_in_code, organizer_id, category, image_url, timezone,
+       recurrence, status`
+
+/**
+ * Escapa os curingas do SQL (`%`, `_` e `\`) dentro de um termo de busca.
+ */
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`)
+}
+
+/**
+ * Carrega os dados dependentes do observador (RSVP e check-in) de uma lista de eventos.
+ *
+ * `hasRsvp` e `checkedIn` são por usuário: vêm do RSVP do membro que está olhando.
+ * As contagens são agregadas em uma consulta só, para não repetir a contagem por
+ * evento.
+ */
+async function loadViewerEventState(
+  eventIds: string[],
+  memberId: string,
+): Promise<{
+  rsvpCounts: Map<string, number>
+  viewerRsvps: Map<string, { confirmed: boolean; checkedIn: boolean }>
+}> {
+  const rsvpCounts = new Map<string, number>()
+  const viewerRsvps = new Map<string, { confirmed: boolean; checkedIn: boolean }>()
+
+  if (eventIds.length === 0) return { rsvpCounts, viewerRsvps }
+
+  const counts = await query<{ event_id: string; count: string }>(
+    `SELECT event_id, COUNT(*)::text AS count
+       FROM rsvps
+      WHERE event_id = ANY($1)
+        AND status = 'confirmed'
+      GROUP BY event_id`,
+    [eventIds],
+  )
+  for (const row of counts) {
+    rsvpCounts.set(row.event_id, Number(row.count))
+  }
+
+  const viewer = await query<{
+    event_id: string
+    status: string
+    checked_in_at: Date | null
+  }>(
+    `SELECT event_id, status, checked_in_at
+       FROM rsvps
+      WHERE event_id = ANY($1)
+        AND member_id = $2`,
+    [eventIds, memberId],
+  )
+  for (const row of viewer) {
+    viewerRsvps.set(row.event_id, {
+      confirmed: row.status === 'confirmed',
+      checkedIn: Boolean(row.checked_in_at),
+    })
+  }
+
+  return { rsvpCounts, viewerRsvps }
+}
+
+/**
+ * Monta o evento no formato do contrato (`Event`), já com a contagem de inscritos e
+ * o estado do observador.
+ */
+function toEvent(
+  row: EventListRow,
+  rsvpCount: number,
+  viewer: { confirmed: boolean; checkedIn: boolean } | undefined,
+) {
+  const recurrence =
+    row.recurrence && typeof row.recurrence.frequency === 'string'
+      ? {
+          frequency: row.recurrence.frequency as
+            | 'weekly'
+            | 'biweekly'
+            | 'monthly',
+          ...(typeof row.recurrence.until === 'string' ? { until: row.recurrence.until } : {}),
+        }
+      : undefined
+
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    address: row.address,
+    city: row.city,
+    state: row.state,
+    lat: row.lat,
+    lng: row.lng,
+    startsAt: row.starts_at.toISOString(),
+    ...(row.ends_at ? { endsAt: row.ends_at.toISOString() } : {}),
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+    capacity: row.capacity,
+    // A base de demonstração já vem com `base_rsvp_count`; em produção começa em 0.
+    rsvpCount: row.base_rsvp_count + rsvpCount,
+    publicToken: row.public_token,
+    checkedIn: viewer?.checkedIn ?? false,
+    hasRsvp: viewer?.confirmed ?? false,
+    ...(row.organizer_id ? { organizerId: row.organizer_id } : {}),
+    category: row.category as
+      | 'assembleia'
+      | 'panfletagem'
+      | 'formacao'
+      | 'ato'
+      | 'outro',
+    ...(row.image_url ? { imageUrl: row.image_url } : {}),
+    timezone: row.timezone,
+    ...(recurrence ? { recurrence } : {}),
+    status: row.status as 'scheduled' | 'cancelled',
+    checkInCode: row.check_in_code,
+  }
+}
+
+/** `GET /events` — lista paginada de eventos com busca e filtros. */
+export async function listEventsHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const { page, pageSize, offset } = parsePagination(context.url.searchParams, {
+    defaultPageSize: EVENTS_DEFAULT_PAGE_SIZE,
+    maxPageSize: EVENTS_MAX_PAGE_SIZE,
+  })
+
+  const conditions: string[] = []
+  const values: unknown[] = []
+  let paramIndex = 1
+
+  const city = context.url.searchParams.get('city')?.trim()
+  if (city) {
+    conditions.push(`city = $${paramIndex}`)
+    values.push(city)
+    paramIndex += 1
+  }
+
+  const category = context.url.searchParams.get('category')?.trim()
+  if (category) {
+    conditions.push(`category = $${paramIndex}`)
+    values.push(category)
+    paramIndex += 1
+  }
+
+  const search = context.url.searchParams.get('q')?.trim()
+  if (search) {
+    const pattern = `%${escapeLikePattern(search)}%`
+    conditions.push(
+      `(title ILIKE $${paramIndex} OR description ILIKE $${paramIndex} OR city ILIKE $${paramIndex} OR address ILIKE $${paramIndex})`,
+    )
+    values.push(pattern)
+    paramIndex += 1
+  }
+
+  // `period` separa o que ainda vai acontecer do que já passou.
+  const period = context.url.searchParams.get('period')?.trim()
+  if (period === 'upcoming') {
+    conditions.push(`starts_at >= $${paramIndex}`)
+    values.push(new Date())
+    paramIndex += 1
+  } else if (period === 'past') {
+    conditions.push(`starts_at < $${paramIndex}`)
+    values.push(new Date())
+    paramIndex += 1
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+
+  const countRows = await query<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM events ${where}`,
+    values,
+  )
+  const total = Number(countRows[0]?.count ?? 0)
+
+  const rows = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS}
+       FROM events
+       ${where}
+      ORDER BY starts_at ASC, id
+      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
+    [...values, pageSize, offset],
+  )
+
+  const { rsvpCounts, viewerRsvps } = await loadViewerEventState(
+    rows.map((row) => row.id),
+    memberId,
+  )
+
+  return json(
+    {
+      items: rows.map((row) =>
+        toEvent(row, rsvpCounts.get(row.id) ?? 0, viewerRsvps.get(row.id)),
+      ),
+      pagination: buildPaginationMeta(page, pageSize, total),
+    },
+    200,
+  )
+}
+
+/** `GET /events/:eventId` — detalhe de um evento. */
+export async function getEventHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return unauthorized('Token de acesso não informado.', 'missing_access_token')
+  }
+
+  const eventId = context.params.eventId
+  if (!eventId) {
+    return json({ message: 'Identificador do evento não informado.', code: 'event_id_required' }, 400)
+  }
+
+  const rows = await query<EventListRow>(
+    `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
+    [eventId],
+  )
+  if (rows.length === 0) {
+    return notFound('Evento não encontrado.', 'event_not_found')
+  }
+
+  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], memberId)
+
+  return json(
+    toEvent(rows[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)),
+    200,
+  )
 }
 
 /** `POST /events/:eventId/rsvps` — confirma presença de forma idempotente. */

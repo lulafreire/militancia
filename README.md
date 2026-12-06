@@ -587,14 +587,14 @@ Sem DSN, o app segue funcionando e apenas registra os erros no console em desenv
 ## Limitações conhecidas
 
 - **A API existe, mas parte das regras de negócio ainda não.** As operações do contrato que
-  ainda não foram implementadas respondem `501` com o `operationId` — hoje são **27**
-  (feed, CRUD de eventos, diretório e perfil). O front continua em modo mock
-  (`VITE_USE_MOCKS=true`); o corte para a API real é a sprint B7 do `PENDENCIAS.md`, que
-  está subdividida em B7.1–B7.6. O **contrato da API está publicado e versionado** em
-  `openapi/openapi.json` (OpenAPI 3.1.0, `info.version: 1.1.0`) e dois testes garantem a
-  coerência: `src/core/api/openapi.contract.test.ts` (todo endpoint usado pelo front
-  existe no contrato) e `server/routes/contract.test.ts` (toda operação do contrato tem
-  rota, e vice-versa).
+  ainda não foram implementadas respondem `501` com o `operationId` — hoje são **23**
+  (escrita de posts e eventos, perfil, RSVP público, mídia, geocodificação e push). O front
+  continua em modo mock (`VITE_USE_MOCKS=true`); o corte para a API real é a sprint B7 do
+  `PENDENCIAS.md`, que está subdividida em B7.1–B7.6. O **contrato da API está publicado e
+  versionado** em `openapi/openapi.json` (OpenAPI 3.1.0, `info.version: 1.1.0`) e dois
+  testes garantem a coerência: `src/core/api/openapi.contract.test.ts` (todo endpoint usado
+  pelo front existe no contrato) e `server/routes/contract.test.ts` (toda operação do
+  contrato tem rota, e vice-versa).
 - Web Push é simulado no modo mock; o fluxo real depende de chave VAPID e endpoint no backend.
 - Cadastro, recuperação de senha e verificação de e-mail **existem no front** (validação,
   estados de carregamento/erro e integração com o contrato), mas o envio do e-mail depende do

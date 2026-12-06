@@ -9,6 +9,23 @@ import type { RouteHandler } from '../lib/types.js'
  *
  * O comentário de cada rota registra a sprint prevista no `PENDENCIAS.md`.
  */
+
+/**
+ * Identifica as rotas que ainda não foram implementadas.
+ *
+ * O handler pendente recebe a marca `pendingOperation`, o que permite que os testes
+ * encontrem uma operação pendente **em qualquer momento** — em vez de fixar o
+ * endereço de uma rota que deixa de estar pendente a cada sprint entregue.
+ */
+export const pendingOperation = Symbol('militancia.pendingOperation')
+
 export function pending(operationId: string): RouteHandler {
-  return () => notImplementedResponse(operationId)
+  const handler: RouteHandler = () => notImplementedResponse(operationId)
+  Object.defineProperty(handler, pendingOperation, { value: true })
+  return handler
+}
+
+/** Indica se um handler é o de uma operação ainda não implementada. */
+export function isPendingHandler(handler: RouteHandler): boolean {
+  return (handler as RouteHandler & { [pendingOperation]?: boolean })[pendingOperation] === true
 }

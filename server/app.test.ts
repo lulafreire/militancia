@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { createApiHandler, normalizeApiPath, resolveApiPath } from './app.js'
 import { json } from './lib/http.js'
+import { isPendingHandler } from './routes/pending.js'
+import { routes } from './routes/index.js'
 import type { Logger } from './lib/logger.js'
 import { HttpError } from './lib/types.js'
 import type { Route } from './lib/types.js'
@@ -176,7 +178,17 @@ describe('tabela de rotas real', () => {
   const realHandler = createApiHandler({ logger: silentLogger })
 
   it('responde 501 nas operações ainda pendentes', async () => {
-    const response = await realHandler(new Request('https://exemplo.org/api/members'))
+    // A operação pendente é descoberta pela tabela de rotas, e não fixada aqui:
+    // a cada sprint entregue, uma rota deixa de estar pendente, e o teste
+    // continuaria verificando o comportamento (501) sem depender do endereço.
+    const pendingRoute = routes.find((route) => isPendingHandler(route.handler))
+    expect(pendingRoute).toBeDefined()
+
+    const response = await realHandler(
+      new Request(`https://exemplo.org/api${pendingRoute?.path ?? ''}`, {
+        method: pendingRoute?.method ?? 'GET',
+      }),
+    )
     expect(response.status).toBe(501)
     await expect(response.json()).resolves.toMatchObject({ code: 'not_implemented' })
   })
