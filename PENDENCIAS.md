@@ -1164,6 +1164,29 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Fix de paridade (4º gap achado pela suíte viva): `GET /auth/me` devolvia `Session`
+  em vez de `Member`.** A primeira execução da suíte B7.6 contra um banco de teste real
+  falhou no teste de revalidação de sessão: o handler montava o corpo com
+  `buildSessionBody()` (`{ token, member }`), mas o contrato define `Member` — o front
+  (`fetchProfile`) faz `memberSchema.parse(data)` direto no corpo, então o
+  `SessionRevalidation` falhava em silêncio (ZodError não é "unauthorized": não deslogava,
+  mas o perfil nunca revalidava). Corrigido no servidor (retorna
+  `mapMemberToSessionBody(row)`), com teste protegendo o shape (`body.id` e ausência de
+  `token`); login/refresh seguem devolvendo `Session`. Suíte viva rodada contra a branch de
+  teste do Neon: **9/9 testes** (as9 passaram após o fix; antes8/9). Tests:
+  `server/routes/auth.test.ts` (25). |
+| 06/12/2026 | **Seed aplicado em produção e E2E da B7.3 reexecutado — 0 falhas.** O seed idempotente
+  (não-destrutivo) rodou no Neon de produção com `SEED_ADMIN_EMAIL=admin@militancia.org`:
+  20 militantes, 12 publicações, 4 comentários, 8 eventos e 433 eventos de engajamento, e a
+  conta `admin@militancia.org` foi promovida de `militante` para `admin`. Com isso o
+  validador da B7.3 (`validate-b73-e2e.mjs`) cobriu o caminho feliz completo contra a API
+  real: 19 verificações de posts (criar/editar/excluir/curtir/comentar/denunciar + guard de
+  autoria 403) e 10 de gestão de eventos (criar, editar, inscritos, cancelar, auditoria) —
+  **0 falhas e 0 avisos** (antes o guard 403 respondia por `militante`). O E2E deixou
+  resíduo em produção (evento cancelado de validação, denúncia e entradas de auditoria),
+  pendente da mesma limpeza decidida para os demais dados de teste. A suíte viva da B7.6
+  segue aguardando um banco de **teste** (branch descartável do Neon) — nunca roda contra
+  produção. |
 | 06/12/2026 | **Sprint B7.6 entregue — suíte de integração front ↔ API real.** `tests/integration/
   front-api.itest.ts` (9 testes) sobe a API verdadeira (`createApiHandler` + `node:http`,
   porta 4318) e chama os serviços reais do front com `VITE_USE_MOCKS=false`: auth,
