@@ -64,12 +64,13 @@ interface SessionBody {
     role: string
     city: string
     state: string
-    avatarUrl: string | null
+    // Opcionais do contrato (`Member`): a chave é OMITIDA quando vazia.
+    avatarUrl?: string
     lat: number
     lng: number
     mapPrecision: string
     engagementPoints: number
-    bio: string | null
+    bio?: string
     joinedAt: string
     onboardingCompleted: boolean
   }
@@ -122,6 +123,11 @@ function validateRegisterBody(body: unknown): RegisterBody {
 
 /**
  * Mapeia uma linha da tabela `members` para o corpo de resposta `Session`.
+ *
+ * `avatarUrl` e `bio` são **opcionais** no contrato (`Member`): sem valor a chave
+ * é omitida, nunca `null` — `null` viola o schema (`type: string`) e o
+ * `memberSchema` do front (`z.string().optional()`) rejeitaria o login/revalidação
+ * de sessão de quem não tem foto nem bio.
  */
 function mapMemberToSessionBody(row: MemberRow): SessionBody['member'] {
   return {
@@ -131,12 +137,12 @@ function mapMemberToSessionBody(row: MemberRow): SessionBody['member'] {
     role: row.role,
     city: row.city,
     state: row.state,
-    avatarUrl: row.avatar_url ?? null,
+    avatarUrl: row.avatar_url ?? undefined,
     lat: row.lat ?? 0,
     lng: row.lng ?? 0,
     mapPrecision: row.map_precision,
     engagementPoints: row.engagement_points,
-    bio: row.bio ?? null,
+    bio: row.bio ?? undefined,
     joinedAt: row.joined_at.toISOString(),
     onboardingCompleted: row.onboarding_completed,
   }

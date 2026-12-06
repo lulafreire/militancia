@@ -311,12 +311,49 @@ describe('rotas de membros', () => {
         params: { memberId: 'm1' },
       })
       const res = await getMemberHandler(ctx)
-      const body = (await res.json()) as { id: string; email: string | undefined }
+      const body = (await res.json()) as {
+        id: string
+        email: string | undefined
+        avatarUrl?: string
+        bio?: string
+        contact?: string
+      }
 
       expect(res.status).toBe(200)
       expect(body.id).toBe('m1')
       // Perfil público não deve expor email
       expect(body.email).toBeUndefined()
+      // Opcionais vazios são OMITIDOS (nunca `null`): o `memberProfileSchema`
+      // do front (`z.string().optional()`) rejeitaria `null`.
+      expect(body.avatarUrl).toBeUndefined()
+      expect(body.bio).toBeUndefined()
+      expect(body.contact).toBeUndefined()
+    })
+
+    it('inclui avatarUrl, bio e contact quando existem', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        memberRow({
+          avatar_url: 'https://exemplo.com/foto.png',
+          bio: 'Bio da Ana.',
+          contact: '@ana',
+        }),
+      ])
+
+      const ctx = makeContext({
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { memberId: 'm1' },
+      })
+      const res = await getMemberHandler(ctx)
+      const body = (await res.json()) as {
+        avatarUrl?: string
+        bio?: string
+        contact?: string
+      }
+
+      expect(res.status).toBe(200)
+      expect(body.avatarUrl).toBe('https://exemplo.com/foto.png')
+      expect(body.bio).toBe('Bio da Ana.')
+      expect(body.contact).toBe('@ana')
     })
 
     it('retorna 404 quando não encontrado', async () => {

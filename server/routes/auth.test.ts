@@ -51,12 +51,12 @@ interface LoginSuccessBody {
     role: string
     city: string
     state: string
-    avatarUrl: string | null
+    avatarUrl?: string
     lat: number
     lng: number
     mapPrecision: string
     engagementPoints: number
-    bio: string | null
+    bio?: string
     joinedAt: string
     onboardingCompleted: boolean
   }
@@ -132,6 +132,10 @@ describe('rotas de auth', () => {
       expect(res.status).toBe(200)
       expect(body.token).toBeDefined()
       expect(body.member.id).toBe('m1')
+      // Opcionais vazios são OMITIDOS (nunca `null`): o `memberSchema` do front
+      // (`z.string().optional()`) rejeitaria a sessão de quem não tem foto/bio.
+      expect(body.member.avatarUrl).toBeUndefined()
+      expect(body.member.bio).toBeUndefined()
       expect(res.headers.get('set-cookie')).toContain('HttpOnly')
       expect(res.headers.get('set-cookie')).toContain('Secure')
       expect(res.headers.get('set-cookie')).toContain('SameSite=Lax')
@@ -262,6 +266,31 @@ describe('rotas de auth', () => {
       expect(res.status).toBe(200)
       expect(body.member.id).toBe('m1')
       expect(body.member.email).toBe('ana@exemplo.com')
+      // Sem foto/bio a chave some do JSON — `null` quebraria o parse do front.
+      expect(body.member.avatarUrl).toBeUndefined()
+      expect(body.member.bio).toBeUndefined()
+    })
+
+    it('inclui avatarUrl e bio quando existem', async () => {
+      const token = createAccessToken('m1')
+      vi.mocked(query).mockResolvedValueOnce([
+        memberRow({
+          avatar_url: 'https://exemplo.com/foto.png',
+          bio: 'Bio da Ana.',
+        }),
+      ])
+
+      const ctx = makeContext({
+        method: 'GET',
+        url: 'http://localhost/api/auth/me',
+        headers: { authorization: `Bearer ${token}` },
+      })
+      const res = await getCurrentMemberHandler(ctx)
+      const body = (await res.json()) as LoginSuccessBody
+
+      expect(res.status).toBe(200)
+      expect(body.member.avatarUrl).toBe('https://exemplo.com/foto.png')
+      expect(body.member.bio).toBe('Bio da Ana.')
     })
 
     it('retorna 401 quando não há token de acesso', async () => {

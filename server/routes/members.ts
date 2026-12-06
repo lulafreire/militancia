@@ -87,6 +87,10 @@ function decodedBase64Bytes(dataUrl: string): number {
 /**
  * Mapeia uma linha `members` para `MemberProfile` (projeção pública,
  * sem e-mail, onboarding ou coordenadas exatas).
+ *
+ * `avatarUrl`, `bio` e `contact` são **opcionais** no contrato: sem valor a chave
+ * é omitida, nunca `null` — o `memberProfileSchema` do front
+ * (`z.string().optional()`) rejeitaria `null`.
  */
 function mapToProfile(row: MemberRow): {
   id: string
@@ -96,10 +100,10 @@ function mapToProfile(row: MemberRow): {
   state: string
   mapPrecision: string
   engagementPoints: number
-  avatarUrl: string | null
-  bio: string | null
+  avatarUrl?: string
+  bio?: string
   joinedAt: string
-  contact: string | null
+  contact?: string
 } {
   return {
     id: row.id,
@@ -109,10 +113,10 @@ function mapToProfile(row: MemberRow): {
     state: row.state,
     mapPrecision: row.map_precision as Member['mapPrecision'],
     engagementPoints: row.engagement_points,
-    avatarUrl: row.avatar_url ?? null,
-    bio: row.bio ?? null,
+    avatarUrl: row.avatar_url ?? undefined,
+    bio: row.bio ?? undefined,
     joinedAt: row.joined_at.toISOString(),
-    contact: row.contact ?? null,
+    contact: row.contact ?? undefined,
   }
 }
 
