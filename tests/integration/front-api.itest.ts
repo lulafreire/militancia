@@ -391,7 +391,8 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
     })
 
     // Duas confirmações correndo ao mesmo tempo: o lock da linha do evento
-    // serializa — exatamente um vence, o outro leva 409 (sem overbooking).
+    // serializa. O vencedor ocupa a única vaga; o perdedor leva 409 (público)
+    // ou entra na fila de espera (membro, C2.3) — nunca há overbooking.
     const [membro, publico] = await Promise.allSettled([
       confirmEventRsvp(evento.id, memberId),
       createPublicRsvp(evento.publicToken, {
@@ -401,13 +402,16 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
       }),
     ])
 
-    const confirmados = [membro, publico].filter((r) => r.status === 'fulfilled')
-    const rejeitados = [membro, publico].filter((r) => r.status === 'rejected')
-    expect(confirmados).toHaveLength(1)
-    expect(rejeitados).toHaveLength(1)
-    expect(
-      rejeitados.some((r) => isHttpError(r.reason) && r.reason.response?.status === 409),
-    ).toBe(true)
+    expect(membro.status).toBe('fulfilled') // o membro nunca mais leva 409: ou confirma, ou entra na fila
+    if (membro.status !== 'fulfilled') throw new Error('RSVP do membro deveria ter resolvido')
+    const publicoOk = publico.status === 'fulfilled'
+    if (publicoOk) {
+      // O público levou a vaga: o membro foi para a fila.
+      expect(membro.value.hasWaitlist).toBe(true)
+    } else {
+      expect(isHttpError(publico.reason) && publico.reason.response?.status === 409).toBe(true)
+      expect(membro.value.hasRsvp).toBe(true)
+    }
 
     // Estado final no banco: 1 ocupação (RSVP confirmado ou RSVP público), nunca 2.
     const ocupacao = await query<{ n: number }>(
