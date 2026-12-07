@@ -4,6 +4,7 @@ import type { RouteContext } from '../lib/types.js'
 import { getPool, query, withTransaction } from '../lib/db.js'
 import { generateToken } from '../lib/auth.js'
 import { clientIp } from '../lib/audit.js'
+import { rsvpConfirmationEmail, sendEmail } from '../lib/email.js'
 import { EVENT_LIST_COLUMNS, loadEventRsvpCounts, toEvent } from './events.js'
 import type { EventListRow } from './events.js'
 
@@ -77,6 +78,9 @@ interface PublicRsvpRow {
 /** Evento na projeção mínima travada dentro da transação do RSVP público. */
 interface LockedEventRow {
   id: string
+  title: string
+  starts_at: Date
+  timezone: string
   capacity: number
   base_rsvp_count: number
   status: string
@@ -204,11 +208,11 @@ export async function createPublicRsvpHandler(context: RouteContext): Promise<Re
   const now = new Date().toISOString()
   const id = generateToken()
 
-  let rsvp: PublicRsvpRow
+  let confirmado: { rsvp: PublicRsvpRow; evento: { title: string; starts_at: Date; timezone: string } } | undefined
   try {
-    rsvp = await withTransaction(pool, async (client) => {
+    confirmado = await withTransaction(pool, async (client) => {
       const eventResult = await client.query<LockedEventRow>(
-        `SELECT id, capacity, base_rsvp_count, status
+        `SELECT id, title, starts_at, timezone, capacity, base_rsvp_count, status
            FROM events
           WHERE public_token = $1
           FOR UPDATE`,
@@ -267,7 +271,10 @@ export async function createPublicRsvpHandler(context: RouteContext): Promise<Re
           PUBLIC_RSVP_CONSENT_VERSION,
         ],
       )
-      return inserted.rows[0]
+      return {
+        rsvp: inserted.rows[0],
+        evento: { title: event.title, starts_at: event.starts_at, timezone: event.timezone },
+      }
     })
   } catch (error) {
     if (error instanceof PublicRsvpError) {
@@ -276,9 +283,24 @@ export async function createPublicRsvpHandler(context: RouteContext): Promise<Re
     throw error
   }
 
-  if (!rsvp) {
+  if (!confirmado) {
     return json({ message: 'Evento não encontrado.', code: 'event_not_found' }, 404)
   }
+
+  const rsvp = confirmado.rsvp
+
+  // C2.2: confirmação por e-mail — depois do commit e sem quebrar a resposta
+  // (a lib de e-mail nunca lança; sem RESEND_API_KEY é no-op com aviso).
+  await sendEmail(
+    rsvpConfirmationEmail({
+      to: rsvp.email,
+      recipientName: rsvp.name,
+      eventTitle: confirmado.evento.title,
+      startsAt: confirmado.evento.starts_at,
+      timezone: confirmado.evento.timezone,
+      eventId: rsvp.event_id,
+    }),
+  )
 
   return json(
     {

@@ -8,6 +8,7 @@ import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
 import { requireOrganizer } from '../lib/authorization.js'
 import { auditInputFrom, recordAudit } from '../lib/audit.js'
 import { recordEngagementEvent } from '../lib/engagement.js'
+import { rsvpConfirmationEmail, sendEmail } from '../lib/email.js'
 
 /** Tamanho de página padrão da lista de eventos (o mesmo do front). */
 const EVENTS_DEFAULT_PAGE_SIZE = 12
@@ -676,6 +677,28 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
   }
   if (resultado.lotado) {
     return conflict('Vagas esgotadas.', 'event_full')
+  }
+
+  // C2.2: confirmação por e-mail — depois do commit (nunca dentro do lock) e
+  // sem quebrar a resposta (a lib de e-mail nunca lança; sem chave, é no-op).
+  const destinataria = await query<{ email: string; name: string }>(
+    `SELECT email, name
+       FROM members
+      WHERE id = $1
+        AND deleted_at IS NULL`,
+    [memberId],
+  )
+  if (destinataria[0]) {
+    await sendEmail(
+      rsvpConfirmationEmail({
+        to: destinataria[0].email,
+        recipientName: destinataria[0].name,
+        eventTitle: event.title,
+        startsAt: event.starts_at,
+        timezone: null,
+        eventId,
+      }),
+    )
   }
 
   return eventUpdatedResponse(eventId, memberId)

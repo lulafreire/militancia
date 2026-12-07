@@ -13,6 +13,7 @@ import {
 } from './events.js'
 import { createAccessToken } from '../lib/auth.js'
 import { query } from '../lib/db.js'
+import { sendEmail } from '../lib/email.js'
 import type { RouteContext } from '../lib/types.js'
 
 const { clientQuery } = vi.hoisted(() => ({ clientQuery: vi.fn() }))
@@ -48,6 +49,17 @@ vi.mock('../lib/db.js', () => ({
     async (_pool: unknown, callback: (client: unknown) => Promise<unknown>) =>
       callback({ query: clientQuery, release: vi.fn() }),
   ),
+}))
+
+// O envio de e-mail é externo (rede) — sempre dublê nos testes de rota; o
+// builder continua real para o shape do `EmailMessage` seguir sendo validado.
+vi.mock('../lib/email.js', () => ({
+  sendEmail: vi.fn(),
+  rsvpConfirmationEmail: (input: { to: string; eventTitle: string }) => ({
+    to: input.to,
+    subject: input.eventTitle,
+    html: '',
+  }),
 }))
 
 function makeContext(overrides: {
@@ -406,6 +418,9 @@ describe('rotas de eventos', () => {
         .mockResolvedValueOnce({ rows: [] }) // INSERT rsvp
         .mockResolvedValueOnce({ rows: [] }) // INSERT engagement_events
         .mockResolvedValueOnce({ rows: [] }) // UPDATE engagement_points
+      vi.mocked(query).mockResolvedValueOnce([
+        { email: 'ana@exemplo.com', name: 'Ana Silva' },
+      ]) // destinatária do e-mail de confirmação
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
@@ -429,6 +444,12 @@ describe('rotas de eventos', () => {
       expect(sqls[0]).toContain('FOR UPDATE')
       expect(sqls[1]).toContain("status = 'confirmed'")
       expect(sqls[2]).toContain('INSERT INTO rsvps')
+
+      // C2.2: a confirmação nova dispara o e-mail para a titular.
+      expect(vi.mocked(sendEmail)).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(sendEmail)).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'ana@exemplo.com', subject: expect.stringContaining('Evento') }),
+      )
     })
 
     it('retorna 409 quando vagas esgotadas (verificação dentro do lock)', async () => {
