@@ -2,6 +2,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { createPublicRsvpHandler, getPublicEventHandler, resetPublicRsvpRateLimit } from './public.js'
 import { query } from '../lib/db.js'
+import { sendEmail } from '../lib/email.js'
 import type { RouteContext } from '../lib/types.js'
 
 const { clientQuery } = vi.hoisted(() => ({ clientQuery: vi.fn() }))
@@ -37,6 +38,16 @@ vi.mock('../lib/db.js', () => ({
     async (_pool: unknown, callback: (client: unknown) => Promise<unknown>) =>
       callback({ query: clientQuery, release: vi.fn() }),
   ),
+}))
+
+// O envio de e-mail é externo (rede) — sempre dublê nos testes de rota.
+vi.mock('../lib/email.js', () => ({
+  sendEmail: vi.fn(),
+  rsvpConfirmationEmail: (input: { to: string; eventTitle: string }) => ({
+    to: input.to,
+    subject: input.eventTitle,
+    html: '',
+  }),
 }))
 
 function makeContext(overrides: {
@@ -100,6 +111,9 @@ function eventRow(overrides: Record<string, unknown> = {}): Record<string, unkno
 function lockedEventRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: 'e1',
+    title: 'Assembleia Pública',
+    starts_at: new Date('2026-12-20T18:00:00Z'),
+    timezone: 'America/Sao_Paulo',
     capacity: 30,
     base_rsvp_count: 10,
     status: 'scheduled',
@@ -211,6 +225,12 @@ describe('rotas públicas de evento', () => {
       // O consentimento é gravado com a versão vigente do termo.
       const insertParams = clientQuery.mock.calls[3][1] as unknown[]
       expect(insertParams).toContain('2026-11-01')
+
+      // C2.2: o visitante recebe o e-mail de confirmação (depois do commit).
+      expect(vi.mocked(sendEmail)).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(sendEmail)).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'visitante@example.org' }),
+      )
     })
 
     it('grava o telefone quando informado', async () => {

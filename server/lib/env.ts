@@ -33,6 +33,8 @@ const EnvSchema = z.object({
    * Nominatim; pode apontar para um mirror/self-hosted compatível (mesma API).
    */
   GEOCODE_PROVIDER_URL: z.string().url().optional(),
+  /** URL pública do app (links em e-mails transacionais). Opcional. */
+  APP_PUBLIC_URL: z.string().url().optional(),
 })
 
 export type ApiEnv = z.infer<typeof EnvSchema>
