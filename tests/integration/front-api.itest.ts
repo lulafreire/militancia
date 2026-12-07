@@ -374,6 +374,49 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
     expect(deNovo.status).toBe(204) // idempotente
   })
 
+  it('capacidade atômica: RSVP de membro e público em paralelo — só um ocupa a vaga (C2.1)', async () => {
+    const evento = await createEvent({
+      title: `Vaga única da Integração ${stamp}`,
+      description: 'Evento de capacidade 1 para provar a atomicidade do RSVP.',
+      address: 'Rua da Vaga Única, 1',
+      city: 'São Paulo',
+      state: 'SP',
+      lat: -23.5505,
+      lng: -46.6333,
+      startsAt: new Date(Date.now() + 8 * 86_400_000).toISOString(),
+      capacity: 1,
+      category: 'assembleia',
+      timezone: 'America/Sao_Paulo',
+    })
+
+    // Duas confirmações correndo ao mesmo tempo: o lock da linha do evento
+    // serializa — exatamente um vence, o outro leva 409 (sem overbooking).
+    const [membro, publico] = await Promise.allSettled([
+      confirmEventRsvp(evento.id, memberId),
+      createPublicRsvp(evento.publicToken, {
+        name: 'Corredor da Integração',
+        email: `it-c21-${stamp}@example.org`,
+        consent: true,
+      }),
+    ])
+
+    const confirmados = [membro, publico].filter((r) => r.status === 'fulfilled')
+    const rejeitados = [membro, publico].filter((r) => r.status === 'rejected')
+    expect(confirmados).toHaveLength(1)
+    expect(rejeitados).toHaveLength(1)
+    expect(
+      rejeitados.some((r) => isHttpError(r.reason) && r.reason.response?.status === 409),
+    ).toBe(true)
+
+    // Estado final no banco: 1 ocupação (RSVP confirmado ou RSVP público), nunca 2.
+    const ocupacao = await query<{ n: number }>(
+      `SELECT ((SELECT COUNT(*) FROM rsvps WHERE event_id = $1 AND status = 'confirmed')
+            + (SELECT COUNT(*) FROM public_rsvps WHERE event_id = $1))::int AS n`,
+      [evento.id],
+    )
+    expect(ocupacao[0]?.n).toBe(1)
+  })
+
   it('geocode: proxy exige token e valida a consulta (C6)', async () => {
     // Sem token: 401 (o browser nunca fala com o provedor direto).
     const semToken = await fetch(`${API}/geocode/search?q=praca%20da%20se`)
