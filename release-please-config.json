@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "include-component-in-tag": false,
+      "changelog-sections": [
+        { "type": "feat", "section": "Adicionado" },
+        { "type": "fix", "section": "Corrigido" },
+        { "type": "perf", "section": "Desempenho" },
+        { "type": "revert", "section": "Revertido" },
+        { "type": "docs", "section": "Documentação", "hidden": false },
+        { "type": "refactor", "section": "Refatorado", "hidden": false },
+        { "type": "test", "section": "Testes", "hidden": false },
+        { "type": "build", "section": "Build", "hidden": false },
+        { "type": "chore", "section": "Diversos", "hidden": false },
+        { "type": "style", "section": "Estilo", "hidden": false },
+        { "type": "ci", "section": "CI", "hidden": false }
+      ]
+    }
+  }
+}
