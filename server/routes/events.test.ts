@@ -396,13 +396,16 @@ describe('rotas de eventos', () => {
   })
 
   describe('POST /events/:eventId/rsvps', () => {
-    it('confirma presença e retorna o Event atualizado', async () => {
+    it('confirma presença e retorna o Event atualizado (capacidade atômica, C2.1)', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([]) // findRsvp (não existe)
-      vi.mocked(query).mockResolvedValueOnce([{ count: '0' }]) // confirmedRsvpCount
-      vi.mocked(query).mockResolvedValueOnce([]) // INSERT rsvp
-      vi.mocked(query).mockResolvedValueOnce([]) // INSERT engagement_events
-      vi.mocked(query).mockResolvedValueOnce([]) // UPDATE engagement_points
+      // Dentro da transação: SELECT FOR UPDATE + contagem + INSERTs.
+      clientQuery
+        .mockResolvedValueOnce({ rows: [{ capacity: 10, base_rsvp_count: 0 }] }) // lock do evento
+        .mockResolvedValueOnce({ rows: [{ count: '0' }] }) // confirmações
+        .mockResolvedValueOnce({ rows: [] }) // INSERT rsvp
+        .mockResolvedValueOnce({ rows: [] }) // INSERT engagement_events
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE engagement_points
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
@@ -420,12 +423,20 @@ describe('rotas de eventos', () => {
       expect(res.status).toBe(200)
       expect(body.id).toBe('e1')
       expect(body.hasRsvp).toBe(true)
+
+      // Atomicidade: lock de linha + contagem + inserção na MESMA transação.
+      const sqls = clientQuery.mock.calls.map(([sql]) => sql as string)
+      expect(sqls[0]).toContain('FOR UPDATE')
+      expect(sqls[1]).toContain("status = 'confirmed'")
+      expect(sqls[2]).toContain('INSERT INTO rsvps')
     })
 
-    it('retorna 409 quando vagas esgotadas', async () => {
+    it('retorna 409 quando vagas esgotadas (verificação dentro do lock)', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([]) // findRsvp
-      vi.mocked(query).mockResolvedValueOnce([{ count: '10' }]) // confirmedRsvpCount (capacity = 10)
+      clientQuery
+        .mockResolvedValueOnce({ rows: [{ capacity: 10, base_rsvp_count: 0 }] }) // lock do evento
+        .mockResolvedValueOnce({ rows: [{ count: '10' }] }) // confirmações (lotado)
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
@@ -436,6 +447,10 @@ describe('rotas de eventos', () => {
 
       expect(res.status).toBe(409)
       expect(body.code).toBe('event_full')
+      // Nada foi inserido: só lock + contagem.
+      const sqls = clientQuery.mock.calls.map(([sql]) => sql as string)
+      expect(sqls).toHaveLength(2)
+      expect(sqls.some((sql) => sql.includes('INSERT INTO'))).toBe(false)
     })
 
     it('é idempotente: confirmação duplicada retorna o Event (sem duplicar pontos)', async () => {

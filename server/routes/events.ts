@@ -274,20 +274,6 @@ function isCheckInOpen(event: EventRow, now: Date): boolean {
 }
 
 /**
- * Conta inscrições confirmadas para um evento (membros + base já existente).
- */
-async function confirmedRsvpCount(eventId: string): Promise<number> {
-  const rows = await query<{ count: string }>(
-    `SELECT COUNT(*)::text AS count
-       FROM rsvps
-      WHERE event_id = $1
-        AND status = 'confirmed'`,
-    [eventId],
-  )
-  return Number(rows[0]?.count ?? 0)
-}
-
-/**
  * Busca um evento pelo ID, garantindo que exista e não esteja cancelado.
  */
 async function findActiveEvent(eventId: string): Promise<EventRow | null> {
@@ -630,29 +616,67 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
     return eventUpdatedResponse(eventId, memberId)
   }
 
-  // Verifica capacidade de forma atômica: conta confirmações + base já existente.
-  const confirmedCount = await confirmedRsvpCount(eventId)
-  if (confirmedCount + event.base_rsvp_count >= event.capacity) {
-    return conflict('Vagas esgotadas.', 'event_full')
-  }
+  const pool = getPool()
+  if (!pool) return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
 
   const now = new Date().toISOString()
-  await query(
-    `INSERT INTO rsvps (id, event_id, member_id, status, created_at, updated_at)
-     VALUES ($1, $2, $3, 'confirmed', $4, $4)
-     ON CONFLICT (event_id, member_id) DO UPDATE
-       SET status = 'confirmed',
-           cancelled_at = NULL,
-           updated_at = $4
-     WHERE rsvps.event_id = $1 AND rsvps.member_id = $2`,
-    [generateToken(), eventId, memberId, now],
-  )
 
-  // Registra +5 pontos de engajamento.
-  await recordEngagementEvent(
-    { memberId, type: 'rsvp', referenceId: eventId, occurredAt: now },
-    { query },
-  )
+  // C2.1 — Capacidade atômica (o mesmo padrão do fluxo público, B7.5): a
+  // checagem de capacidade e a confirmação acontecem na MESMA transação, após
+  // `SELECT ... FOR UPDATE` na linha do evento. Confirmações concorrentes são
+  // serializadas pelo lock da linha — o overbooking fica impossível.
+  const resultado = await withTransaction(pool, async (client) => {
+    // Revalidação autoritativa dentro do lock: o evento pode ter sido
+    // cancelado entre a checagem inicial e aqui.
+    const eventos = await client.query<{
+      capacity: number
+      base_rsvp_count: number
+    }>(
+      `SELECT capacity, base_rsvp_count
+         FROM events
+        WHERE id = $1
+          AND status = 'scheduled'
+        FOR UPDATE`,
+      [eventId],
+    )
+    if (eventos.rows.length === 0) return null
+
+    const contagem = await client.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+         FROM rsvps
+        WHERE event_id = $1
+          AND status = 'confirmed'`,
+      [eventId],
+    )
+    if (Number(contagem.rows[0]?.count ?? 0) + eventos.rows[0].base_rsvp_count >= eventos.rows[0].capacity) {
+      return { lotado: true }
+    }
+
+    await client.query(
+      `INSERT INTO rsvps (id, event_id, member_id, status, created_at, updated_at)
+       VALUES ($1, $2, $3, 'confirmed', $4, $4)
+       ON CONFLICT (event_id, member_id) DO UPDATE
+         SET status = 'confirmed',
+             cancelled_at = NULL,
+             updated_at = $4
+       WHERE rsvps.event_id = $1 AND rsvps.member_id = $2`,
+      [generateToken(), eventId, memberId, now],
+    )
+
+    // Registra +5 pontos de engajamento (mesma transação — total materializado).
+    await recordEngagementEvent(
+      { memberId, type: 'rsvp', referenceId: eventId, occurredAt: now },
+      client,
+    )
+    return { lotado: false }
+  })
+
+  if (resultado === null) {
+    return notFound('Evento não encontrado.', 'event_not_found')
+  }
+  if (resultado.lotado) {
+    return conflict('Vagas esgotadas.', 'event_full')
+  }
 
   return eventUpdatedResponse(eventId, memberId)
 }
