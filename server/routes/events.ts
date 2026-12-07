@@ -710,10 +710,15 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
     if (eventos.rows.length === 0) return null
 
     const contagem = await client.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-         FROM rsvps
-        WHERE event_id = $1
-          AND status = 'confirmed'`,
+      `SELECT (
+                SELECT COUNT(*) FROM rsvps
+                 WHERE event_id = $1
+                   AND status = 'confirmed'
+              ) + (
+                SELECT COUNT(*) FROM public_rsvps
+                 WHERE event_id = $1
+                   AND deleted_at IS NULL
+              ) AS count`,
       [eventId],
     )
     if (Number(contagem.rows[0]?.count ?? 0) + eventos.rows[0].base_rsvp_count >= eventos.rows[0].capacity) {
