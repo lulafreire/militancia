@@ -777,7 +777,7 @@ No Windows, também é possível usar o Edge instalado com
 
 ### P2-06 — Geocodificação em produção
 
-- **Status:** 🟡 Parcialmente implementado
+- **Status:** ✅ Completo (sprint C6, 06/12/2026)
 - **Implementado:**
   - Busca explícita no endpoint same-origin `GET /geocode/search`; Nominatim direto saiu da CSP.
   - Cache em memória, throttle e cancelamento de requisições anteriores com `AbortSignal`.
@@ -790,7 +790,7 @@ No Windows, também é possível usar o Edge instalado com
 - **Critérios de aceite:**
   - [x] Busca cancela requisições antigas.
   - [x] Cache reduz chamadas repetidas.
-  - [ ] Uso do Nominatim segue a política do serviço ou há proxy em produção.
+  - [x] Uso do Nominatim segue a política do serviço ou há proxy em produção (proxy autenticado em produção: cache compartilhado, rate limit, `User-Agent` e pacing de 1 req/s).
 
 ---
 
@@ -1094,7 +1094,6 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 | C2 | Capacidade atômica no RSVP, fila de espera e confirmação por e-mail | evita overbooking |
 | C4 | Logs estruturados, dashboards e pipeline de publicação contínua do pacote | o release ainda é manual |
 | C5 | Testes de integração do front contra a API real (`useMocks=false`) e E2E com injeção de falhas | fecha o gap de cobertura do backend |
-| C6 | Proxy de geocodificação com cache compartilhado e rate limit (P2-06) | política do Nominatim atendida |
 
 ### Trilha D — Governança e comunidade
 
@@ -1162,6 +1161,7 @@ renderiza em modo API. A subdivisão separa a *fundação* (o que destrava o tra
 
 | Data       | Alteração                                                                           |
 | ---------- | ----------------------------------------------------------------------------------- |
+| 06/12/2026 | **Sprint C6 entregue — proxy de geocodificação com cache compartilhado e rate limit (P2-06 fechado).** `GET /geocode/search` deixa de ser `501` — o browser **nunca** fala com o Nominatim (a CSP nem permite): a busca vai autenticada ao proxy, que aplica, em ordem: **cache compartilhado** (tabela `geocode_cache`, migration `003`, comum a todas as instâncias serverless, TTL de 7 dias, higiene de expirados a cada gravação), **rate limit por membro** (janela deslizante de 30 req/min → `429 rate_limited`) e a **política do Nominatim** (`User-Agent` identificável `MilitanciaConectada/1.0 (+…; contato@…;)`, chamadas serializadas com no máximo 1 req/s por instância, `accept-language=pt-BR`, timeout de 8 s, falha → `503 geocoding_unavailable`). Provedor configurável por `GEOCODE_PROVIDER_URL` (padrão Nominatim; aceita mirror self-hosted com a mesma API). Resultados mapeados ao contrato (`{label, lat, lng}`), itens inválidos filtrados. Front e mocks intocados — o contrato já era cumprido pelo `geocoding.service.ts`. **Com a C6, o roadmap de operações do contrato está completo: não há mais nenhuma rota em `501`** (o teste de rotas pendentes agora afirma a ausência). Suíte viva: **12/12**. Tests: `server/routes/geocode.test.ts` (7), `npm test` **1181/1181**. |
 | 06/12/2026 | **Sprint C3 entregue — Web Push real: assinaturas persistidas + envio assinado no servidor.** `POST /push/subscriptions` e `DELETE /push/subscriptions` saem do `501` (C3.1): a assinatura do navegador (`endpoint` + chaves `p256dh`/`auth`) é gravada com **upsert por `endpoint`** (UNIQUE — um navegador é uma assinatura) e a remoção é idempotente com guard de dono (LGPD: `ON DELETE CASCADE` com a conta). O **envio** fica em `server/lib/push.ts` com `web-push@4` (C3.2): par VAPID do ambiente (`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` — opcionais: sem o par o envio fica desligado com aviso e dev/CI/suíte seguem verdes), **opt-in** por `notification_preferences.push_enabled` (JOIN — sem linha, sem push), timeout de 5 s por entrega e higiene de assinaturas mortas (`404`/`410` do push service → remoção da fila). Primeiro gatilho real: **comentário na sua publicação** (`POST /posts/:postId/comments` notifica o autor; auto-comentário e autor excluído não notificam; falha de push nunca quebra a resposta). O front já estava pronto (`push.service.ts` assina o `PushManager` com `VITE_VAPID_PUBLIC_KEY`; o SW mostra `{title, body, url, tag}` e abre a rota no toque). Pendência do titular para ativar a entrega em produção: configurar as chaves VAPID no Vercel (`VITE_VAPID_PUBLIC_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Suíte viva: **11/11**. Tests: `server/lib/push.test.ts` (6), `server/routes/push.test.ts` (10), `server/routes/posts.test.ts` (+1), `npm test` **1174/1174**. |
 | 06/12/2026 | **Sprint C1 entregue — upload real de mídia com persistência.** `POST /media` deixa de ser `501`: recebe a imagem como data URL base64 (formato do contrato, o mesmo que o front já comprime em WebP ≤ 5 MB), valida (`415` contentType não-imagem, `413` acima de 5 MB decodificados, `400` base64 inválido), grava os **bytes** na tabela `media` (migration `002_media_bytes.sql`, coluna `data bytea`) e devolve `{url}` pública. Nova operação no contrato: **`GET /media/{mediaId}`** (serviço de arquivo, pública e sem auth — o `<img>` carrega a URL sem cabeçalho; id aleatório não enumerável, `Cache-Control: public, immutable` + `X-Content-Type-Options: nosniff`). O avatar (`POST /members/me/avatar`) passa a gravar no storage e guardar a **URL** em `members.avatar_url` — as respostas de perfil deixam de carregar o base64 inteiro; o avatar anterior que veio do storage é removido na troca (data URLs antigas continuam válidas). Storage escolhido: **Postgres** (decisão do titular) — zero configuração nova e a suíte de integração segue rodando só com `DATABASE_URL`; a abstração `media.url` permite migrar para Vercel Blob depois sem tocar no front. Suíte viva: **10/10** (novo teste: upload → `GET` público devolve os bytes → a URL funciona como foto de publicação). Tests: `server/routes/media.test.ts` (11), `server/routes/members.test.ts` (48), contrato com 51 operações. |
 | 06/12/2026 | **Fix de paridade (4º gap achado pela suíte viva): `GET /auth/me` devolvia `Session`

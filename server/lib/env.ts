@@ -28,6 +28,11 @@ const EnvSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().min(1).optional(),
   /** Contato enviado ao push service (política: `mailto:` ou URL). */
   VAPID_SUBJECT: z.string().min(3).optional(),
+  /**
+   * Endpoint do provedor de geocodificação do proxy (C6/P2-06). O padrão é o
+   * Nominatim; pode apontar para um mirror/self-hosted compatível (mesma API).
+   */
+  GEOCODE_PROVIDER_URL: z.string().url().optional(),
 })
 
 export type ApiEnv = z.infer<typeof EnvSchema>

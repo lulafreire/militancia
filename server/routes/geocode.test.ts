@@ -1,0 +1,149 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetGeocodeRateLimit, searchGeocodeHandler } from './geocode.js'
+import { createAccessToken } from '../lib/auth.js'
+import { query } from '../lib/db.js'
+import type { RouteContext } from '../lib/types.js'
+
+const SESSION_SECRET = 'teste-de-sessao-com-mais-de-32-caracteres'
+
+const ENV = {
+  NODE_ENV: 'test' as const,
+  LOG_LEVEL: 'error' as const,
+  DATABASE_URL: 'postgresql://u:p@host/db?sslmode=verify-full',
+  RESEND_API_KEY: 're_test_1234567890abcdef',
+  EMAIL_FROM: 'contato@lulafreire.com.br',
+  SESSION_SECRET,
+  GEOCODE_PROVIDER_URL: 'https://nominatim.exemplo/search',
+}
+
+vi.mock('../lib/env.js', () => ({
+  parseEnv: vi.fn(() => ({ ok: true, env: ENV })),
+  getEnv: vi.fn(() => ENV),
+}))
+
+vi.mock('../lib/db.js', () => ({
+  query: vi.fn(),
+  getPool: vi.fn(() => ({ connect: vi.fn() })),
+  withTransaction: vi.fn(),
+}))
+
+const RESULTADOS = [
+  { label: 'Praça da Sé, São Paulo - SP', lat: -23.5505, lng: -46.6333 },
+  { label: 'Avenida Paulista, São Paulo - SP', lat: -23.5613, lng: -46.6559 },
+]
+
+function makeContext(overrides: { url?: string; headers?: Record<string, string> } = {}): RouteContext {
+  const url = new URL(overrides.url ?? 'http://localhost/api/geocode/search?q=praca%20da%20se&limit=5')
+  const headers = new Headers(overrides.headers ?? {})
+  const request = new Request(url.toString(), { method: 'GET', headers })
+  return { request, url, path: url.pathname.replace(/^\/api/, ''), params: {}, body: undefined }
+}
+
+const authorization = () => ({ authorization: `Bearer ${createAccessToken('m1')}` })
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  resetGeocodeRateLimit()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('GET /geocode/search (searchGeocode)', () => {
+  it('exige token de acesso (401)', async () => {
+    const response = await searchGeocodeHandler(makeContext())
+    expect(response.status).toBe(401)
+    await expect(response.json()).resolves.toMatchObject({ code: 'missing_access_token' })
+  })
+
+  it('rejeita consulta curta (400)', async () => {
+    const response = await searchGeocodeHandler(
+      makeContext({ url: 'http://localhost/api/geocode/search?q=ab', headers: authorization() }),
+    )
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ code: 'validation_error' })
+  })
+
+  it('rejeita limit fora de 1..10 (400)', async () => {
+    for (const limit of ['0', '11', '3.5', 'abc']) {
+      const response = await searchGeocodeHandler(
+        makeContext({
+          url: `http://localhost/api/geocode/search?q=praca&limit=${encodeURIComponent(limit)}`,
+          headers: authorization(),
+        }),
+      )
+      expect(response.status).toBe(400)
+    }
+  })
+
+  it('cache hit devolve os resultados sem chamar o provedor', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(query).mockResolvedValueOnce([{ results: RESULTADOS }])
+
+    const response = await searchGeocodeHandler(makeContext({ headers: authorization() }))
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual(RESULTADOS)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('cache miss chama o provedor (User-Agent, pt-BR, pacing) e grava o cache', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        { display_name: 'Praça da Sé, São Paulo - SP', lat: '-23.5505', lon: '-46.6333' },
+        { display_name: 'Inválido', lat: 'x', lon: '-46' },
+      ],
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(query).mockResolvedValue([]) // leitura do cache vazia + gravações
+
+    const response = await searchGeocodeHandler(
+      makeContext({ url: 'http://localhost/api/geocode/search?q=praca%20da%20se&limit=5', headers: authorization() }),
+    )
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual([RESULTADOS[0]]) // item inválido filtrado
+
+    const [urlChamada, init] = fetchMock.mock.calls[0]
+    expect(String(urlChamada)).toContain('https://nominatim.exemplo/search')
+    expect(String(urlChamada)).toContain('q=praca+da+se')
+    expect(String(urlChamada)).toContain('format=jsonv2')
+    expect(String(urlChamada)).toContain('accept-language=pt-BR')
+    expect((init as { headers: Record<string, string> }).headers['User-Agent']).toContain('MilitanciaConectada')
+
+    const sqls = vi.mocked(query).mock.calls.map(([sql]) => sql as string)
+    expect(sqls.some((sql) => sql.includes('INSERT INTO geocode_cache'))).toBe(true)
+    expect(sqls.some((sql) => sql.includes('DELETE FROM geocode_cache WHERE expires_at < now()'))).toBe(true)
+  })
+
+  it('falha do provedor responde 503 sem quebrar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValue(new Error('provedor fora do ar')),
+    )
+    vi.mocked(query).mockResolvedValue([]) // cache vazio
+
+    const response = await searchGeocodeHandler(makeContext({ headers: authorization() }))
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toMatchObject({ code: 'geocoding_unavailable' })
+  })
+
+  it('aplica rate limit por membro (429 na 31ª requisição da janela)', async () => {
+    vi.mocked(query).mockResolvedValue([{ results: RESULTADOS }]) // cache hit sempre
+
+    for (let i = 0; i < 30; i++) {
+      const response = await searchGeocodeHandler(makeContext({ headers: authorization() }))
+      expect(response.status).toBe(200)
+    }
+
+    const trigésimaPrimeira = await searchGeocodeHandler(makeContext({ headers: authorization() }))
+    expect(trigésimaPrimeira.status).toBe(429)
+    await expect(trigésimaPrimeira.json()).resolves.toMatchObject({ code: 'rate_limited' })
+  })
+})
