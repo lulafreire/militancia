@@ -183,6 +183,12 @@ export const ptBR = {
     publicRsvpConfirmation:
       '{{name}}, sua presença em "{{event}}" está registrada. Enviaremos os detalhes por e-mail.',
     full: 'Vagas esgotadas',
+    joinWaitlist: 'Entrar na fila de espera',
+    leaveWaitlist: 'Sair da fila',
+    waitlisted: 'Na fila de espera',
+    waitlistNotice:
+      'Você está na fila de espera ({{count}} na fila). Avisaremos por e-mail quando uma vaga abrir.',
+    waitlistCount: '{{count}} na fila de espera',
     spots: 'vagas',
     details: 'Detalhes do evento',
     publicLink: 'Link público de RSVP',

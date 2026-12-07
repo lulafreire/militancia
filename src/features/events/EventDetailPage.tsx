@@ -118,8 +118,13 @@ export function EventDetailPage() {
 
   const handleConfirmRsvp = () => {
     confirmRsvp.mutate(event.id, {
-      onSuccess: () => {
-        setFeedback({ message: t('events.confirmed'), severity: 'success' })
+      onSuccess: (atualizado) => {
+        setFeedback({
+          message: atualizado.hasWaitlist
+            ? t('events.waitlistNotice', { count: atualizado.waitlistCount })
+            : t('events.confirmed'),
+          severity: 'success',
+        })
       },
       onError: (error) => {
         setFeedback({
@@ -149,7 +154,8 @@ export function EventDetailPage() {
   }
 
   const handleToggleRsvp = () => {
-    if (event.hasRsvp) {
+    // Confirmado ou na fila: o toggle cancela/sai da fila (com confirmação).
+    if (event.hasRsvp || event.hasWaitlist) {
       setConfirmingCancellation(true)
       return
     }
@@ -252,6 +258,9 @@ export function EventDetailPage() {
             {event.hasRsvp ? (
               <Chip size="small" color="success" label={t('events.confirmed')} />
             ) : null}
+            {event.hasWaitlist ? (
+              <Chip size="small" color="warning" label={t('events.waitlisted')} />
+            ) : null}
             {event.checkedIn ? (
               <Chip size="small" color="info" label={t('events.checkedIn')} />
             ) : null}
@@ -333,23 +342,34 @@ export function EventDetailPage() {
               aria-valuetext={`${event.rsvpCount}/${event.capacity} (${filled}%)`}
               sx={{ borderRadius: 999, height: 8 }}
             />
+            {event.waitlistCount > 0 ? (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                {t('events.waitlistCount', { count: event.waitlistCount })}
+              </Typography>
+            ) : null}
           </Box>
 
           {isCancelled ? <Alert severity="warning">{t('events.cancelledEvent')}</Alert> : null}
-          {isFull && !event.hasRsvp ? <Alert severity="warning">{t('events.full')}</Alert> : null}
+          {isFull && !event.hasRsvp && !event.hasWaitlist ? (
+            <Alert severity="warning">{t('events.full')}</Alert>
+          ) : null}
+          {event.hasWaitlist ? (
+            <Alert severity="info">{t('events.waitlistNotice', { count: event.waitlistCount })}</Alert>
+          ) : null}
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             <Button
-              variant={event.hasRsvp ? 'outlined' : 'contained'}
+              variant={event.hasRsvp || event.hasWaitlist ? 'outlined' : 'contained'}
               onClick={handleToggleRsvp}
-              disabled={
-                confirmRsvp.isPending ||
-                cancelRsvp.isPending ||
-                isCancelled ||
-                (isFull && !event.hasRsvp)
-              }
+              disabled={confirmRsvp.isPending || cancelRsvp.isPending || isCancelled}
             >
-              {event.hasRsvp ? t('events.cancelRsvp') : t('events.confirm')}
+              {event.hasRsvp
+                ? t('events.cancelRsvp')
+                : event.hasWaitlist
+                  ? t('events.leaveWaitlist')
+                  : isFull
+                    ? t('events.joinWaitlist')
+                    : t('events.confirm')}
             </Button>
             {event.hasRsvp && !event.checkedIn ? (
               <Stack spacing={0.5}>

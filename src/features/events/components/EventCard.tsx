@@ -59,6 +59,9 @@ export function EventCard({ event }: { event: Event }) {
           </Typography>
         </Box>
         {event.hasRsvp ? <Chip size="small" color="success" label={t('events.confirmed')} /> : null}
+        {event.hasWaitlist ? (
+          <Chip size="small" color="warning" label={t('events.waitlisted')} />
+        ) : null}
         {event.status === 'cancelled' ? (
           <Chip size="small" color="error" label={t('events.status.cancelled')} />
         ) : null}
@@ -96,6 +99,11 @@ export function EventCard({ event }: { event: Event }) {
           aria-valuetext={`${event.rsvpCount}/${event.capacity} (${filled}%)`}
           sx={{ borderRadius: 999, height: 6 }}
         />
+        {event.waitlistCount > 0 ? (
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+            {t('events.waitlistCount', { count: event.waitlistCount })}
+          </Typography>
+        ) : null}
       </Box>
 
       <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>

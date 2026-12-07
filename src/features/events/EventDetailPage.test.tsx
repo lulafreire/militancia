@@ -117,6 +117,10 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
     updatedAt: offsetIso(-HOUR),
     capacity: 100,
     rsvpCount: 10,
+
+    waitlistCount: 0,
+
+    hasWaitlist: false,
     publicToken: 'pub-e1-token',
     checkedIn: false,
     hasRsvp: false,
@@ -399,13 +403,25 @@ describe('EventDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Fazer check-in' })).toBeDisabled()
   })
 
-  it('avisa quando as vagas estão esgotadas', async () => {
+  it('avisa quando as vagas estão esgotadas e oferece a fila de espera (C2.3)', async () => {
     service.fetchEvent.mockResolvedValue(buildEvent({ rsvpCount: 100 }))
 
     renderDetail()
 
     expect(await screen.findByText('Vagas esgotadas')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Confirmar presença' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Entrar na fila de espera' })).toBeEnabled()
+  })
+
+  it('mostra o estado de quem está na fila de espera (C2.3)', async () => {
+    service.fetchEvent.mockResolvedValue(
+      buildEvent({ rsvpCount: 100, hasWaitlist: true, waitlistCount: 4 }),
+    )
+
+    renderDetail()
+
+    expect(await screen.findByText('Na fila de espera')).toBeInTheDocument()
+    expect(screen.getByText(/4 na fila de espera/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sair da fila' })).toBeEnabled()
   })
 
   it('registra o check-in manual pelo código do evento', async () => {

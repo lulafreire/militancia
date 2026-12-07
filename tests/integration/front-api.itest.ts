@@ -39,6 +39,7 @@ import {
   updatePost,
 } from '@/features/feed/services/feed.service'
 import {
+  cancelEventRsvp,
   confirmEventRsvp,
   createEvent,
   createPublicRsvp,
@@ -415,6 +416,39 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
       [evento.id],
     )
     expect(ocupacao[0]?.n).toBe(1)
+  })
+
+  it('fila de espera: lotado entra na fila e sai sem promover (C2.3)', async () => {
+    const evento = await createEvent({
+      title: `Fila de espera da Integração ${stamp}`,
+      description: 'Capacidade 1 ocupada pelo RSVP público — o membro vai para a fila.',
+      address: 'Rua da Fila, 2',
+      city: 'São Paulo',
+      state: 'SP',
+      lat: -23.5505,
+      lng: -46.6333,
+      startsAt: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+      capacity: 1,
+      category: 'formacao',
+      timezone: 'America/Sao_Paulo',
+    })
+
+    // O público ocupa a única vaga.
+    await createPublicRsvp(evento.publicToken, {
+      name: 'Ocupante da Integração',
+      email: `it-c23-${stamp}@example.org`,
+      consent: true,
+    })
+
+    // Membro lotado → fila (resposta continua sendo o `Event`).
+    const naFila = await confirmEventRsvp(evento.id, memberId)
+    expect(naFila.hasWaitlist).toBe(true)
+    expect(naFila.waitlistCount).toBe(1)
+
+    // Sai da fila: sem promoção (o ocupante é público e não sai).
+    const fora = await cancelEventRsvp(evento.id, memberId)
+    expect(fora.hasWaitlist).toBe(false)
+    expect(fora.waitlistCount).toBe(0)
   })
 
   it('geocode: proxy exige token e valida a consulta (C6)', async () => {

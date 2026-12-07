@@ -759,12 +759,17 @@ export async function exportMyDataHandler(context: RouteContext): Promise<Respon
       ORDER BY starts_at ASC, id`,
     [memberId],
   )
-  const { rsvpCounts, viewerRsvps } = await loadViewerEventState(
+  const { rsvpCounts, waitlistCounts, viewerRsvps } = await loadViewerEventState(
     eventRows.map((row) => row.id),
     memberId,
   )
   const events = eventRows.map((row) =>
-    toEvent(row, rsvpCounts.get(row.id) ?? 0, viewerRsvps.get(row.id)),
+    toEvent(
+      row,
+      rsvpCounts.get(row.id) ?? 0,
+      viewerRsvps.get(row.id),
+      waitlistCounts.get(row.id) ?? 0,
+    ),
   )
 
   const rsvpRows = await query<RsvpExportRow>(

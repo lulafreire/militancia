@@ -772,6 +772,7 @@ describe('rotas de membros', () => {
       ]) // eventos organizados
       vi.mocked(query).mockResolvedValueOnce([]) // contagens de RSVP
       vi.mocked(query).mockResolvedValueOnce([]) // contagens de RSVP público
+      vi.mocked(query).mockResolvedValueOnce([]) // contagens da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([]) // RSVP do observador
       vi.mocked(query).mockResolvedValueOnce([
         {

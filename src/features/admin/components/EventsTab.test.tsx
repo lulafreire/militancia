@@ -54,6 +54,10 @@ function makeEvent(overrides: Partial<Event> = {}): Event {
     updatedAt: '2026-11-01T10:00:00.000Z',
     capacity: 100,
     rsvpCount: 10,
+
+    waitlistCount: 0,
+
+    hasWaitlist: false,
     publicToken: 'token-1',
     checkedIn: false,
     hasRsvp: false,
