@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto'
+
 import {
   methodNotAllowedResponse,
   noContent,
   notFoundResponse,
   toErrorResponse,
 } from './lib/http.js'
+import { validateAccessToken } from './lib/auth.js'
 import { logger as defaultLogger } from './lib/logger.js'
 import type { Logger } from './lib/logger.js'
 import { matchRoute } from './lib/router.js'
@@ -97,7 +100,21 @@ export function createApiHandler(
     const startedAt = Date.now()
     const url = new URL(request.url)
     const path = resolveApiPath(url)
-    const requestId = request.headers.get('x-vercel-id') ?? undefined
+    // C4.1 — correlação: na Vercel usa o id da plataforma; fora dela (dev/testes)
+    // gera um UUID. O mesmo id vai na resposta (`x-request-id`) e nos logs.
+    const requestId = request.headers.get('x-vercel-id') ?? randomUUID()
+    // C4.1 — contexto de quem chama, best-effort: sem `SESSION_SECRET` (ou com
+    // token inválido) o log segue sem `memberId` — nunca falha a requisição.
+    let memberId: string | undefined
+    try {
+      const authHeader = request.headers.get('authorization') ?? ''
+      if (authHeader.startsWith('Bearer ')) {
+        memberId = validateAccessToken(authHeader.slice(7)) ?? undefined
+      }
+    } catch {
+      memberId = undefined
+    }
+
     let response: Response
 
     try {
@@ -132,12 +149,17 @@ export function createApiHandler(
       response = toErrorResponse(error)
     }
 
+    // O mesmo id de correlação volta para o cliente — suporte encontra a linha
+    // exata do log pelo header da resposta.
+    response.headers.set('x-request-id', requestId)
+
     log.info('api.request', {
       requestId,
       method: request.method,
       path,
       status: response.status,
       durationMs: Date.now() - startedAt,
+      ...(memberId ? { memberId } : {}),
     })
     return response
   }

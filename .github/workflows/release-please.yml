@@ -1,0 +1,34 @@
+name: Release
+
+# C4 — pipeline de publicação contínua do pacote.
+#
+# A cada push em `main`, o release-please avalia os commits convencionais
+# (feat/fix/perf dos PRs mesclados em squash) e:
+#   * abre/atualiza um PR "chore(main): release X.Y.Z" com CHANGELOG.md +
+#     version do package.json;
+#   * ao mesclar esse PR, cria a tag `vX.Y.Z` e a GitHub Release com as notas.
+#
+# O deploy em produção continua independente (Vercel acompanha `main`); o
+# release versionado não precisa de CI adicional (a tag vem do GITHUB_TOKEN).
+#
+# A versão do CONTRATO da API (`openapi/openapi.json` info.version) é
+# intencionalmente independente: ela acompanha mudanças do contrato, não do
+# pacote (o teste `server/routes/contract.test.ts` guarda a coerência interna).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

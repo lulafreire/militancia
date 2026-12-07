@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createApiHandler, normalizeApiPath, resolveApiPath } from './app.js'
 import { json } from './lib/http.js'
+import { createAccessToken } from './lib/auth.js'
 import { isPendingHandler } from './routes/pending.js'
 import { routes } from './routes/index.js'
 import type { Logger } from './lib/logger.js'
@@ -199,5 +200,56 @@ describe('tabela de rotas real', () => {
     // `url` é o caminho como a plataforma entregou; `path` é o resolvido pela API.
     expect(payload.url).toBe('/api/health')
     expect(payload.path).toBe('/health')
+  })
+
+  it('ecoa o x-vercel-id no header x-request-id da resposta (C4.1)', async () => {
+    const response = await realHandler(
+      new Request('https://exemplo.org/api/health', {
+        headers: { 'x-vercel-id': 'iad1::abc123' },
+      }),
+    )
+    expect(response.headers.get('x-request-id')).toBe('iad1::abc123')
+  })
+
+  it('gera um x-request-id quando não há id da plataforma (C4.1)', async () => {
+    const response = await realHandler(new Request('https://exemplo.org/api/health'))
+    const id = response.headers.get('x-request-id')
+    expect(id).toBeTruthy()
+    // Uma segunda requisição ganha outro id (o id é por requisição).
+    const segunda = await realHandler(new Request('https://exemplo.org/api/health'))
+    expect(segunda.headers.get('x-request-id')).not.toBe(id)
+  })
+
+  it('registra memberId no log da requisição quando o token é válido (C4.1)', async () => {
+    process.env.SESSION_SECRET ??= 'segredo-de-teste-de-logs-32-caracteres!'
+    const capturado: Array<Record<string, unknown>> = []
+    const loggerQueCaptura: Logger = {
+      debug: () => undefined,
+      info: (_message, context) => capturado.push(context ?? {}),
+      warn: () => undefined,
+      error: () => undefined,
+    }
+    const handler = createApiHandler({ logger: loggerQueCaptura })
+    const token = createAccessToken('m1')
+
+    await handler(
+      new Request('https://exemplo.org/api/health', {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+    )
+
+    const linha = capturado.find((context) => context.path === '/health')
+    expect(linha).toBeDefined()
+    expect(linha?.memberId).toBe('m1')
+  })
+
+  it('segue respondendo quando o token de log é inválido (C4.1)', async () => {
+    const handler = createApiHandler({ logger: silentLogger })
+    const response = await handler(
+      new Request('https://exemplo.org/api/health', {
+        headers: { authorization: 'Bearer token-quebrado' },
+      }),
+    )
+    expect(response.status).toBe(200)
   })
 })

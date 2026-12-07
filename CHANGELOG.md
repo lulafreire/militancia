@@ -5,7 +5,9 @@ Todas as mudanças relevantes deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
-## [Não publicado]
+A partir da C4, as novas versões são geradas pelo **release-please**: PRs `feat`/`fix`
+mesclados em `main` alimentam automaticamente o próximo release (PR de release com
+CHANGELOG + version do `package.json`; ao mesclar, tag e GitHub Release).
 
 ## [0.4.0] - 2026-12-04
 
