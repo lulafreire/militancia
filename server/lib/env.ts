@@ -19,6 +19,15 @@ const EnvSchema = z.object({
   SESSION_SECRET: z.string().min(32).optional(),
   /** Domínio do remetente dos e-mails transacionais. */
   EMAIL_FROM: z.string().min(3).optional(),
+  /**
+   * Par de chaves VAPID do Web Push (sprint C3). Ambas opcionais: sem o par,
+   * o envio de push fica desligado (a API sobe normalmente e apenas registra
+   * que a notificação não foi enviada). Geradas com `npx web-push generate-vapid-keys`.
+   */
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  /** Contato enviado ao push service (política: `mailto:` ou URL). */
+  VAPID_SUBJECT: z.string().min(3).optional(),
 })
 
 export type ApiEnv = z.infer<typeof EnvSchema>

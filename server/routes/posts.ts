@@ -5,6 +5,7 @@ import type { RouteContext } from '../lib/types.js'
 import { getPool, query, withTransaction } from '../lib/db.js'
 import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
 import { recordEngagementEvent } from '../lib/engagement.js'
+import { sendPushToMember } from '../lib/push.js'
 
 /** Tamanho de página padrão do feed (o mesmo do front). */
 const FEED_DEFAULT_PAGE_SIZE = 8
@@ -671,6 +672,25 @@ export async function createCommentHandler(context: RouteContext): Promise<Respo
       client,
     )
   })
+
+  // C3: avisa o autor da publicação por Web Push — opt-in (`push_enabled`) e
+  // nunca quebra a resposta (falhas são só logadas, dentro da lib).
+  const alvo = await query<{ author_id: string | null; comentarista: string | null }>(
+    `SELECT p.author_id,
+            (SELECT c.name FROM members c WHERE c.id = $2) AS comentarista
+       FROM posts p
+      WHERE p.id = $1`,
+    [postId, memberId],
+  )
+  const autorId = alvo[0]?.author_id
+  if (autorId && autorId !== memberId && alvo[0]?.comentarista) {
+    await sendPushToMember(autorId, {
+      title: 'Novo comentário',
+      body: `${alvo[0].comentarista} comentou na sua publicação: ${text.slice(0, 80)}`,
+      url: '/feed',
+      tag: 'comentario',
+    })
+  }
 
   const post = await loadHydratedPost(postId, memberId)
   if (!post) {
