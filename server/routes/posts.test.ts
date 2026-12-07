@@ -11,6 +11,7 @@ import {
 } from './posts.js'
 import { createAccessToken } from '../lib/auth.js'
 import { query } from '../lib/db.js'
+import { sendPushToMember } from '../lib/push.js'
 import type { RouteContext } from '../lib/types.js'
 
 const { clientQuery } = vi.hoisted(() => ({ clientQuery: vi.fn() }))
@@ -46,6 +47,11 @@ vi.mock('../lib/db.js', () => ({
     async (_pool: unknown, callback: (client: unknown) => Promise<unknown>) =>
       callback({ query: clientQuery, release: vi.fn() }),
   ),
+}))
+
+// O envio de push é externo (rede) — sempre dublê nos testes de rota.
+vi.mock('../lib/push.js', () => ({
+  sendPushToMember: vi.fn(),
 }))
 
 function makeContext(
@@ -535,6 +541,7 @@ describe('POST /posts/:postId/likes', () => {
 describe('POST /posts/:postId/comments', () => {
   it('comenta a publicação e devolve o post atualizado', async () => {
     vi.mocked(query).mockResolvedValueOnce([postRow()]) // findPost
+    vi.mocked(query).mockResolvedValueOnce([{ author_id: 'm1', comentarista: 'Ana Silva' }]) // alvo do push (o próprio autor: sem push)
     vi.mocked(query).mockResolvedValueOnce([postRow()]) // reload
     vi.mocked(query).mockResolvedValueOnce([]) // imagens
     vi.mocked(query).mockResolvedValueOnce([
@@ -576,6 +583,38 @@ describe('POST /posts/:postId/comments', () => {
 
     expect(res.status).toBe(400)
     expect(clientQuery).not.toHaveBeenCalled()
+  })
+
+  it('avisa o autor por Web Push quando outro membro comenta (C3)', async () => {
+    vi.mocked(query).mockResolvedValueOnce([postRow()]) // findPost
+    vi.mocked(query).mockResolvedValueOnce([{ author_id: 'm2', comentarista: 'Bruno Costa' }]) // alvo do push
+    vi.mocked(query).mockResolvedValueOnce([postRow()]) // reload
+    vi.mocked(query).mockResolvedValueOnce([]) // imagens
+    vi.mocked(query).mockResolvedValueOnce([
+      {
+        id: 'c10',
+        post_id: 'p1',
+        author_id_snapshot: 'm1',
+        content: 'Bora!',
+        created_at: new Date('2026-01-01T13:00:00Z'),
+      },
+    ])
+    vi.mocked(query).mockResolvedValueOnce([]) // curtidas
+
+    const ctx = makeContext({
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token('m1') },
+      params: { postId: 'p1' },
+      body: { content: 'Bora!' },
+    })
+    const res = await createCommentHandler(ctx)
+    expect(res.status).toBe(200)
+
+    expect(vi.mocked(sendPushToMember)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(sendPushToMember)).toHaveBeenCalledWith(
+      'm2',
+      expect.objectContaining({ tag: 'comentario', body: expect.stringContaining('Bruno Costa') }),
+    )
   })
 })
 
