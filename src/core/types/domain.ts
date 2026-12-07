@@ -117,9 +117,13 @@ export interface Event {
   updatedAt: string
   capacity: number
   rsvpCount: number
+  /** Membros na fila de espera (C2.3) — o `Event` do contrato exige. */
+  waitlistCount: number
   publicToken: string
   checkedIn: boolean
   hasRsvp: boolean
+  /** O observador está na fila de espera deste evento (C2.3). */
+  hasWaitlist: boolean
   // Campos operacionais do evento (P2-05).
   organizerId?: string
   category: EventCategory
@@ -143,7 +147,8 @@ export interface PublicRsvp {
   consentVersion: string
 }
 
-export type RsvpStatus = 'confirmed' | 'cancelled'
+/** C2.3: `waiting` = na fila de espera (a promoção vira `confirmed`). */
+export type RsvpStatus = 'confirmed' | 'cancelled' | 'waiting'
 
 export interface Rsvp {
   id: string

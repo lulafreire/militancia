@@ -171,6 +171,36 @@ describe('mockDb — CRUD, moderação, papéis e auditoria', () => {
     expect(mockDb.listAuditEntries().some((entry) => entry.action === 'event.cancel')).toBe(true)
   })
 
+  it('coloca na fila de espera quando lotado e promove no cancelamento (C2.3)', () => {
+    const evento = mockDb.createEvent('m1', {
+      title: 'Evento de fila de espera',
+      description: 'Capacidade 1 para exercitar a fila',
+      address: 'Rua da Fila, 1',
+      city: 'São Paulo',
+      state: 'SP',
+      lat: -23.5,
+      lng: -46.6,
+      startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      capacity: 1,
+      category: 'formacao',
+      timezone: 'America/Sao_Paulo',
+    })
+
+    // Ocupa a única vaga com outro membro.
+    mockDb.confirmRsvp(evento.id, 'm2')
+
+    // Segundo membro (lotado) entra na fila — a resposta continua sendo o Event.
+    const naFila = mockDb.confirmRsvp(evento.id, 'm3')
+    expect(naFila.hasWaitlist).toBe(true)
+    expect(naFila.waitlistCount).toBe(1)
+
+    // O titular da vaga cancela → o primeiro da fila é promovido.
+    mockDb.cancelRsvp(evento.id, 'm2')
+    const promovido = mockDb.getEvent(evento.id, 'm3')
+    expect(promovido?.hasRsvp).toBe(true)
+    expect(promovido?.hasWaitlist).toBe(false)
+  })
+
   it('filtra e pagina os eventos', () => {
     const all = mockDb.listEventsPage('m1', { page: 1, pageSize: 100 })
     expect(all.pagination.total).toBeGreaterThanOrEqual(8)

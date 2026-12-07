@@ -60,6 +60,8 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
     updatedAt: '2026-11-20T12:00:00.000Z',
     capacity: 100,
     rsvpCount: 25,
+    waitlistCount: 0,
+    hasWaitlist: false,
     publicToken: 'pub-e1-token',
     checkedIn: false,
     hasRsvp: false,

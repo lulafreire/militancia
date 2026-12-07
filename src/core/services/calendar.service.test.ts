@@ -17,6 +17,10 @@ const event: Event = {
   updatedAt: '2026-11-28T12:00:00.000Z',
   capacity: 120,
   rsvpCount: 63,
+
+  waitlistCount: 0,
+
+  hasWaitlist: false,
   publicToken: 'pub-e1-spform2026',
   checkedIn: false,
   hasRsvp: false,

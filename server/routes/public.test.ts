@@ -148,6 +148,7 @@ describe('rotas públicas de evento', () => {
         .mockResolvedValueOnce([eventRow()]) // evento pelo token
         .mockResolvedValueOnce([{ event_id: 'e1', count: '2' }]) // RSVPs de membros
         .mockResolvedValueOnce([{ event_id: 'e1', count: '3' }]) // RSVPs públicos
+        .mockResolvedValueOnce([]) // contagem da fila (C2.3)
 
       const res = await getPublicEventHandler(makeContext())
       const body = (await res.json()) as Record<string, unknown>
@@ -180,6 +181,7 @@ describe('rotas públicas de evento', () => {
         .mockResolvedValueOnce([eventRow({ status: 'cancelled' })])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]) // contagem da fila (C2.3)
 
       const res = await getPublicEventHandler(makeContext())
       const body = (await res.json()) as { status: string }

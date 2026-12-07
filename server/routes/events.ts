@@ -48,6 +48,7 @@ interface EventRow {
   title: string
   starts_at: Date
   ends_at: Date | null
+  timezone: string
   capacity: number
   base_rsvp_count: number
   status: string
@@ -279,13 +280,41 @@ function isCheckInOpen(event: EventRow, now: Date): boolean {
  */
 async function findActiveEvent(eventId: string): Promise<EventRow | null> {
   const rows = await query<EventRow>(
-    `SELECT id, title, starts_at, ends_at, capacity, base_rsvp_count, status, check_in_code
+    `SELECT id, title, starts_at, ends_at, timezone, capacity, base_rsvp_count, status, check_in_code
        FROM events
       WHERE id = $1
         AND status = 'scheduled'`,
     [eventId],
   )
   return rows[0] ?? null
+}
+
+/**
+ * C2.2 — envia o e-mail de confirmação de presença para o titular.
+ *
+ * Chamar **depois do commit** da transação (nunca dentro do lock) e apenas em
+ * confirmação nova: a lib nunca lança e, sem chave do Resend, é no-op.
+ */
+async function enviarEmailDeConfirmacao(memberId: string, event: EventRow, eventId: string): Promise<void> {
+  const destinataria = await query<{ email: string; name: string }>(
+    `SELECT email, name
+       FROM members
+      WHERE id = $1
+        AND deleted_at IS NULL`,
+    [memberId],
+  )
+  if (destinataria[0]) {
+    await sendEmail(
+      rsvpConfirmationEmail({
+        to: destinataria[0].email,
+        recipientName: destinataria[0].name,
+        eventTitle: event.title,
+        startsAt: event.starts_at,
+        timezone: event.timezone,
+        eventId,
+      }),
+    )
+  }
 }
 
 /**
@@ -374,12 +403,14 @@ export async function loadViewerEventState(
   memberId: string,
 ): Promise<{
   rsvpCounts: Map<string, number>
-  viewerRsvps: Map<string, { confirmed: boolean; checkedIn: boolean }>
+  waitlistCounts: Map<string, number>
+  viewerRsvps: Map<string, { confirmed: boolean; checkedIn: boolean; waiting: boolean }>
 }> {
   const rsvpCounts = await loadEventRsvpCounts(eventIds)
-  const viewerRsvps = new Map<string, { confirmed: boolean; checkedIn: boolean }>()
+  const waitlistCounts = await loadEventWaitlistCounts(eventIds)
+  const viewerRsvps = new Map<string, { confirmed: boolean; checkedIn: boolean; waiting: boolean }>()
 
-  if (eventIds.length === 0) return { rsvpCounts, viewerRsvps }
+  if (eventIds.length === 0) return { rsvpCounts, waitlistCounts, viewerRsvps }
 
   const viewer = await query<{
     event_id: string
@@ -396,10 +427,30 @@ export async function loadViewerEventState(
     viewerRsvps.set(row.event_id, {
       confirmed: row.status === 'confirmed',
       checkedIn: Boolean(row.checked_in_at),
+      waiting: row.status === 'waiting',
     })
   }
 
-  return { rsvpCounts, viewerRsvps }
+  return { rsvpCounts, waitlistCounts, viewerRsvps }
+}
+
+/**
+ * Conta membros na fila de espera por evento (C2.3).
+ *
+ * Exportada porque a página pública (sem observador) e a exportação LGPD também
+ * montam o `Event`, que exige `waitlistCount`.
+ */
+export async function loadEventWaitlistCounts(eventIds: string[]): Promise<Map<string, number>> {
+  if (eventIds.length === 0) return new Map()
+  const rows = await query<{ event_id: string; count: string }>(
+    `SELECT event_id, COUNT(*)::text AS count
+       FROM rsvps
+      WHERE event_id = ANY($1)
+        AND status = 'waiting'
+      GROUP BY event_id`,
+    [eventIds],
+  )
+  return new Map(rows.map((row) => [row.event_id, Number(row.count)]))
 }
 
 /**
@@ -411,7 +462,8 @@ export async function loadViewerEventState(
 export function toEvent(
   row: EventListRow,
   rsvpCount: number,
-  viewer: { confirmed: boolean; checkedIn: boolean } | undefined,
+  viewer: { confirmed: boolean; checkedIn: boolean; waiting: boolean } | undefined,
+  waitlistCount = 0,
 ) {
   const recurrence =
     row.recurrence && typeof row.recurrence.frequency === 'string'
@@ -440,9 +492,11 @@ export function toEvent(
     capacity: row.capacity,
     // A base de demonstração já vem com `base_rsvp_count`; em produção começa em 0.
     rsvpCount: row.base_rsvp_count + rsvpCount,
+    waitlistCount,
     publicToken: row.public_token,
     checkedIn: viewer?.checkedIn ?? false,
     hasRsvp: viewer?.confirmed ?? false,
+    hasWaitlist: viewer?.waiting ?? false,
     ...(row.organizer_id ? { organizerId: row.organizer_id } : {}),
     category: row.category as
       | 'assembleia'
@@ -474,8 +528,16 @@ async function eventUpdatedResponse(eventId: string, memberId: string): Promise<
   if (rows.length === 0) {
     return notFound('Evento não encontrado.', 'event_not_found')
   }
-  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], memberId)
-  return json(toEvent(rows[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)), 200)
+  const { rsvpCounts, waitlistCounts, viewerRsvps } = await loadViewerEventState([eventId], memberId)
+  return json(
+    toEvent(
+      rows[0],
+      rsvpCounts.get(eventId) ?? 0,
+      viewerRsvps.get(eventId),
+      waitlistCounts.get(eventId) ?? 0,
+    ),
+    200,
+  )
 }
 
 /** `GET /events` — lista paginada de eventos com busca e filtros. */
@@ -552,7 +614,7 @@ export async function listEventsHandler(context: RouteContext): Promise<Response
     [...values, pageSize, offset],
   )
 
-  const { rsvpCounts, viewerRsvps } = await loadViewerEventState(
+  const { rsvpCounts, waitlistCounts, viewerRsvps } = await loadViewerEventState(
     rows.map((row) => row.id),
     memberId,
   )
@@ -560,7 +622,12 @@ export async function listEventsHandler(context: RouteContext): Promise<Response
   return json(
     {
       items: rows.map((row) =>
-        toEvent(row, rsvpCounts.get(row.id) ?? 0, viewerRsvps.get(row.id)),
+        toEvent(
+          row,
+          rsvpCounts.get(row.id) ?? 0,
+          viewerRsvps.get(row.id),
+          waitlistCounts.get(row.id) ?? 0,
+        ),
       ),
       pagination: buildPaginationMeta(page, pageSize, total),
     },
@@ -650,6 +717,18 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
       [eventId],
     )
     if (Number(contagem.rows[0]?.count ?? 0) + eventos.rows[0].base_rsvp_count >= eventos.rows[0].capacity) {
+      // C2.3: lotado → fila de espera (FIFO), sem pontos — a promoção é que
+      // confirma a presença e pontua. A resposta segue sendo o `Event`.
+      await client.query(
+        `INSERT INTO rsvps (id, event_id, member_id, status, created_at, updated_at)
+         VALUES ($1, $2, $3, 'waiting', $4, $4)
+         ON CONFLICT (event_id, member_id) DO UPDATE
+           SET status = 'waiting',
+               cancelled_at = NULL,
+               updated_at = $4
+         WHERE rsvps.event_id = $1 AND rsvps.member_id = $2`,
+        [generateToken(), eventId, memberId, now],
+      )
       return { lotado: true }
     }
 
@@ -675,30 +754,12 @@ export async function createRsvpHandler(context: RouteContext): Promise<Response
   if (resultado === null) {
     return notFound('Evento não encontrado.', 'event_not_found')
   }
-  if (resultado.lotado) {
-    return conflict('Vagas esgotadas.', 'event_full')
-  }
 
-  // C2.2: confirmação por e-mail — depois do commit (nunca dentro do lock) e
-  // sem quebrar a resposta (a lib de e-mail nunca lança; sem chave, é no-op).
-  const destinataria = await query<{ email: string; name: string }>(
-    `SELECT email, name
-       FROM members
-      WHERE id = $1
-        AND deleted_at IS NULL`,
-    [memberId],
-  )
-  if (destinataria[0]) {
-    await sendEmail(
-      rsvpConfirmationEmail({
-        to: destinataria[0].email,
-        recipientName: destinataria[0].name,
-        eventTitle: event.title,
-        startsAt: event.starts_at,
-        timezone: null,
-        eventId,
-      }),
-    )
+  // Os dois desfechos (confirmado ou na fila) respondem o `Event` atualizado —
+  // o front distingue por `hasWaitlist` (contrato C2.3). O e-mail de
+  // confirmação (C2.2) só sai na confirmação de verdade (abaixo, `!lotado`).
+  if (!resultado.lotado) {
+    await enviarEmailDeConfirmacao(memberId, event, eventId)
   }
 
   return eventUpdatedResponse(eventId, memberId)
@@ -732,15 +793,63 @@ export async function deleteRsvpHandler(context: RouteContext): Promise<Response
     return eventUpdatedResponse(eventId, memberId)
   }
 
+  const pool = getPool()
+  if (!pool) return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+
   const now = new Date().toISOString()
-  await query(
-    `UPDATE rsvps
-       SET status = 'cancelled',
-           cancelled_at = $1,
-           updated_at = $1
-     WHERE id = $2`,
-    [now, existing.id],
-  )
+
+  const resultado = await withTransaction(pool, async (client) => {
+    // C2.3 — lock do evento: serializa com confirmações concorrentes. A
+    // promoção abaixo repõe a vaga que está sendo liberada, sem corrida.
+    await client.query(
+      `SELECT id FROM events WHERE id = $1 AND status = 'scheduled' FOR UPDATE`,
+      [eventId],
+    )
+
+    await client.query(
+      `UPDATE rsvps
+         SET status = 'cancelled',
+             cancelled_at = $1,
+             updated_at = $1
+       WHERE id = $2`,
+      [now, existing.id],
+    )
+
+    if (existing.status === 'confirmed') {
+      // Quem cancelou tinha vaga confirmada → promove o primeiro da fila (FIFO)
+      // na mesma transação; o +5 de engajamento nasce na promoção.
+      const promovidos = await client.query<{ member_id: string }>(
+        `UPDATE rsvps
+            SET status = 'confirmed',
+                updated_at = $1
+          WHERE id = (
+            SELECT id
+              FROM rsvps
+             WHERE event_id = $2
+               AND status = 'waiting'
+             ORDER BY created_at ASC, id ASC
+             LIMIT 1
+          )
+          RETURNING member_id`,
+        [now, eventId],
+      )
+      const alvo = promovidos.rows[0]
+      if (alvo) {
+        await recordEngagementEvent(
+          { memberId: alvo.member_id, type: 'rsvp', referenceId: eventId, occurredAt: now },
+          client,
+        )
+        return { promovidoId: alvo.member_id }
+      }
+    }
+    return { promovidoId: null }
+  })
+
+  // C2.2/C2.3: o promovido recebe o e-mail de confirmação (vaga abriu para
+  // ele) — depois do commit e sem quebrar a resposta.
+  if (resultado.promovidoId) {
+    await enviarEmailDeConfirmacao(resultado.promovidoId, event, eventId)
+  }
 
   // O cancelamento preserva o histórico de engajamento e não estorna pontos.
   return eventUpdatedResponse(eventId, memberId)
@@ -1040,10 +1149,15 @@ export async function updateEventHandler(context: RouteContext): Promise<Respons
     return notFoundEvent()
   }
 
-  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], auth.actor.id)
+  const { rsvpCounts, waitlistCounts, viewerRsvps } = await loadViewerEventState([eventId], auth.actor.id)
 
   return json(
-    toEvent(updated[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)),
+    toEvent(
+      updated[0],
+      rsvpCounts.get(eventId) ?? 0,
+      viewerRsvps.get(eventId),
+      waitlistCounts.get(eventId) ?? 0,
+    ),
     200,
   )
 }
@@ -1109,10 +1223,15 @@ export async function cancelEventHandler(context: RouteContext): Promise<Respons
     return notFoundEvent()
   }
 
-  const { rsvpCounts, viewerRsvps } = await loadViewerEventState([eventId], auth.actor.id)
+  const { rsvpCounts, waitlistCounts, viewerRsvps } = await loadViewerEventState([eventId], auth.actor.id)
 
   return json(
-    toEvent(updated[0], rsvpCounts.get(eventId) ?? 0, viewerRsvps.get(eventId)),
+    toEvent(
+      updated[0],
+      rsvpCounts.get(eventId) ?? 0,
+      viewerRsvps.get(eventId),
+      waitlistCounts.get(eventId) ?? 0,
+    ),
     200,
   )
 }
@@ -1154,6 +1273,7 @@ export async function listEventAttendeesHandler(context: RouteContext): Promise<
        FROM rsvps r
        LEFT JOIN members m ON m.id = r.member_id
       WHERE r.event_id = $1
+        AND r.status <> 'waiting'
       ORDER BY r.created_at DESC`,
     [eventId],
   )

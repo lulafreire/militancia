@@ -121,12 +121,21 @@ function rsvpCountFor(event: Event): number {
   return event.rsvpCount + memberRsvps + publicCount
 }
 
+/** C2.3: membros na fila de espera (FIFO por criação). */
+function waitlistCountFor(event: Event): number {
+  return rsvps.filter(
+    (rsvp) => rsvp.eventId === event.id && rsvp.status === 'waiting',
+  ).length
+}
+
 function withViewerState(event: Event, memberId: string): Event {
   const rsvp = rsvps.find((item) => item.eventId === event.id && item.memberId === memberId)
   return {
     ...clone(event),
     rsvpCount: rsvpCountFor(event),
+    waitlistCount: waitlistCountFor(event),
     hasRsvp: rsvp?.status === 'confirmed',
+    hasWaitlist: rsvp?.status === 'waiting',
     checkedIn: Boolean(rsvp?.checkedInAt),
   }
 }
@@ -623,7 +632,10 @@ export const mockDb = {
   getEventByPublicToken(token: string): Event | null {
     applyNoShowsForEndedEvents(new Date())
     const event = events.find((item) => item.publicToken === token)
-    return event ? clone({ ...event, rsvpCount: rsvpCountFor(event) }) : null
+    // Página pública: sem observador — `hasWaitlist` é false e a fila é só contagem.
+    return event
+      ? clone({ ...event, rsvpCount: rsvpCountFor(event), waitlistCount: waitlistCountFor(event), hasWaitlist: false })
+      : null
   },
 
   createEvent(organizerId: string, input: CreateEventInput): Event {
@@ -643,9 +655,11 @@ export const mockDb = {
       updatedAt: timestamp,
       capacity: input.capacity,
       rsvpCount: 0,
+      waitlistCount: 0,
       publicToken: nextId('pub'),
       checkedIn: false,
       hasRsvp: false,
+      hasWaitlist: false,
       organizerId,
       category: input.category,
       ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
@@ -694,8 +708,9 @@ export const mockDb = {
   },
 
   listAttendees(eventId: string): EventAttendee[] {
+    // C2.3: quem está na fila de espera ainda não é inscrito — fora da lista.
     const memberAttendees: EventAttendee[] = rsvps
-      .filter((rsvp) => rsvp.eventId === eventId)
+      .filter((rsvp) => rsvp.eventId === eventId && rsvp.status !== 'waiting')
       .map((rsvp) => {
         const member = members.find((item) => item.id === rsvp.memberId)
         return {
@@ -703,7 +718,7 @@ export const mockDb = {
           name: member?.name ?? 'Militante',
           ...(member?.email ? { email: member.email } : {}),
           source: 'member' as const,
-          status: rsvp.status,
+          status: rsvp.status === 'cancelled' ? ('cancelled' as const) : ('confirmed' as const),
           registeredAt: rsvp.createdAt,
           ...(rsvp.checkedInAt ? { checkedInAt: rsvp.checkedInAt } : {}),
         }
@@ -739,10 +754,28 @@ export const mockDb = {
     const existing = rsvps.find((item) => item.eventId === eventId && item.memberId === memberId)
     if (existing?.status === 'confirmed') return withViewerState(event, memberId)
 
-    if (rsvpCountFor(event) >= event.capacity) throw new Error('Vagas esgotadas')
-
     const timestamp = new Date().toISOString()
     event.updatedAt = timestamp
+
+    // C2.3: lotado → fila de espera (sem pontos); a promoção é que confirma.
+    if (rsvpCountFor(event) >= event.capacity) {
+      if (existing) {
+        existing.status = 'waiting'
+        existing.updatedAt = timestamp
+        delete existing.cancelledAt
+      } else {
+        rsvps.push({
+          id: `rsvp-${eventId}-${memberId}`,
+          eventId,
+          memberId,
+          status: 'waiting',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+      }
+      return withViewerState(event, memberId)
+    }
+
     if (existing) {
       existing.status = 'confirmed'
       existing.updatedAt = timestamp
@@ -766,12 +799,26 @@ export const mockDb = {
     if (!event) throw new Error('Evento não encontrado')
 
     const existing = rsvps.find((item) => item.eventId === eventId && item.memberId === memberId)
-    if (existing?.status === 'confirmed') {
+    if (existing && existing.status !== 'cancelled') {
       const timestamp = new Date().toISOString()
       event.updatedAt = timestamp
+      const tinhaVagaConfirmada = existing.status === 'confirmed'
       existing.status = 'cancelled'
       existing.updatedAt = timestamp
       existing.cancelledAt = timestamp
+
+      // C2.3: quem cancelou tinha vaga confirmada → promove o primeiro da fila
+      // (FIFO), que recebe os +5 de engajamento na confirmação.
+      if (tinhaVagaConfirmada) {
+        const primeiroDaFila = rsvps
+          .filter((rsvp) => rsvp.eventId === eventId && rsvp.status === 'waiting')
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0]
+        if (primeiroDaFila) {
+          primeiroDaFila.status = 'confirmed'
+          primeiroDaFila.updatedAt = timestamp
+          recordEngagement(primeiroDaFila.memberId, 'rsvp')
+        }
+      }
     }
     return withViewerState(event, memberId)
   },

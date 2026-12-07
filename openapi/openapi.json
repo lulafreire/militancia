@@ -957,7 +957,7 @@
         "operationId": "createRsvp",
         "tags": ["events"],
         "summary": "Confirma a presença do militante logado de forma idempotente.",
-        "description": "A confirmação não duplica pontos em novas tentativas. A capacidade deve ser garantida de forma atômica.",
+        "description": "A confirmação não duplica pontos em novas tentativas. A capacidade deve ser garantida de forma atômica. Com vagas esgotadas, o membro entra na fila de espera (FIFO): a resposta continua sendo o `Event`, agora com `hasWaitlist: true` e `waitlistCount` atualizados; ao abrir uma vaga (cancelamento de confirmado), o primeiro da fila é promovido — na mesma transação — e recebe o e-mail de confirmação.",
         "parameters": [
           {
             "name": "eventId",
@@ -1834,9 +1834,11 @@
           "updatedAt",
           "capacity",
           "rsvpCount",
+          "waitlistCount",
           "publicToken",
           "checkedIn",
           "hasRsvp",
+          "hasWaitlist",
           "category",
           "timezone",
           "status",
@@ -1857,9 +1859,18 @@
           "updatedAt": { "type": "string", "format": "date-time" },
           "capacity": { "type": "integer", "minimum": 1 },
           "rsvpCount": { "type": "integer", "minimum": 0 },
+          "waitlistCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Quantidade de membros na fila de espera (FIFO)."
+          },
           "publicToken": { "type": "string", "minLength": 8 },
           "checkedIn": { "type": "boolean" },
           "hasRsvp": { "type": "boolean" },
+          "hasWaitlist": {
+            "type": "boolean",
+            "description": "O observador está na fila de espera deste evento."
+          },
           "organizerId": { "type": "string" },
           "category": { "$ref": "#/components/schemas/EventCategory" },
           "imageUrl": { "type": "string", "format": "uri" },

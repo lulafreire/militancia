@@ -5,7 +5,7 @@ import { getPool, query, withTransaction } from '../lib/db.js'
 import { generateToken } from '../lib/auth.js'
 import { clientIp } from '../lib/audit.js'
 import { rsvpConfirmationEmail, sendEmail } from '../lib/email.js'
-import { EVENT_LIST_COLUMNS, loadEventRsvpCounts, toEvent } from './events.js'
+import { EVENT_LIST_COLUMNS, loadEventRsvpCounts, loadEventWaitlistCounts, toEvent } from './events.js'
 import type { EventListRow } from './events.js'
 
 /**
@@ -168,7 +168,11 @@ export async function getPublicEventHandler(context: RouteContext): Promise<Resp
   }
 
   const counts = await loadEventRsvpCounts([event.id])
-  return json(toEvent(event, counts.get(event.id) ?? 0, undefined), 200)
+  const fila = await loadEventWaitlistCounts([event.id])
+  return json(
+    toEvent(event, counts.get(event.id) ?? 0, undefined, fila.get(event.id) ?? 0),
+    200,
+  )
 }
 
 /**

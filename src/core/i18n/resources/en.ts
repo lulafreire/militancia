@@ -180,6 +180,12 @@ export const en: typeof ptBR = {
     publicRsvpConfirmation:
       '{{name}}, your attendance for "{{event}}" is registered. We will send the details by email.',
     full: 'No spots left',
+    joinWaitlist: 'Join the waitlist',
+    leaveWaitlist: 'Leave the waitlist',
+    waitlisted: 'On the waitlist',
+    waitlistNotice:
+      'You are on the waitlist ({{count}} waiting). We will email you when a spot opens.',
+    waitlistCount: '{{count}} on the waitlist',
     spots: 'spots',
     details: 'Event details',
     publicLink: 'Public RSVP link',

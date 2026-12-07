@@ -163,6 +163,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // página
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '2' }]) // inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([]) // rsvp do observador
 
       const ctx = makeContext({
@@ -200,6 +201,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()])
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '2' }]) // membros
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '4' }]) // públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([])
 
       const ctx = makeContext({
@@ -228,6 +230,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()])
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '1' }])
       vi.mocked(query).mockResolvedValueOnce([])
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'confirmed', checked_in_at: new Date('2026-12-10T12:30:00Z') },
       ])
@@ -325,6 +328,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()])
       vi.mocked(query).mockResolvedValueOnce([{ event_id: 'e1', count: '2' }])
       vi.mocked(query).mockResolvedValueOnce([])
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([])
 
       const ctx = makeContext({
@@ -387,6 +391,7 @@ describe('rotas de eventos', () => {
       ])
       vi.mocked(query).mockResolvedValueOnce([])
       vi.mocked(query).mockResolvedValueOnce([])
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([])
 
       const ctx = makeContext({
@@ -424,6 +429,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'confirmed', checked_in_at: null },
       ]) // RSVP do observador
@@ -452,26 +458,38 @@ describe('rotas de eventos', () => {
       )
     })
 
-    it('retorna 409 quando vagas esgotadas (verificação dentro do lock)', async () => {
+    it('com vagas esgotadas, entra na fila de espera sem pontuar (C2.3)', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([]) // findRsvp
       clientQuery
         .mockResolvedValueOnce({ rows: [{ capacity: 10, base_rsvp_count: 0 }] }) // lock do evento
         .mockResolvedValueOnce({ rows: [{ count: '10' }] }) // confirmações (lotado)
+        .mockResolvedValueOnce({ rows: [] }) // INSERT rsvp (status='waiting')
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'waiting', checked_in_at: null },
+      ]) // RSVP do observador (na fila)
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
         params: { eventId: 'e1' },
       })
       const res = await createRsvpHandler(ctx)
-      const body = (await res.json()) as { code: string }
+      const body = (await res.json()) as { id: string; hasWaitlist: boolean }
 
-      expect(res.status).toBe(409)
-      expect(body.code).toBe('event_full')
-      // Nada foi inserido: só lock + contagem.
+      expect(res.status).toBe(200)
+      expect(body.id).toBe('e1')
+      expect(body.hasWaitlist).toBe(true)
+
+      // A fila entra com status 'waiting' e não pontua (o +5 nasce na promoção).
       const sqls = clientQuery.mock.calls.map(([sql]) => sql as string)
-      expect(sqls).toHaveLength(2)
-      expect(sqls.some((sql) => sql.includes('INSERT INTO'))).toBe(false)
+      expect(sqls[2]).toContain("'waiting'")
+      expect(sqls.some((sql) => sql.includes('engagement_events'))).toBe(false)
+      // Lotado não envia e-mail — a promoção é que confirma.
+      expect(vi.mocked(sendEmail)).not.toHaveBeenCalled()
     })
 
     it('é idempotente: confirmação duplicada retorna o Event (sem duplicar pontos)', async () => {
@@ -480,6 +498,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'confirmed', checked_in_at: null },
       ]) // RSVP do observador
@@ -498,13 +517,18 @@ describe('rotas de eventos', () => {
   })
 
   describe('DELETE /events/:eventId/rsvps', () => {
-    it('cancela presença e retorna o Event atualizado', async () => {
+    it('cancela presença e retorna o Event atualizado (sem fila para promover)', async () => {
       vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
       vi.mocked(query).mockResolvedValueOnce([rsvpRow()]) // findRsvp (confirmado)
-      vi.mocked(query).mockResolvedValueOnce([]) // UPDATE cancelled
+      // Dentro da transação: lock do evento + cancelamento + promoção (sem fila).
+      clientQuery
+        .mockResolvedValueOnce({ rows: [{ id: 'e1' }] }) // lock do evento
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE cancelled
+        .mockResolvedValueOnce({ rows: [] }) // promoção (sem fila → sem linhas)
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'cancelled', checked_in_at: null },
       ]) // RSVP do observador
@@ -520,6 +544,47 @@ describe('rotas de eventos', () => {
       expect(res.status).toBe(200)
       expect(body.id).toBe('e1')
       expect(body.hasRsvp).toBe(false)
+      // Ninguém foi promovido: sem fila, sem e-mail.
+      expect(vi.mocked(sendEmail)).not.toHaveBeenCalled()
+    })
+
+    it('promove o primeiro da fila quando um confirmado cancela (C2.3)', async () => {
+      vi.mocked(query).mockResolvedValueOnce([eventRow()]) // findActiveEvent
+      vi.mocked(query).mockResolvedValueOnce([rsvpRow()]) // findRsvp (confirmado)
+      clientQuery
+        .mockResolvedValueOnce({ rows: [{ id: 'e1' }] }) // lock do evento
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE cancelled
+        .mockResolvedValueOnce({ rows: [{ member_id: 'm2' }] }) // promoção FIFO
+        .mockResolvedValueOnce({ rows: [] }) // engagement do promovido
+        .mockResolvedValueOnce({ rows: [] }) // update de pontos do promovido
+      vi.mocked(query).mockResolvedValueOnce([
+        { email: 'bruno@exemplo.com', name: 'Bruno Costa' },
+      ]) // e-mail do promovido
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
+      vi.mocked(query).mockResolvedValueOnce([
+        { event_id: 'e1', status: 'cancelled', checked_in_at: null },
+      ]) // RSVP do observador
+
+      const ctx = makeContext({
+        method: 'DELETE',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { eventId: 'e1' },
+      })
+      const res = await deleteRsvpHandler(ctx)
+      expect(res.status).toBe(200)
+
+      // A promoção é UPDATE … FIFO (subquery ORDER BY created_at) e pontua.
+      const sqls = clientQuery.mock.calls.map(([sql]) => sql as string)
+      const promocao = sqls.findIndex((sql) => sql.includes("status = 'confirmed'"))
+      expect(promocao).toBeGreaterThan(0)
+      expect(sqls[promocao]).toContain('ORDER BY created_at ASC')
+      expect(sqls.some((sql) => sql.includes('engagement_events'))).toBe(true)
+      expect(vi.mocked(sendEmail)).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'bruno@exemplo.com' }),
+      )
     })
 
     it('é idempotente: cancelamento duplicado retorna o Event', async () => {
@@ -530,6 +595,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'cancelled', checked_in_at: null },
       ]) // RSVP do observador
@@ -559,6 +625,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'confirmed', checked_in_at: now.toISOString() },
       ]) // RSVP do observador
@@ -584,6 +651,7 @@ describe('rotas de eventos', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([
         { event_id: 'e1', status: 'confirmed', checked_in_at: new Date().toISOString() },
       ]) // RSVP do observador
@@ -807,6 +875,7 @@ describe('gestão de eventos (organização/admin)', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow({ title: 'Título novo' })]) // evento atualizado
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos confirmados
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([]) // rsvp do observador
 
       const ctx = makeContext({
@@ -867,6 +936,7 @@ describe('gestão de eventos (organização/admin)', () => {
       vi.mocked(query).mockResolvedValueOnce([eventListRow({ status: 'cancelled' })]) // evento atualizado
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos confirmados
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila (C2.3)
       vi.mocked(query).mockResolvedValueOnce([]) // rsvp do observador
 
       const ctx = makeContext({
