@@ -39,6 +39,7 @@ import {
   updatePost,
 } from '@/features/feed/services/feed.service'
 import {
+  cancelEventRsvp,
   confirmEventRsvp,
   createEvent,
   createPublicRsvp,
