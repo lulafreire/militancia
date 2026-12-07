@@ -177,20 +177,12 @@ describe('handler da API', () => {
 describe('tabela de rotas real', () => {
   const realHandler = createApiHandler({ logger: silentLogger })
 
-  it('responde 501 nas operações ainda pendentes', async () => {
-    // A operação pendente é descoberta pela tabela de rotas, e não fixada aqui:
-    // a cada sprint entregue, uma rota deixa de estar pendente, e o teste
-    // continuaria verificando o comportamento (501) sem depender do endereço.
+  it('não tem mais operações pendentes na tabela de rotas (roadmap B e C completos)', () => {
+    // O teste original garantia que cada operação pendente respondia `501` — a
+    // rota era descoberta pela própria tabela. Com a entrega da C6 (proxy de
+    // geocodificação) não sobrou nenhuma: a tabela cobre 1:1 o contrato.
     const pendingRoute = routes.find((route) => isPendingHandler(route.handler))
-    expect(pendingRoute).toBeDefined()
-
-    const response = await realHandler(
-      new Request(`https://exemplo.org/api${pendingRoute?.path ?? ''}`, {
-        method: pendingRoute?.method ?? 'GET',
-      }),
-    )
-    expect(response.status).toBe(501)
-    await expect(response.json()).resolves.toMatchObject({ code: 'not_implemented' })
+    expect(pendingRoute).toBeUndefined()
   })
 
   it('responde 200 no health check', async () => {

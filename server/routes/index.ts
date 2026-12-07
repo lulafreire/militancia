@@ -56,7 +56,7 @@ import {
 } from './admin.js'
 import { getMediaHandler, uploadMediaHandler } from './media.js'
 import { subscribePushHandler, unsubscribePushHandler } from './push.js'
-import { pending } from './pending.js'
+import { searchGeocodeHandler } from './geocode.js'
 import { getPublicEventHandler, createPublicRsvpHandler } from './public.js'
 
 /**
@@ -339,7 +339,7 @@ export const routes: Route[] = [
     method: 'GET',
     path: '/geocode/search',
     operationId: 'searchGeocode',
-    handler: pending('searchGeocode'),
+    handler: searchGeocodeHandler,
   },
 
   // ── push — sprint C3 ──────────────────────────────────────────────────────────

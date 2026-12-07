@@ -374,6 +374,22 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
     expect(deNovo.status).toBe(204) // idempotente
   })
 
+  it('geocode: proxy exige token e valida a consulta (C6)', async () => {
+    // Sem token: 401 (o browser nunca fala com o provedor direto).
+    const semToken = await fetch(`${API}/geocode/search?q=praca%20da%20se`)
+    expect(semToken.status).toBe(401)
+
+    // Com token mas consulta curta: 400 (contrato exige q >= 3).
+    const token = useAuthStore.getState().token
+    expect(token).toBeTruthy()
+    const curta = await fetch(`${API}/geocode/search?q=ab`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    expect(curta.status).toBe(400)
+    const corpo = (await curta.json()) as { code?: string }
+    expect(corpo.code).toBe('validation_error')
+  })
+
   it('troca de senha vale para um novo login', async () => {
     const novaSenha = `Nova-Senha-Integracao-${stamp}!`
     await changePassword(memberId, memberPassword, novaSenha)
