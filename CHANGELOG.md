@@ -9,6 +9,61 @@ A partir da C4, as novas versões são geradas pelo **release-please**: PRs `fea
 mesclados em `main` alimentam automaticamente o próximo release (PR de release com
 CHANGELOG + version do `package.json`; ao mesclar, tag e GitHub Release).
 
+## [0.5.0](https://github.com/lulafreire/militancia/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+
+### Adicionado
+
+* **api,ui:** C2.3 — fila de espera FIFO no RSVP (contrato + servidor + front) ([#62](https://github.com/lulafreire/militancia/issues/62)) ([bece0db](https://github.com/lulafreire/militancia/commit/bece0dbbc06215eb473f1f52c1a8712a3151c892))
+* **api:** autorização por papel e trilha de auditoria no servidor (sprint B6) ([#46](https://github.com/lulafreire/militancia/issues/46)) ([6bd134b](https://github.com/lulafreire/militancia/commit/6bd134bcfe1d7d848f4aa59f222aee569aa1ca73))
+* **api:** B7.2 — leitura P0 (diretório, feed e eventos) ([#48](https://github.com/lulafreire/militancia/issues/48)) ([6820546](https://github.com/lulafreire/militancia/commit/6820546a68c31e27643321ff1909f918593365d1))
+* **api:** B7.3 — escrita P0 (posts e eventos) ([#49](https://github.com/lulafreire/militancia/issues/49)) ([#49](https://github.com/lulafreire/militancia/issues/49)) ([a7a14bf](https://github.com/lulafreire/militancia/commit/a7a14bfa51f8d86e6af1b76514641bc4b969f827))
+* **api:** B7.4 — perfil e LGPD (avatar, senha, export, push, exclusao) ([#50](https://github.com/lulafreire/militancia/issues/50)) ([def53b1](https://github.com/lulafreire/militancia/commit/def53b12106b36dc5653456ae9e5869628285563))
+* **api:** B7.5 — RSVP público (sem login) ([#52](https://github.com/lulafreire/militancia/issues/52)) ([17258ea](https://github.com/lulafreire/militancia/commit/17258ea3d3c6f8204819cbb4d404ff8fddcb9f7f))
+* **api:** C1 — upload real de mídia com persistência (POST /media + GET /media/:id) ([#56](https://github.com/lulafreire/militancia/issues/56)) ([20e5822](https://github.com/lulafreire/militancia/commit/20e58223c5881fe6a626c90d0268794202b84fc4))
+* **api:** C2.2 — confirmação de RSVP por e-mail (Resend REST, no-op sem chave) ([#61](https://github.com/lulafreire/militancia/issues/61)) ([2a3d337](https://github.com/lulafreire/militancia/commit/2a3d337f9c57d2b8864fa4cc92e3486357c8091c))
+* **api:** C3.1 — registro de assinaturas Web Push (POST/DELETE /push/subscriptions) ([#57](https://github.com/lulafreire/militancia/issues/57)) ([630e466](https://github.com/lulafreire/militancia/commit/630e4662a0ebab4180be965ed7b6e97ab927d8f4))
+* **api:** C3.2 — envio Web Push assinado (VAPID) com gatilho de comentário ([#58](https://github.com/lulafreire/militancia/issues/58)) ([4d50088](https://github.com/lulafreire/militancia/commit/4d5008886705393a998e5d2b7934825999fe8efa))
+* **api:** C6 — proxy de geocodificação com cache compartilhado e rate limit (Nominatim) ([#59](https://github.com/lulafreire/militancia/issues/59)) ([bc3b32a](https://github.com/lulafreire/militancia/commit/bc3b32af45cd4a06174e4a6edaaf56e3456fed66))
+* **api:** regras de negócio no servidor — engajamento, RSVP, check-in, mapa ([71d31fd](https://github.com/lulafreire/militancia/commit/71d31fd48ccf09c5026523b8c9df8970681ad231))
+* **api:** sobe a API no dev server e habilita login nas contas demo ([#47](https://github.com/lulafreire/militancia/issues/47)) ([ba57192](https://github.com/lulafreire/militancia/commit/ba57192bf06f744f1ff6235ff0341203ba360a7f))
+* **auth:** recuperação de senha, confirmação de e-mail e rate limit (sprint B5) ([2910d72](https://github.com/lulafreire/militancia/commit/2910d72fb2c202b827445e7f57da1cfe6f7f9313))
+* **auth:** sessão real — login, refresh, logout, me, registro ([2910d72](https://github.com/lulafreire/militancia/commit/2910d72fb2c202b827445e7f57da1cfe6f7f9313))
+* **auth:** sessão real — login, refresh, logout, me, registro ([71d31fd](https://github.com/lulafreire/militancia/commit/71d31fd48ccf09c5026523b8c9df8970681ad231))
+* **auth:** sessão real — login, refresh, logout, me, registro ([0aca21f](https://github.com/lulafreire/militancia/commit/0aca21f5bffc03629e4c0229a04929e67f09985c))
+* **auth:** sessão real — login, refresh, logout, me, registro ([0aca21f](https://github.com/lulafreire/militancia/commit/0aca21f5bffc03629e4c0229a04929e67f09985c))
+* **ops:** C4 — x-request-id + memberId nos logs, runbook e release-please ([#65](https://github.com/lulafreire/militancia/issues/65)) ([7d4cd94](https://github.com/lulafreire/militancia/commit/7d4cd94192d16fb309e9fc4d0c4b3313d8bea3b4))
+
+
+### Corrigido
+
+* **api:** C2.1 — capacidade do RSVP de membros atômica (transação + SELECT FOR UPDATE) ([#60](https://github.com/lulafreire/militancia/issues/60)) ([2a3e787](https://github.com/lulafreire/militancia/commit/2a3e7879acb6db2d6d12e11252b2f50980b6f28b))
+* **api:** contagem de capacidade do RSVP de membros inclui RSVPs públicos ([#63](https://github.com/lulafreire/militancia/issues/63)) ([f49537e](https://github.com/lulafreire/militancia/commit/f49537e09bdea9da67539440abe5f79aaea7e09a))
+* **api:** GET /auth/me devolve Member (contrato) em vez de Session ([#55](https://github.com/lulafreire/militancia/issues/55)) ([4b61429](https://github.com/lulafreire/militancia/commit/4b61429246f9c0e53eb1d62cb52a1e6e6c30f005))
+* **api:** mensagem do servidor no HttpError, city vazia aceita e Event no RSVP/check-in ([#53](https://github.com/lulafreire/militancia/issues/53)) ([2992091](https://github.com/lulafreire/militancia/commit/29920910a92e7157a258bf1bd6e32b3693a4b4e0))
+* **api:** omite opcionais nulos do Member (contrato e zod do front) ([#51](https://github.com/lulafreire/militancia/issues/51)) ([a840b44](https://github.com/lulafreire/militancia/commit/a840b449bd13e881f5110992730294739ba10557))
+
+
+### Documentação
+
+* **email:** fecha o MX de entrada do apex no Forward Email ([51cc040](https://github.com/lulafreire/militancia/commit/51cc0402f80f1315742fbf3886d7da492cad0a88))
+* **email:** fecha o MX de entrada do apex no Forward Email ([51cc040](https://github.com/lulafreire/militancia/commit/51cc0402f80f1315742fbf3886d7da492cad0a88))
+* histórico da validação em produção da C2 e do fix de contagem ([#64](https://github.com/lulafreire/militancia/issues/64)) ([418c8bb](https://github.com/lulafreire/militancia/commit/418c8bbf543646ffe0f6221569a13cb36d90d25a))
+
+
+### Testes
+
+* **integracao:** B7.6 — suíte front ↔ API real (opt-in por DATABASE_URL) ([#54](https://github.com/lulafreire/militancia/issues/54)) ([5961a65](https://github.com/lulafreire/militancia/commit/5961a655c99559d72ac69dc699fffce32ba1c2ec))
+
+
+### Diversos
+
+* **deps-dev:** bump @playwright/test from 1.65.1 to 1.65.2 ([#45](https://github.com/lulafreire/militancia/issues/45)) ([20cc9cd](https://github.com/lulafreire/militancia/commit/20cc9cd9310b5d72b9a297bc6dc754d48dd48670))
+* **deps-dev:** bump @testing-library/user-event ([#42](https://github.com/lulafreire/militancia/issues/42)) ([cb38a73](https://github.com/lulafreire/militancia/commit/cb38a73ec43ffddab576751389a2dbf7b6ca25e2))
+* **deps-dev:** bump @types/node from 22.20.5 to 22.20.7 ([#43](https://github.com/lulafreire/militancia/issues/43)) ([5de1535](https://github.com/lulafreire/militancia/commit/5de15351365196966bc3fc336e4cd42a1df4554b))
+* **deps-dev:** bump eslint-config-prettier from 10.1.8 to 10.1.9 ([#41](https://github.com/lulafreire/militancia/issues/41)) ([81d2a9d](https://github.com/lulafreire/militancia/commit/81d2a9df888191563823f1bd14ec8fad35c35873))
+* **deps:** bump maplibre-gl from 6.19.0 to 6.20.0 ([#44](https://github.com/lulafreire/militancia/issues/44)) ([c884dcc](https://github.com/lulafreire/militancia/commit/c884dcca47ba3a2b2fca8e0ffe03f3bfca0a4db7))
+
 ## [0.4.0] - 2026-12-04
 
 Release de **persistência real**: a API deixa de ser apenas um esqueleto. O Postgres entra em
