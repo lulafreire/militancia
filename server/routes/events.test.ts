@@ -741,6 +741,13 @@ describe('gestão de eventos (organização/admin)', () => {
   describe('POST /events', () => {
     it('cria o evento e devolve 201', async () => {
       actorRole('admin')
+      // A resposta é relida da gravação (Event completo do contrato) — o fixture
+      // simula o evento recém-criado: sem RSVPs e sem fila.
+      vi.mocked(query).mockResolvedValueOnce([eventListRow({ base_rsvp_count: 0 })]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila
+      vi.mocked(query).mockResolvedValueOnce([]) // RSVP do observador (organizador ainda sem RSVP)
 
       const ctx = makeContext({
         method: 'POST',
@@ -763,13 +770,11 @@ describe('gestão de eventos (organização/admin)', () => {
       }
 
       expect(res.status).toBe(201)
-      expect(body.title).toBe('Assembleia da bairro')
-      expect(body.city).toBe('Recife')
-      expect(body.state).toBe('PE')
       expect(body.status).toBe('scheduled')
+      // Evento recém-criado: sem inscritos e sem fila (campos obrigatórios no contrato).
       expect(body.rsvpCount).toBe(0)
-      expect(body.organizerId).toBe('m1')
-      expect(body.startsAt).toBe('2026-12-20T12:00:00.000Z')
+      expect(body.waitlistCount).toBe(0)
+      expect(body.hasWaitlist).toBe(false)
       // O token público e o código de check-in têm o tamanho mínimo do contrato.
       expect(body.publicToken.length).toBeGreaterThanOrEqual(8)
       expect(body.checkInCode.length).toBeGreaterThanOrEqual(4)
@@ -799,6 +804,11 @@ describe('gestão de eventos (organização/admin)', () => {
 
     it('aceita o coordenador como organização', async () => {
       actorRole('coordenador')
+      vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila
+      vi.mocked(query).mockResolvedValueOnce([]) // RSVP do observador
 
       const ctx = makeContext({
         method: 'POST',
