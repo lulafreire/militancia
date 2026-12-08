@@ -763,6 +763,8 @@ describe('gestão de eventos (organização/admin)', () => {
         state: string
         status: string
         rsvpCount: number
+        waitlistCount: number
+        hasWaitlist: boolean
         publicToken: string
         checkInCode: string
         organizerId: string
