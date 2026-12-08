@@ -9,6 +9,18 @@ A partir da C4, as novas versões são geradas pelo **release-please**: PRs `fea
 mesclados em `main` alimentam automaticamente o próximo release (PR de release com
 CHANGELOG + version do `package.json`; ao mesclar, tag e GitHub Release).
 
+## [0.5.2](https://github.com/lulafreire/militancia/compare/v0.5.1...v0.5.2) (2026-12-08)
+
+
+### Documentação
+
+* C4 provada em produção (v0.5.0/v0.5.1) e fix do POST /events (histórico) ([#69](https://github.com/lulafreire/militancia/issues/69)) ([3def8f2](https://github.com/lulafreire/militancia/commit/3def8f215ba79e65302a3d9552b40e2e37f02243))
+
+
+### Testes
+
+* **e2e:** C5 — E2E com injeção de falhas contra a API real (Playwright) ([#71](https://github.com/lulafreire/militancia/issues/71)) ([e18f7d4](https://github.com/lulafreire/militancia/commit/e18f7d41c718158736b90d1f7500018b4f2e6639))
+
 ## [0.5.1](https://github.com/lulafreire/militancia/compare/v0.5.0...v0.5.1) (2026-12-08)
 
 
