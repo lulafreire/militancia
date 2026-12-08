@@ -9,6 +9,13 @@ A partir da C4, as novas versões são geradas pelo **release-please**: PRs `fea
 mesclados em `main` alimentam automaticamente o próximo release (PR de release com
 CHANGELOG + version do `package.json`; ao mesclar, tag e GitHub Release).
 
+## [0.5.3](https://github.com/lulafreire/militancia/compare/v0.5.2...v0.5.3) (2026-12-08)
+
+
+### Documentação
+
+* próxima sprint C7 (fila offline) e Trilha C encerrada no backlog ([#72](https://github.com/lulafreire/militancia/issues/72)) ([a3541f0](https://github.com/lulafreire/militancia/commit/a3541f0ca6175f34e48d0455e11bb5978ea646e1))
+
 ## [0.5.2](https://github.com/lulafreire/militancia/compare/v0.5.1...v0.5.2) (2026-12-08)
 
 
