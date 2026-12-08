@@ -520,7 +520,11 @@ export function toEvent(
  * O evento é relido da gravação para que `rsvpCount`, `hasRsvp` e `checkedIn`
  * reflitam a mutação recém-executada (o mock devolve o mesmo `Event`).
  */
-async function eventUpdatedResponse(eventId: string, memberId: string): Promise<Response> {
+async function eventUpdatedResponse(
+  eventId: string,
+  memberId: string,
+  status = 200,
+): Promise<Response> {
   const rows = await query<EventListRow>(
     `SELECT ${EVENT_LIST_COLUMNS} FROM events WHERE id = $1`,
     [eventId],
@@ -536,7 +540,7 @@ async function eventUpdatedResponse(eventId: string, memberId: string): Promise<
       viewerRsvps.get(eventId),
       waitlistCounts.get(eventId) ?? 0,
     ),
-    200,
+    status,
   )
 }
 
@@ -1027,35 +1031,9 @@ export async function createEventHandler(context: RouteContext): Promise<Respons
     )
   })
 
-  return json(
-    {
-      id,
-      title: input.title,
-      description: input.description,
-      address: input.address,
-      city: input.city,
-      state: input.state,
-      lat: input.lat,
-      lng: input.lng,
-      startsAt: input.startsAt,
-      ...(input.endsAt ? { endsAt: input.endsAt } : {}),
-      createdAt: now,
-      updatedAt: now,
-      capacity: input.capacity,
-      rsvpCount: 0,
-      publicToken,
-      checkedIn: false,
-      hasRsvp: false,
-      organizerId: auth.actor.id,
-      category: input.category,
-      ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
-      timezone: input.timezone,
-      ...(input.recurrence ? { recurrence: input.recurrence } : {}),
-      status: 'scheduled',
-      checkInCode,
-    },
-    201,
-  )
+  // A resposta é relida da gravação pelo mesmo caminho dos outros mutantes
+  // (`Event` completo do contrato — incluindo `waitlistCount`/`hasWaitlist`).
+  return eventUpdatedResponse(id, auth.actor.id, 201)
 }
 
 /**
