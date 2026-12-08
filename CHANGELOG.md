@@ -9,6 +9,13 @@ A partir da C4, as novas versões são geradas pelo **release-please**: PRs `fea
 mesclados em `main` alimentam automaticamente o próximo release (PR de release com
 CHANGELOG + version do `package.json`; ao mesclar, tag e GitHub Release).
 
+## [0.5.1](https://github.com/lulafreire/militancia/compare/v0.5.0...v0.5.1) (2026-12-08)
+
+
+### Corrigido
+
+* **api:** POST /events devolve o Event completo do contrato (waitlistCount/hasWaitlist) ([#67](https://github.com/lulafreire/militancia/issues/67)) ([3f8eba2](https://github.com/lulafreire/militancia/commit/3f8eba2bbea9b5dc8b5c698c1beb08fc96d9f741))
+
 ## [0.5.0](https://github.com/lulafreire/militancia/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 
