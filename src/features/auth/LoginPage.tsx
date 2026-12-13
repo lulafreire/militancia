@@ -175,6 +175,14 @@ export function LoginPage() {
           </Stack>
 
           <LanguageSelector label={t('language.change')} />
+
+          {/* C4/C5 — indicador de ambiente: prova visual do modo em execução
+              (API real vs demonstração) para diagnóstico de acesso. */}
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center' }}>
+            {appConfig.useMocks
+              ? 'ambiente: demonstração (mock)'
+              : `ambiente: API real (${appConfig.apiBaseUrl})`}
+          </Typography>
         </Stack>
       </Paper>
     </Box>
