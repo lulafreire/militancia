@@ -15,6 +15,19 @@ vi.mock('./services/directory.service', () => ({
   fetchMemberProfile,
 }))
 
+vi.mock('@/core/stores/auth.store', () => ({
+  useAuthStore: vi.fn(() => ({
+    isAuthenticated: true,
+    member: { id: 'admin-1', name: 'Admin', role: 'admin', email: 'admin@exemplo.org' },
+  })),
+}))
+
+vi.mock('./services/directory.service', () => ({
+  DEFAULT_DIRECTORY_PAGE_SIZE: 12,
+  fetchDirectoryMembers: vi.fn(),
+  fetchMemberProfile,
+}))
+
 const memberProfile: MemberProfile = {
   id: 'm1',
   name: 'Maria Silva',

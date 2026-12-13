@@ -44,6 +44,7 @@ export function ProfilePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const member = useAuthStore((state) => state.member)
+  const isAdmin = member?.role === 'admin'
   const themeMode = useUiStore((state) => state.themeMode)
   const toggleTheme = useUiStore((state) => state.toggleTheme)
   const history = useEngagementHistory()
@@ -242,39 +243,44 @@ export function ProfilePage() {
             <Typography variant="h4" color={level.color}>
               {formatNumber(member.engagementPoints)}
             </Typography>
-            <EngagementChip points={member.engagementPoints} showPoints={false} />
+            {/* E4 — níveis (bronze/prata/ouro) e progresso: visíveis apenas ao admin. */}
+            {isAdmin ? <EngagementChip points={member.engagementPoints} showPoints={false} /> : null}
           </Box>
-          <LinearProgress
-            variant="determinate"
-            value={level.progressToNext}
-            aria-label={
-              level.nextLevel
-                ? t('profile.engagementProgress', {
-                    level: level.nextLevel.label,
-                    percentage: level.progressToNext,
-                  })
-                : t('profile.maxLevelProgress')
-            }
-            aria-valuetext={
-              level.nextLevel
-                ? t('profile.pointsToNext', {
-                    percentage: level.progressToNext,
-                    level: level.nextLevel.label,
-                    points: level.nextLevel.minPoints,
-                  })
-                : t('profile.maxLevelProgress')
-            }
-            sx={{ mt: 2, height: 8, borderRadius: 999 }}
-          />
-          <Typography variant="caption" color="text.secondary">
-            {level.nextLevel
-              ? t('profile.pointsToNext', {
-                  percentage: level.progressToNext,
-                  level: level.nextLevel.label,
-                  points: level.nextLevel.minPoints,
-                })
-              : t('profile.maxLevelProgress')}
-          </Typography>
+          {isAdmin ? (
+            <>
+              <LinearProgress
+                variant="determinate"
+                value={level.progressToNext}
+                aria-label={
+                  level.nextLevel
+                    ? t('profile.engagementProgress', {
+                        level: level.nextLevel.label,
+                        percentage: level.progressToNext,
+                      })
+                    : t('profile.maxLevelProgress')
+                }
+                aria-valuetext={
+                  level.nextLevel
+                    ? t('profile.pointsToNext', {
+                        percentage: level.progressToNext,
+                        level: level.nextLevel.label,
+                        points: level.nextLevel.minPoints,
+                      })
+                    : t('profile.maxLevelProgress')
+                }
+                sx={{ mt: 2, height: 8, borderRadius: 999 }}
+              />
+              <Typography variant="caption" color="text.secondary">
+                {level.nextLevel
+                  ? t('profile.pointsToNext', {
+                      percentage: level.progressToNext,
+                      level: level.nextLevel.label,
+                      points: level.nextLevel.minPoints,
+                    })
+                  : t('profile.maxLevelProgress')}
+              </Typography>
+            </>
+          ) : null}
 
           <Divider sx={{ my: 2 }} />
 

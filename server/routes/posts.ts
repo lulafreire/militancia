@@ -526,14 +526,42 @@ export async function deletePostHandler(context: RouteContext): Promise<Response
     )
   }
 
+  const pool = getPool()
+  if (!pool) return databaseUnavailable()
+
   const now = new Date().toISOString()
-  await query(
-    `UPDATE posts
-        SET status = 'removed',
-            updated_at = $1
-      WHERE id = $2`,
-    [now, postId],
-  )
+
+  // E5 — exclusão em transação com estorno da pontuação: os eventos de
+  // engajamento da publicação (type 'post', do autor) são removidos e o total
+  // materializado do autor é decrementado na mesma transação.
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `UPDATE posts
+          SET status = 'removed',
+              updated_at = $1
+        WHERE id = $2`,
+      [now, postId],
+    )
+
+    const estorno = await client.query<{ quantity: number }>(
+      `DELETE FROM engagement_events
+        WHERE member_id = $1
+          AND type = 'post'
+          AND reference_id = $2
+        RETURNING quantity`,
+      [memberId, postId],
+    )
+    const pontos = estorno.rows.reduce((soma, row) => soma + row.quantity, 0)
+    if (pontos > 0) {
+      await client.query(
+        `UPDATE members
+            SET engagement_points = GREATEST(0, engagement_points - $1),
+                updated_at = $2
+          WHERE id = $3`,
+        [pontos, now, memberId],
+      )
+    }
+  })
 
   return noContent()
 }
