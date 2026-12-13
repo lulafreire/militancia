@@ -670,7 +670,7 @@ describe('rotas de eventos', () => {
 
     it('retorna 409 quando janela de check-in está fechada (antes)', async () => {
       const eventAntes = eventRow({
-        starts_at: new Date('2026-12-10T14:00:00Z'), // começa daqui a 4h
+        starts_at: new Date(Date.now() + 4 * 60 * 60 * 1000), // começa daqui a 4h (relativo — não vence)
       })
       vi.mocked(query).mockResolvedValueOnce([eventAntes])
 
