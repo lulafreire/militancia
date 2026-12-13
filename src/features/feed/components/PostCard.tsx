@@ -230,7 +230,6 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
             p: 0.5,
             mr: -0.5,
           }}
-          aria-label={t('feed.viewAuthorProfile', { name: authorName })}
         >
           <InitialsAvatar name={authorName} avatarUrl={author?.avatarUrl} size={40} />
           <Box sx={{ minWidth: 0, flex: 1 }}>
