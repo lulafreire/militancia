@@ -114,9 +114,13 @@ export function LoginPage() {
             {t('auth.loginSubtitle')}
           </Typography>
 
-          <Alert severity="info" icon={false} sx={{ py: 0.5 }}>
-            {t('auth.demoHint')}
-          </Alert>
+          {/* O aviso de demonstração (e os atalhos de contas mock) só existem no
+              modo mock — em API real eles eram um aviso mentiroso e estático. */}
+          {appConfig.useMocks ? (
+            <Alert severity="info" icon={false} sx={{ py: 0.5 }}>
+              {t('auth.demoHint')}
+            </Alert>
+          ) : null}
 
           {sessionExpired ? <Alert severity="warning">{t('errors.sessionExpired')}</Alert> : null}
 
@@ -144,20 +148,22 @@ export function LoginPage() {
             {submitting ? t('common.loading') : t('auth.enter')}
           </Button>
 
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            {DEMO_ACCOUNTS.map((account) => (
-              <Chip
-                key={account.email}
-                label={account.label}
-                size="small"
-                variant="outlined"
-                onClick={() => {
-                  setEmail(account.email)
-                  setPassword('demo123')
-                }}
-              />
-            ))}
-          </Box>
+          {appConfig.useMocks ? (
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              {DEMO_ACCOUNTS.map((account) => (
+                <Chip
+                  key={account.email}
+                  label={account.label}
+                  size="small"
+                  variant="outlined"
+                  onClick={() => {
+                    setEmail(account.email)
+                    setPassword('demo123')
+                  }}
+                />
+              ))}
+            </Box>
+          ) : null}
 
           <Stack direction="row" spacing={1} justifyContent="space-between" alignItems="center">
             <Button component={RouterLink} to="/cadastro" variant="text" size="small">
