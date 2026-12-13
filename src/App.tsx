@@ -7,6 +7,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { ErrorBoundary } from '@/core/components/ErrorBoundary'
 import { SessionRevalidation } from '@/core/components/SessionRevalidation'
 import { ServiceWorkerMessages } from '@/core/components/ServiceWorkerMessages'
+import { UpdatePrompt } from '@/core/components/UpdatePrompt'
 import { queryClient } from '@/core/queryClient'
 import { useUiStore } from '@/core/stores/ui.store'
 import { createAppTheme } from '@/core/theme/theme'
@@ -37,6 +38,9 @@ export default function App() {
             <SessionRevalidation />
             {/* Treats as mensagens do Service Worker (push e fila offline). */}
             <ServiceWorkerMessages />
+            {/* E1: prompt de atualização global — inclusive no login, onde o
+                usuário podia ficar preso com um Service Worker antigo. */}
+            <UpdatePrompt />
             <AppRouter />
           </BrowserRouter>
         </ThemeProvider>

@@ -37,7 +37,6 @@ import { useUiStore } from '@/core/stores/ui.store'
 import { InitialsAvatar } from '@/core/components/InitialsAvatar'
 import { InstallBanner } from '@/core/components/InstallBanner'
 import { OfflineBanner } from '@/core/components/OfflineBanner'
-import { UpdatePrompt } from '@/core/components/UpdatePrompt'
 import { LanguageSelector } from '@/core/components/LanguageSelector'
 import { useOfflineQueue } from '@/core/hooks/useOfflineQueue'
 import { initials } from '@/core/utils/format'
@@ -244,7 +243,6 @@ export function AppLayout() {
       >
         <OfflineBanner />
         <InstallBanner />
-        <UpdatePrompt />
         {pending > 0 ? (
           <Alert severity="info" sx={{ mb: 2 }}>
             {t('pwa.pendingActions', { count: pending })}

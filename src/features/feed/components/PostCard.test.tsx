@@ -1,5 +1,6 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/core/i18n'
 import type { MemberSummary, Post } from '@/core/types/domain'
@@ -11,6 +12,8 @@ const useUpdatePost = vi.hoisted(() => vi.fn())
 const useDeletePost = vi.hoisted(() => vi.fn())
 const useReportPost = vi.hoisted(() => vi.fn())
 const useMediaUrl = vi.hoisted(() => vi.fn())
+const uploadPostImages = vi.hoisted(() => vi.fn())
+const fetchMemberProfile = vi.hoisted(() => vi.fn())
 
 vi.mock('../hooks/useFeed', () => ({
   useToggleLike,
@@ -21,6 +24,14 @@ vi.mock('../hooks/useFeed', () => ({
 }))
 
 vi.mock('@/core/hooks/useMediaUrl', () => ({ useMediaUrl }))
+
+vi.mock('../services/feed.service', () => ({
+  uploadPostImages,
+}))
+
+vi.mock('@/features/directory/services/directory.service', () => ({
+  fetchMemberProfile,
+}))
 
 interface MutationOptions {
   onSuccess?: (data: unknown) => void
@@ -81,8 +92,13 @@ interface RenderCardOptions {
 }
 
 function renderCard({ post = makePost(), currentMemberId = 'member-1' }: RenderCardOptions = {}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
   return render(
-    <PostCard post={post} author={author} memberNames={memberNames} currentMemberId={currentMemberId} />,
+    <QueryClientProvider client={client}>
+      <PostCard post={post} author={author} memberNames={memberNames} currentMemberId={currentMemberId} />
+    </QueryClientProvider>,
   )
 }
 
@@ -319,9 +335,9 @@ describe('PostCard', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }))
 
     expect(updatePost.mutate).toHaveBeenCalledWith(
-      { postId: 'post-1', content: 'Novo conteúdo' },
-      expect.anything(),
-    )
+        { postId: 'post-1', content: 'Novo conteúdo', imageUrls: [] },
+        expect.anything(),
+      )
   })
 
   it('não salva a edição quando o texto fica vazio', async () => {
@@ -484,4 +500,29 @@ describe('PostCard', () => {
 
     expect(screen.queryByTestId('post-image')).not.toBeInTheDocument()
   })
+    it('edita mantendo as imagens existentes e envia as URLs (E3)', async () => {
+      const user = userEvent.setup()
+      renderCard({
+        post: makePost({ imageUrls: ['https://militancia.lulafreire.com.br/api/media/existente'] }),
+      })
+
+      await openMenu(user)
+      await user.click(await screen.findByRole('menuitem', { name: 'Editar publicação' }))
+
+      const dialog = await screen.findByRole('dialog')
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Remover foto' })).toBeInTheDocument())
+      await expect(within(dialog).getByRole('button', { name: 'Adicionar fotos' })).toBeEnabled()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+
+      expect(updatePost.mutate).toHaveBeenCalledWith(
+        {
+          postId: 'post-1',
+          content: expect.any(String),
+          imageUrls: ['https://militancia.lulafreire.com.br/api/media/existente'],
+        },
+        expect.anything(),
+      )
+    })
+
 })

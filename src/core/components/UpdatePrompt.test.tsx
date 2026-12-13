@@ -44,4 +44,15 @@ describe('UpdatePrompt', () => {
 
     expect(serviceWorkerUpdate.update).toHaveBeenCalledTimes(1)
   })
+
+  it('oferece a opção "Depois" e some quando dispensado (E1)', async () => {
+    const user = userEvent.setup()
+    serviceWorkerUpdate.needRefresh = true
+
+    render(<UpdatePrompt />)
+
+    await user.click(screen.getByRole('button', { name: 'Depois' }))
+
+    expect(screen.queryByText('Nova versão disponível')).not.toBeInTheDocument()
+  })
 })

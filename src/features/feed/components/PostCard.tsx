@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -14,6 +14,7 @@ import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate'
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline'
 import CloseIcon from '@mui/icons-material/Close'
 import DeleteIcon from '@mui/icons-material/Delete'
@@ -29,6 +30,9 @@ import { FeedbackSnackbar } from '@/core/components/FeedbackSnackbar'
 import { useMediaUrl } from '@/core/hooks/useMediaUrl'
 import { formatRelativeTime } from '@/core/utils/format'
 import type { MemberSummary, Post, ReportReason } from '@/core/types/domain'
+import { MAX_POST_IMAGES, prepareImage, validateImageFile, validateImageSelection } from '../utils/images'
+import { uploadPostImages } from '../services/feed.service'
+import { AuthorProfileModal } from './AuthorProfileModal'
 import {
   useAddComment,
   useDeletePost,
@@ -67,6 +71,11 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
   const [editing, setEditing] = useState(false)
   const [editContent, setEditContent] = useState(post.content)
+  const [editImages, setEditImages] = useState<string[]>([])
+  const [editPreparando, setEditPreparando] = useState(false)
+  const editFileInputRef = useRef<HTMLInputElement>(null)
+  const [authorModalOpen, setAuthorModalOpen] = useState(false)
+  const [orientations, setOrientations] = useState<Record<number, 'retrato' | 'paisagem'>>({})
   const [deleting, setDeleting] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [reportReason, setReportReason] = useState<ReportReason>('spam')
@@ -81,6 +90,17 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
   const images = post.imageUrls ?? []
   const authorName = author?.name ?? t('common.unknownMember')
   const isAuthor = Boolean(currentMemberId && currentMemberId === post.authorId)
+
+  // E9 — colunas da grade: máx. 3 com retrato, 2 se houver paisagem
+  // (antes de as imagens carregarem, assume 3).
+  const orientacoes = images.map((_, index) => orientations[index]).filter(Boolean)
+  const colunas = images.length <= 1 ? 1 : orientacoes.includes('paisagem') ? 2 : 3
+
+  const handleOrientation = (index: number, orientacao: 'retrato' | 'paisagem') => {
+    setOrientations((current) =>
+      current[index] === orientacao ? current : { ...current, [index]: orientacao },
+    )
+  }
 
   const handleComment = () => {
     const value = comment.trim()
@@ -102,9 +122,9 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
 
   const handleSaveEdit = () => {
     const value = editContent.trim()
-    if (!value && images.length === 0) return
+    if (!value && editImages.length === 0) return
     updatePost.mutate(
-      { postId: post.id, content: value },
+      { postId: post.id, content: value, imageUrls: editImages },
       {
         onSuccess: () => {
           setEditing(false)
@@ -117,6 +137,48 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
           }),
       },
     )
+  }
+
+  /** E3 — inclusão de fotos na edição (mesmo fluxo da criação). */
+  const handleEditFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+
+    const files = Array.from(fileList)
+    const selectionError = validateImageSelection(files, editImages.length)
+    if (selectionError) {
+      setFeedback({
+        message: t(`feed.imageErrors.${selectionError}`, { max: MAX_POST_IMAGES }),
+        severity: 'error',
+      })
+    }
+
+    const remaining = Math.max(0, MAX_POST_IMAGES - editImages.length)
+    const selected = files.slice(0, remaining)
+    if (selected.length === 0) return
+
+    setEditPreparando(true)
+    try {
+      const preparadas: string[] = []
+      for (const file of selected) {
+        const validation = validateImageFile(file)
+        if (validation) {
+          setFeedback({
+            message: t(`feed.imageErrors.${validation}`, { size: 5 }),
+            severity: 'error',
+          })
+          continue
+        }
+        preparadas.push(await prepareImage(file))
+      }
+      if (preparadas.length > 0) {
+        const urls = await uploadPostImages(preparadas)
+        setEditImages((current) => [...current, ...urls].slice(0, MAX_POST_IMAGES))
+      }
+    } catch {
+      setFeedback({ message: t('common.error'), severity: 'error' })
+    } finally {
+      setEditPreparando(false)
+    }
   }
 
   const handleDelete = () => {
@@ -154,17 +216,34 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack direction="row" spacing={1.5} alignItems="center">
-        <InitialsAvatar name={authorName} avatarUrl={author?.avatarUrl} size={40} />
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="subtitle2" noWrap>
-            {authorName}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {author ? `${author.city} · ` : ''}
-            {formatRelativeTime(post.createdAt)}
-            {post.editedAt ? ` · ${t('feed.editedAt')}` : ''}
-          </Typography>
-        </Box>
+        <ButtonBase
+          onClick={() => (post.authorId ? setAuthorModalOpen(true) : undefined)}
+          disabled={!post.authorId}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.5,
+            minWidth: 0,
+            flex: 1,
+            textAlign: 'left',
+            borderRadius: 1,
+            p: 0.5,
+            mr: -0.5,
+          }}
+          aria-label={t('feed.viewAuthorProfile', { name: authorName })}
+        >
+          <InitialsAvatar name={authorName} avatarUrl={author?.avatarUrl} size={40} />
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography variant="subtitle2" noWrap>
+              {authorName}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {author ? `${author.city} · ` : ''}
+              {formatRelativeTime(post.createdAt)}
+              {post.editedAt ? ` · ${t('feed.editedAt')}` : ''}
+            </Typography>
+          </Box>
+        </ButtonBase>
         <IconButton
           aria-label={t('feed.authorMenu')}
           aria-haspopup="menu"
@@ -184,7 +263,7 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
           sx={{
             mt: 1.5,
             display: 'grid',
-            gridTemplateColumns: images.length === 1 ? '1fr' : 'repeat(2, minmax(0, 1fr))',
+            gridTemplateColumns: `repeat(${colunas}, minmax(0, 1fr))`,
             gap: 1,
           }}
         >
@@ -194,8 +273,8 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
               src={src}
               index={index}
               authorName={authorName}
-              single={images.length === 1}
               onOpen={(resolved) => setPreview({ src: resolved, index })}
+              onOrientation={(orientacao) => handleOrientation(index, orientacao)}
             />
           ))}
         </Box>
@@ -309,6 +388,7 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
             onClick={() => {
               setMenuAnchor(null)
               setEditContent(post.content)
+              setEditImages(post.imageUrls ?? [])
               setEditing(true)
             }}
           >
@@ -351,6 +431,74 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
               value={editContent}
               onChange={(event) => setEditContent(event.target.value)}
               slotProps={{ htmlInput: { maxLength: 1000 } }}
+            />
+
+            {/* E3 — edição com imagens: mantém as existentes, permite remover e incluir. */}
+            {editImages.length > 0 ? (
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
+                  gap: 1,
+                }}
+              >
+                {editImages.map((src, index) => (
+                  <Box
+                    key={`${index}-${src.slice(0, 32)}`}
+                    sx={{
+                      position: 'relative',
+                      aspectRatio: '1',
+                      borderRadius: 2,
+                      overflow: 'hidden',
+                      border: 1,
+                      borderColor: 'divider',
+                    }}
+                  >
+                    <Box
+                      component="img"
+                      src={src}
+                      alt={t('feed.photoPreviewAlt', { index: index + 1 })}
+                      sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                    <IconButton
+                      size="small"
+                      aria-label={t('feed.removePhoto')}
+                      onClick={() =>
+                        setEditImages((current) => current.filter((_, imageIndex) => imageIndex !== index))
+                      }
+                      sx={{
+                        position: 'absolute',
+                        top: 2,
+                        right: 2,
+                        bgcolor: 'rgba(0, 0, 0, 0.55)',
+                        color: 'common.white',
+                        '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.75)' },
+                      }}
+                    >
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                ))}
+              </Box>
+            ) : null}
+
+            <Button
+              startIcon={<AddPhotoAlternateIcon />}
+              onClick={() => editFileInputRef.current?.click()}
+              disabled={editPreparando || updatePost.isPending || editImages.length >= MAX_POST_IMAGES}
+            >
+              {editPreparando ? t('common.loading') : t('feed.addPhotos')}
+            </Button>
+            <input
+              ref={editFileInputRef}
+              type="file"
+              hidden
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => {
+                void handleEditFiles(event.target.files)
+                event.target.value = ''
+              }}
             />
           </Stack>
         </DialogContent>
@@ -450,6 +598,13 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
         onAction={feedback?.onAction}
         onClose={() => setFeedback(null)}
       />
+
+      <AuthorProfileModal
+        open={authorModalOpen}
+        memberId={post.authorId}
+        fallbackName={authorName}
+        onClose={() => setAuthorModalOpen(false)}
+      />
     </Paper>
   )
 }
@@ -458,12 +613,15 @@ interface PostImageProps {
   src: string
   index: number
   authorName: string
-  single: boolean
   onOpen: (resolvedSrc: string) => void
+  onOrientation: (orientacao: 'retrato' | 'paisagem') => void
 }
 
-/** Imagem do post: resolve referências locais (`mock-media://`) antes de exibir. */
-function PostImage({ src, index, authorName, single, onOpen }: PostImageProps) {
+/**
+ * E9 — imagem do post **completa**, sem corte: altura natural (aspect ratio
+ * original). Reporta a orientação para o cálculo das colunas da grade.
+ */
+function PostImage({ src, index, authorName, onOpen, onOrientation }: PostImageProps) {
   const { t } = useTranslation()
   const resolved = useMediaUrl(src)
 
@@ -481,12 +639,11 @@ function PostImage({ src, index, authorName, single, onOpen }: PostImageProps) {
         alt={t('feed.photoAlt', { name: authorName, index: index + 1 })}
         data-testid="post-image"
         loading="lazy"
-        sx={{
-          display: 'block',
-          width: '100%',
-          height: single ? { xs: 240, sm: 320 } : 160,
-          objectFit: 'cover',
+        onLoad={(event) => {
+          const imagem = event.currentTarget
+          onOrientation(imagem.naturalWidth > imagem.naturalHeight ? 'paisagem' : 'retrato')
         }}
+        sx={{ display: 'block', width: '100%', height: 'auto' }}
       />
     </ButtonBase>
   )
