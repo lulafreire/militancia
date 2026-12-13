@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
@@ -9,12 +10,19 @@ import { useServiceWorkerUpdate } from '@/core/hooks/useServiceWorkerUpdate'
 /**
  * Prompt de "nova versão disponível" (P1-09).
  * A atualização só acontece depois da confirmação do usuário.
+ *
+ * E1 — correções de comportamento:
+ * - montado globalmente (inclusive no login, onde o usuário podia ficar preso
+ *   com um Service Worker antigo e sem como atualizar);
+ * - botão "Depois": dispensa o aviso até a próxima pendência real, para não
+ *   ficar constante na tela.
  */
 export function UpdatePrompt() {
   const { t } = useTranslation()
   const { needRefresh, update } = useServiceWorkerUpdate()
+  const [dispensado, setDispensado] = useState(false)
 
-  if (!needRefresh) return null
+  if (!needRefresh || dispensado) return null
 
   return (
     <Paper
@@ -31,6 +39,9 @@ export function UpdatePrompt() {
       </Box>
       <Button size="small" variant="contained" onClick={update}>
         {t('pwa.updateNow')}
+      </Button>
+      <Button size="small" onClick={() => setDispensado(true)}>
+        {t('pwa.updateLater')}
       </Button>
     </Paper>
   )

@@ -40,6 +40,17 @@ export function useServiceWorkerUpdate() {
     }
   }, [offlineReady])
 
+  // E1 — garantia de efetivação: enquanto houver uma atualização pendente,
+  // quando o Service Worker novo assumir o controle (`controllerchange`) a
+  // página recarrega para servir o app novo. Sem isso, o clique em "Atualizar
+  // agora" podia não se concretizar (banner constante).
+  useEffect(() => {
+    if (!needRefresh) return
+    const onControllerChange = () => window.location.reload()
+    navigator.serviceWorker?.addEventListener('controllerchange', onControllerChange)
+    return () => navigator.serviceWorker?.removeEventListener('controllerchange', onControllerChange)
+  }, [needRefresh])
+
   return {
     needRefresh,
     offlineReady,
