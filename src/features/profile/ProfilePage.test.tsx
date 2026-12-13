@@ -38,7 +38,7 @@ const member: Member = {
   id: 'm1',
   name: 'Ana Souza',
   email: 'ana.souza@militancia.org',
-  role: 'coordenador',
+  role: 'admin',
   city: 'São Paulo',
   state: 'SP',
   lat: -23.5505,
@@ -131,7 +131,7 @@ describe('ProfilePage', () => {
 
     expect(screen.getByRole('heading', { name: 'Meu perfil' })).toBeInTheDocument()
     expect(await screen.findByText('Coordenação estadual SP.')).toBeInTheDocument()
-    expect(screen.getByText('Coordenador(a)')).toBeInTheDocument()
+    expect(screen.getByText('Admin')).toBeInTheDocument()
     expect(screen.getByText('320')).toBeInTheDocument()
     expect(screen.getByText('Ouro')).toBeInTheDocument()
   })

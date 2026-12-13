@@ -495,6 +495,12 @@ export const mockDb = {
     if (post.authorId !== authorId) throw new Error('Você só pode excluir suas próprias publicações')
     post.status = 'removed'
     post.updatedAt = new Date().toISOString()
+
+    // E5 — estorna a pontuação da publicação excluída.
+    const autor = members.find((item) => item.id === authorId)
+    if (autor) {
+      autor.engagementPoints = Math.max(0, autor.engagementPoints - 3)
+    }
   },
 
   moderatePost(postId: string, actorId: string, action: 'remove' | 'restore'): Post {

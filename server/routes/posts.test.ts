@@ -449,20 +449,29 @@ describe('PUT /posts/:postId', () => {
 })
 
 describe('DELETE /posts/:postId', () => {
-  it('remove a publicação do feed e devolve 204', async () => {
-    vi.mocked(query).mockResolvedValueOnce([postRow()])
+  it('remove a publicação em transação e estorna a pontuação do autor (E5)', async () => {
+      clientQuery
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE posts (status removed)
+        .mockResolvedValueOnce({ rows: [{ quantity: 3 }] }) // estorno do engajamento
+        .mockResolvedValueOnce({ rows: [] }) // UPDATE members (pontos)
+      vi.mocked(query).mockResolvedValueOnce([postRow()]) // findPost
 
-    const ctx = makeContext({
-      method: 'DELETE',
-      headers: { authorization: 'Bearer ' + token('m1') },
-      params: { postId: 'p1' },
+      const ctx = makeContext({
+        method: 'DELETE',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        params: { postId: 'p1' },
+      })
+      const res = await deletePostHandler(ctx)
+
+      expect(res.status).toBe(204)
+
+      // Na mesma transação: status da publicação + estorno do engajamento.
+      const sqls = clientQuery.mock.calls.map(([sql]) => sql as string)
+      expect(sqls[0]).toContain("status = 'removed'")
+      expect(sqls[1]).toContain('DELETE FROM engagement_events')
+      expect(sqls[2]).toContain('engagement_points = GREATEST(0, engagement_points -')
+      expect((clientQuery.mock.calls[1][1] as unknown[]).slice(0, 2)).toEqual(['m1', 'p1'])
     })
-    const res = await deletePostHandler(ctx)
-
-    expect(res.status).toBe(204)
-    const sql = String(vi.mocked(query).mock.calls[1][0])
-    expect(sql).toContain("status = 'removed'")
-  })
 
   it('devolve 403 quando a publicação é de outra pessoa', async () => {
     vi.mocked(query).mockResolvedValueOnce([postRow({ author_id_snapshot: 'm9' })])
