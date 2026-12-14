@@ -1,7 +1,7 @@
 import { appConfig } from '@/core/config/appConfig'
 import { apiClient } from '@/core/services/api.client'
 import { isAbortError } from '@/core/services/httpError'
-import { geocodingResultListSchema } from '@/core/schemas'
+import { geocodingResultListSchema, geocodeReverseSchema } from '@/core/schemas'
 import type { GeocodingResult } from '@/core/types/domain'
 
 export interface GeocodingSearchOptions {
@@ -133,6 +133,34 @@ export async function searchAddress(
   const results = geocodingResultListSchema.parse(response.data)
   writeCache(key, results)
   return results
+}
+
+/**
+ * E6 — geocodificação reversa pelo proxy da API: resolve o endereço textual a
+ * partir das coordenadas do GPS (usado no onboarding para preencher o campo de
+ * endereço automaticamente).
+ */
+export async function reverseGeocode(
+  lat: number,
+  lng: number,
+  options: GeocodingSearchOptions = {},
+): Promise<string> {
+  if (options.signal?.aborted) throw createAbortError()
+
+  if (appConfig.useMocks) {
+    await abortableDelay(120, options.signal)
+    return MOCK_PLACES[0]?.label ?? 'Endereço de demonstração'
+  }
+
+  const response = await enqueueRequest(
+    () =>
+      apiClient.get('/geocode/reverse', {
+        params: { lat, lng },
+        signal: options.signal,
+      }),
+    options.signal,
+  )
+  return geocodeReverseSchema.parse(response.data).label
 }
 
 interface MockPlace extends GeocodingResult {

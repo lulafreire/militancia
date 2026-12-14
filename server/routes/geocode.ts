@@ -157,9 +157,55 @@ async function consultarProvedor(
   return resultados
 }
 
+/** Consulta o Nominatim reverso e devolve o endereço textual. */
+async function consultarProvedorReverso(lat: number, lng: number, providerUrl: string): Promise<string> {
+  await aguardarProvedor()
+
+  const url = new URL(providerUrl.replace(/\/search$/, '/reverse'))
+  url.searchParams.set('lat', String(lat))
+  url.searchParams.set('lon', String(lng))
+  url.searchParams.set('format', 'jsonv2')
+  url.searchParams.set('accept-language', 'pt-BR')
+
+  const response = await fetch(url, {
+    headers: { 'User-Agent': PROVIDER_USER_AGENT, Accept: 'application/json' },
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  })
+  if (!response.ok) {
+    throw new Error(`provedor respondeu ${response.status}`)
+  }
+
+  const dados = (await response.json()) as { display_name?: unknown }
+  if (typeof dados.display_name !== 'string' || dados.display_name.trim() === '') {
+    throw new Error('provedor não resolveu o endereço')
+  }
+  return dados.display_name
+}
+
 // ---------------------------------------------------------------------------
 // Cache compartilhado
 // ---------------------------------------------------------------------------
+
+async function lerCacheReverso(chave: string): Promise<{ label: string } | null> {
+  const rows = await query<{ label: string }>(
+    `SELECT results->>'label' AS label FROM geocode_cache WHERE cache_key = $1 AND expires_at > now()`,
+    [chave],
+  )
+  return rows[0]?.label ? { label: rows[0].label } : null
+}
+
+async function gravarCacheReverso(chave: string, label: string): Promise<void> {
+  await query(
+    `INSERT INTO geocode_cache (cache_key, results, expires_at)
+     VALUES ($1, jsonb_build_object('label', $2::text), now() + ${CACHE_TTL_SQL})
+     ON CONFLICT (cache_key) DO UPDATE
+        SET results = jsonb_build_object('label', $2::text),
+            created_at = now(),
+            expires_at = EXCLUDED.expires_at`,
+    [chave, label],
+  )
+  await query(`DELETE FROM geocode_cache WHERE expires_at < now()`)
+}
 
 function chaveDeCache(consulta: string, limite: number): string {
   return `${consulta.toLocaleLowerCase('pt-BR')}|${limite}`
@@ -205,6 +251,64 @@ async function gravarCache(chave: string, resultados: GeocodeResult[]): Promise<
 // ---------------------------------------------------------------------------
 // Handler
 // ---------------------------------------------------------------------------
+
+/** `GET /geocode/reverse?lat=&lng=` — resolve o endereço a partir das coordenadas. */
+export async function reverseGeocodeHandler(context: RouteContext): Promise<Response> {
+  const env = parseEnv()
+  if (!env.ok) {
+    return json({ status: 'error', issues: env.issues }, 503)
+  }
+
+  const memberId = await currentMemberId(context)
+  if (!memberId) {
+    return json({ message: 'Token de acesso não informado.', code: 'missing_access_token' }, 401)
+  }
+
+  if (!getPool()) return databaseUnavailable()
+
+  const lat = Number(context.url.searchParams.get('lat'))
+  const lng = Number(context.url.searchParams.get('lng'))
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return validationErrorResponse('Informe coordenadas válidas (`lat` entre -90 e 90, `lng` entre -180 e 180).')
+  }
+
+  if (!dentroDoLimite(memberId)) {
+    logger.warn('geocode.rate_limited', { memberId, path: '/geocode/reverse' })
+    return json(
+      { message: 'Muitas buscas de endereço. Tente novamente em instantes.', code: 'rate_limited' },
+      429,
+    )
+  }
+
+  // Cache compartilhado: chave arredondada a ~1 m (5 casas decimais).
+  const chave = `reverse|${lat.toFixed(5)}|${lng.toFixed(5)}`
+  const emCache = await lerCacheReverso(chave)
+  if (emCache) {
+    return json(emCache)
+  }
+
+  try {
+    const label = await consultarProvedorReverso(lat, lng, env.env.GEOCODE_PROVIDER_URL ?? DEFAULT_PROVIDER_URL)
+    await gravarCacheReverso(chave, label)
+    return json({ label })
+  } catch (error) {
+    logger.warn('geocode.reverse_failed', {
+      memberId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return json(
+      { message: 'Serviço de geocodificação indisponível no momento.', code: 'geocoding_unavailable' },
+      503,
+    )
+  }
+}
 
 /** `GET /geocode/search?q=&limit=` — busca de endereços pelo proxy autenticado. */
 export async function searchGeocodeHandler(context: RouteContext): Promise<Response> {

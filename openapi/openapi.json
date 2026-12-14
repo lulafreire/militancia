@@ -564,6 +564,43 @@
         }
       }
     },
+    "/geocode/reverse": {
+      "get": {
+        "operationId": "reverseGeocode",
+        "tags": ["geocode"],
+        "summary": "Resolve o endereço a partir de coordenadas (geocodificação reversa).",
+        "description": "Proxy com as mesmas garantias do /search: cache compartilhado, rate limit, User-Agent do provedor e a política de uso. Usado pelo onboarding para preencher o endereço a partir da localização atual do navegador.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "number", "minimum": -90, "maximum": 90 }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "number", "minimum": -180, "maximum": 180 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Endereço resolvido.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GeoReverseResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
     "/posts": {
       "get": {
         "operationId": "listPosts",
@@ -1808,6 +1845,16 @@
           "label": { "type": "string" },
           "lat": { "type": "number", "minimum": -90, "maximum": 90 },
           "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+        }
+      },
+      "GeoReverseResult": {
+        "type": "object",
+        "required": ["label"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Endereço textual resolvido a partir das coordenadas."
+          }
         }
       },
       "EventRecurrence": {

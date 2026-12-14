@@ -56,7 +56,7 @@ import {
 } from './admin.js'
 import { getMediaHandler, uploadMediaHandler } from './media.js'
 import { subscribePushHandler, unsubscribePushHandler } from './push.js'
-import { searchGeocodeHandler } from './geocode.js'
+import { reverseGeocodeHandler, searchGeocodeHandler } from './geocode.js'
 import { getPublicEventHandler, createPublicRsvpHandler } from './public.js'
 
 /**
@@ -340,6 +340,12 @@ export const routes: Route[] = [
     path: '/geocode/search',
     operationId: 'searchGeocode',
     handler: searchGeocodeHandler,
+  },
+  {
+    method: 'GET',
+    path: '/geocode/reverse',
+    operationId: 'reverseGeocode',
+    handler: reverseGeocodeHandler,
   },
 
   // ── push — sprint C3 ──────────────────────────────────────────────────────────

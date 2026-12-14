@@ -96,6 +96,13 @@ function deterministicBearing(seed: string): number {
 }
 
 function resolveDistrictBase(member: Member): Coordinates {
+  // E6 — o bairro deve ficar NO BAIRRO: usa o ponto real do militante como base
+  // (o centroide da capital/estado colocava o marcador a centenas de km para
+  // quem mora no interior). O centroide permanece apenas como fallback para
+  // membros sem coordenadas — e esses nem aparecem no mapa (lat IS NOT NULL).
+  if (typeof member.lat === 'number' && typeof member.lng === 'number') {
+    return { lat: member.lat, lng: member.lng }
+  }
   const city = CITY_CENTROIDS[member.city.trim()]
   if (city) return city
 
