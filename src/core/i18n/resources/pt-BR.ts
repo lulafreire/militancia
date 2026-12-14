@@ -518,6 +518,14 @@ export const ptBR = {
     updateDone: 'App atualizado.',
     pendingActions: '{{count}} ações aguardando conexão',
   },
+  notifications: {
+    title: 'Notificações',
+    unreadCount: '{{count}} não lida(s)',
+    markAllRead: 'Marcar todas como lidas',
+    empty: 'Você não tem notificações ainda.',
+        previous: 'Anterior',
+        next: 'Próxima',
+  },
   errors: {
     notFound: 'Página não encontrada',
     backHome: 'Voltar ao início',

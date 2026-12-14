@@ -150,6 +150,24 @@ export interface PublicRsvp {
 /** C2.3: `waiting` = na fila de espera (a promoção vira `confirmed`). */
 export type RsvpStatus = 'confirmed' | 'cancelled' | 'waiting'
 
+/** F5 — tipos de notificação da plataforma. */
+export type NotificationType =
+  | 'comentario'
+  | 'curtida'
+  | 'evento_interesse'
+  | 'evento_proximidade'
+  | 'chat'
+  | 'interacao'
+
+export interface NotificationItem {
+  id: string
+  type: NotificationType
+  payload: Record<string, unknown>
+  url: string
+  readAt?: string
+  createdAt: string
+}
+
 export interface Rsvp {
   id: string
   eventId: string

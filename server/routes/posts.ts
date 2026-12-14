@@ -5,6 +5,7 @@ import type { RouteContext } from '../lib/types.js'
 import { getPool, query, withTransaction } from '../lib/db.js'
 import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
 import { recordEngagementEvent } from '../lib/engagement.js'
+import { notify } from '../lib/notifications.js'
 import { sendPushToMember } from '../lib/push.js'
 
 /** Tamanho de página padrão do feed (o mesmo do front). */
@@ -601,6 +602,7 @@ export async function likePostHandler(context: RouteContext): Promise<Response> 
   if (!pool) return databaseUnavailable()
 
   const now = new Date().toISOString()
+  let curtidaNova = false
 
   await withTransaction(pool, async (client) => {
     const inserted = await client.query(
@@ -611,6 +613,7 @@ export async function likePostHandler(context: RouteContext): Promise<Response> 
     )
 
     if (affectedRows(inserted) > 0) {
+      curtidaNova = true
       await client.query(
         `UPDATE posts SET likes_count = likes_count + 1 WHERE id = $1`,
         [postId],
@@ -631,6 +634,25 @@ export async function likePostHandler(context: RouteContext): Promise<Response> 
       [postId],
     )
   })
+
+  // F5 — notifica o autor da publicação sobre a nova curtida.
+  if (curtidaNova) {
+    const alvo = await query<{ author_id: string | null; curtidor: string | null }>(
+      `SELECT p.author_id,
+              (SELECT c.name FROM members c WHERE c.id = $2) AS curtidor
+         FROM posts p
+        WHERE p.id = $1`,
+      [postId, memberId],
+    )
+    const autorId = alvo[0]?.author_id
+    if (autorId && autorId !== memberId && alvo[0]?.curtidor) {
+      await notify(autorId, {
+        type: 'curtida',
+        payload: { autor: alvo[0].curtidor, postId },
+        url: '/feed',
+      })
+    }
+  }
 
   const post = await loadHydratedPost(postId, memberId)
   if (!post) {
@@ -712,6 +734,16 @@ export async function createCommentHandler(context: RouteContext): Promise<Respo
   )
   const autorId = alvo[0]?.author_id
   if (autorId && autorId !== memberId && alvo[0]?.comentarista) {
+    // F5 — grava a notificação na área do autor (além do push da C3).
+    await notify(autorId, {
+      type: 'comentario',
+      payload: {
+        autor: alvo[0].comentarista,
+        trecho: text.slice(0, 80),
+        postId,
+      },
+      url: '/feed',
+    })
     await sendPushToMember(autorId, {
       title: 'Novo comentário',
       body: `${alvo[0].comentarista} comentou na sua publicação: ${text.slice(0, 80)}`,

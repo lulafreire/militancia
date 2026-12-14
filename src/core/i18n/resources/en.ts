@@ -509,7 +509,15 @@ export const en: typeof ptBR = {
     updateNow: 'Update now',
     updateLater: 'Later',
     updateDone: 'App updated.',
-    pendingActions: '{{count}} actions waiting for a connection',
+    pendingActions: '{{count}} actions pending connection',
+  },
+  notifications: {
+    title: 'Notifications',
+    unreadCount: '{{count}} unread',
+    markAllRead: 'Mark all as read',
+    empty: 'You have no notifications yet.',
+        previous: 'Previous',
+        next: 'Next',
   },
   errors: {
     notFound: 'Page not found',

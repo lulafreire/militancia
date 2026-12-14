@@ -17,6 +17,7 @@
   ],
   "tags": [
     { "name": "auth", "description": "Sessão, cadastro, login e renovação de token" },
+    { "name": "notifications", "description": "Notificações da plataforma (comentários, curtidas, eventos e chat)" },
     { "name": "members", "description": "Militantes, perfil, mapa, LGPD e engajamento" },
     { "name": "media", "description": "Upload de imagens (feed e avatares)" },
     { "name": "geocode", "description": "Busca de endereços por proxy com cache e rate limit" },
@@ -598,6 +599,60 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "tags": ["notifications"],
+        "summary": "Lista as notificações do militante logado.",
+        "description": "Ordenadas da mais recente para a mais antiga. O `unreadCount` traz o total de notificações não lidas (independente da página).",
+        "parameters": [
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "pageSize", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notificações do militante.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotificationsPage" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/notifications/read-all": {
+      "post": {
+        "operationId": "markAllNotificationsRead",
+        "tags": ["notifications"],
+        "summary": "Marca todas as notificações do militante como lidas.",
+        "responses": {
+          "204": { "description": "Notificações marcadas como lidas." },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/notifications/{notificationId}/read": {
+      "post": {
+        "operationId": "markNotificationRead",
+        "tags": ["notifications"],
+        "summary": "Marca uma notificação como lida.",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Notificação marcada como lida (idempotente)." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
@@ -1836,6 +1891,36 @@
               }
             }
           }
+        }
+      },
+      "NotificationItem": {
+        "type": "object",
+        "required": ["id", "type", "payload", "url", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["comentario", "curtida", "evento_interesse", "evento_proximidade", "chat", "interacao"]
+          },
+          "payload": {
+            "type": "object",
+            "description": "Dados de exibição (nomes, trechos) e navegação (url de destino)."
+          },
+          "url": { "type": "string" },
+          "readAt": { "type": "string", "format": "date-time" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "NotificationsPage": {
+        "type": "object",
+        "required": ["items", "unreadCount", "pagination"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/NotificationItem" }
+          },
+          "unreadCount": { "type": "integer", "minimum": 0 },
+          "pagination": { "$ref": "#/components/schemas/PaginationMeta" }
         }
       },
       "GeocodingResult": {

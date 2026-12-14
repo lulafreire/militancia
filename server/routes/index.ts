@@ -57,6 +57,11 @@ import {
 import { getMediaHandler, uploadMediaHandler } from './media.js'
 import { subscribePushHandler, unsubscribePushHandler } from './push.js'
 import { reverseGeocodeHandler, searchGeocodeHandler } from './geocode.js'
+import {
+  listNotificationsHandler,
+  markAllNotificationsReadHandler,
+  markNotificationReadHandler,
+} from './notifications.js'
 import { getPublicEventHandler, createPublicRsvpHandler } from './public.js'
 
 /**
@@ -360,5 +365,25 @@ export const routes: Route[] = [
     path: '/push/subscriptions',
     operationId: 'unsubscribePush',
     handler: unsubscribePushHandler,
+  },
+
+  // ── notifications — Trilha F5 ─────────────────────────────────────────────────
+  {
+    method: 'GET',
+    path: '/notifications',
+    operationId: 'listNotifications',
+    handler: listNotificationsHandler,
+  },
+  {
+    method: 'POST',
+    path: '/notifications/read-all',
+    operationId: 'markAllNotificationsRead',
+    handler: markAllNotificationsReadHandler,
+  },
+  {
+    method: 'POST',
+    path: '/notifications/:notificationId/read',
+    operationId: 'markNotificationRead',
+    handler: markNotificationReadHandler,
   },
 ]

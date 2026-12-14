@@ -6,7 +6,10 @@ import Button from '@mui/material/Button'
 import Container from '@mui/material/Container'
 import Divider from '@mui/material/Divider'
 import Drawer from '@mui/material/Drawer'
+import Badge from '@mui/material/Badge'
 import IconButton from '@mui/material/IconButton'
+import NotificationsIcon from '@mui/icons-material/Notifications'
+import { useUnreadNotifications } from '@/features/notifications/hooks/useUnreadNotifications'
 import Link from '@mui/material/Link'
 import List from '@mui/material/List'
 import ListItemButton from '@mui/material/ListItemButton'
@@ -61,6 +64,9 @@ export function AppLayout() {
   const setDrawerOpen = useUiStore((state) => state.setDrawerOpen)
   const { pending } = useOfflineQueue()
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
+
+  // F5 — contador de notificações não lidas (sino no cabeçalho).
+  const { unreadCount } = useUnreadNotifications()
 
   const items = NAV_ITEMS.filter(
     (item) => !('adminOnly' in item && item.adminOnly) || member?.role === 'admin',
@@ -155,6 +161,21 @@ export function AppLayout() {
             ))}
           </Box>
           <Box sx={{ flex: 1, display: { md: 'none' } }} />
+          {/* F5 — sino de notificações com contador de não lidas. */}
+          <Tooltip title={t('notifications.title')}>
+            <IconButton
+              onClick={() => navigate('/notificacoes')}
+              aria-label={t('notifications.title')}
+            >
+              <Badge
+                variant="dot"
+                color="primary"
+                invisible={unreadCount === 0}
+              >
+                <NotificationsIcon />
+              </Badge>
+            </IconButton>
+          </Tooltip>
           <Tooltip title={t('profile.theme')}>
             <IconButton onClick={toggleTheme} aria-label={t('profile.theme')}>
               {themeMode === 'light' ? <DarkModeIcon /> : <LightModeIcon />}
