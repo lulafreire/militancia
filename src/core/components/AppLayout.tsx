@@ -167,7 +167,11 @@ export function AppLayout() {
               onClick={() => navigate('/notificacoes')}
               aria-label={t('notifications.title')}
             >
-              <Badge badgeContent={unreadCount} color="primary">
+              <Badge
+                variant="dot"
+                color="primary"
+                invisible={unreadCount === 0}
+              >
                 <NotificationsIcon />
               </Badge>
             </IconButton>
