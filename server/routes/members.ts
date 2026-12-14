@@ -39,6 +39,10 @@ interface MemberRow {
   joined_at: Date
   onboarding_completed: boolean
   contact: string | null
+  instagram_url: string | null
+  facebook_url: string | null
+  x_url: string | null
+  linkedin_url: string | null
 }
 
 /** Linha de evento de engajamento do banco. */
@@ -105,6 +109,12 @@ function mapToProfile(row: MemberRow): {
   bio?: string
   joinedAt: string
   contact?: string
+  socialLinks?: {
+    instagram?: string
+    facebook?: string
+    x?: string
+    linkedin?: string
+  }
 } {
   return {
     id: row.id,
@@ -118,6 +128,7 @@ function mapToProfile(row: MemberRow): {
     bio: row.bio ?? undefined,
     joinedAt: row.joined_at.toISOString(),
     contact: row.contact ?? undefined,
+    socialLinks: serializeSocialLinks(row),
   }
 }
 
@@ -183,7 +194,7 @@ export async function listMembersHandler(context: RouteContext): Promise<Respons
   const rows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
-            onboarding_completed, contact
+            onboarding_completed, contact, instagram_url, facebook_url, x_url, linkedin_url
        FROM members
       WHERE ${where}
       ORDER BY name
@@ -333,7 +344,7 @@ export async function getMapMembersHandler(context: RouteContext): Promise<Respo
   const rows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
-            onboarding_completed, contact
+            onboarding_completed, contact, instagram_url, facebook_url, x_url, linkedin_url
        FROM members
       WHERE ${conditions.join(' AND ')}
       ORDER BY name`,
@@ -363,7 +374,7 @@ export async function getMemberHandler(context: RouteContext): Promise<Response>
   const rows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
-            onboarding_completed, contact
+            onboarding_completed, contact, instagram_url, facebook_url, x_url, linkedin_url
        FROM members
       WHERE id = $1
         AND deleted_at IS NULL`,
@@ -393,7 +404,7 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
     return validationErrorResponse('Corpo da requisição inválido.')
   }
 
-  const { name, city, state, address_label, lat, lng, map_precision, bio } = body as Record<
+  const { name, city, state, address_label, lat, lng, map_precision, bio, socialLinks } = body as Record<
     string,
     unknown
   >
@@ -429,6 +440,23 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
     return validationErrorResponse('Latitude e longitude devem ser informadas juntas.')
   }
 
+  // F1 — redes sociais: valida as URLs informadas (https + domínio da rede).
+  const redes = (socialLinks ?? {}) as Record<string, unknown>
+  const urls: Record<string, string | null> = {}
+  for (const rede of ['instagram', 'facebook', 'x', 'linkedin']) {
+    const valor = redes[rede]
+    if (valor === undefined || valor === null || valor === '') {
+      urls[rede] = null
+      continue
+    }
+    if (typeof valor !== 'string') {
+      return validationErrorResponse(`A URL de \`${rede}\` deve ser um texto.`)
+    }
+    const erro = validarUrlSocial(rede, valor.trim())
+    if (erro) return validationErrorResponse(erro)
+    urls[rede] = valor.trim()
+  }
+
   const now = new Date().toISOString()
   await query(
     `UPDATE members
@@ -440,9 +468,13 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
            lng = $6,
            map_precision = $7,
            bio = $8,
+           instagram_url = $9,
+           facebook_url = $10,
+           x_url = $11,
+           linkedin_url = $12,
            onboarding_completed = true,
-           updated_at = $9
-     WHERE id = $10
+           updated_at = $13
+     WHERE id = $14
        AND deleted_at IS NULL`,
     [
       name.trim(),
@@ -453,6 +485,10 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
       lng ?? null,
       map_precision ?? 'district',
       bio ?? null,
+      urls.instagram,
+      urls.facebook,
+      urls.x,
+      urls.linkedin,
       now,
       memberId,
     ],
@@ -461,7 +497,7 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
   const rows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
-            onboarding_completed, contact
+            onboarding_completed, contact, instagram_url, facebook_url, x_url, linkedin_url
        FROM members
       WHERE id = $1`,
     [memberId],
@@ -491,6 +527,47 @@ function toMember(row: MemberRow): Member {
     joinedAt: row.joined_at.toISOString(),
     onboardingCompleted: row.onboarding_completed,
   }
+}
+
+/** E5/F1 — resumo das URLs sociais do militante (só as informadas). */
+function serializeSocialLinks(row: MemberRow): {
+  instagram?: string
+  facebook?: string
+  x?: string
+  linkedin?: string
+} {
+  return {
+    ...(row.instagram_url ? { instagram: row.instagram_url } : {}),
+    ...(row.facebook_url ? { facebook: row.facebook_url } : {}),
+    ...(row.x_url ? { x: row.x_url } : {}),
+    ...(row.linkedin_url ? { linkedin: row.linkedin_url } : {}),
+  }
+}
+
+/** Domínios permitidos por rede (evita URLs arbitrárias no perfil público). */
+const SOCIAL_HOSTS: Record<string, RegExp> = {
+  instagram: /(^|\.)instagram\.com$/i,
+  facebook: /(^|\.)facebook\.com$/i,
+  x: /(^|\.)(x|twitter)\.com$/i,
+  linkedin: /(^|\.)linkedin\.com$/i,
+}
+
+/** Valida a URL social (https + domínio da rede). Retorna mensagem de erro ou null. */
+function validarUrlSocial(rede: string, url: string): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return 'Informe a URL completa (começando com https://).'
+  }
+  if (parsed.protocol !== 'https:') {
+    return 'A URL deve começar com https://.'
+  }
+  const host = parsed.hostname.toLowerCase()
+  if (!SOCIAL_HOSTS[rede]?.test(host)) {
+    return `A URL não pertence à rede \`${rede}\`.`
+  }
+  return null
 }
 
 /** Projeção completa gravada/retornada pelas operações de avatar (mesmas colunas de `toMember`). */

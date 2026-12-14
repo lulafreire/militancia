@@ -10,11 +10,17 @@ import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
+import IconButton from '@mui/material/IconButton'
 import TextField from '@mui/material/TextField'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import EditIcon from '@mui/icons-material/Edit'
+import FacebookIcon from '@mui/icons-material/Facebook'
+import InstagramIcon from '@mui/icons-material/Instagram'
+import LinkedInIcon from '@mui/icons-material/LinkedIn'
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive'
 import NotificationsOffIcon from '@mui/icons-material/NotificationsOff'
+import XIcon from '@mui/icons-material/X'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/core/components/PageHeader'
@@ -59,6 +65,17 @@ export function ProfilePage() {
 
   const level = getEngagementLevel(member.engagementPoints)
   const pushEnabled = notifications.data?.pushEnabled ?? false
+
+  // F1 — ícones clicáveis das redes sociais informadas no perfil.
+  const socialIcons = [
+    { rede: 'instagram', url: member.socialLinks?.instagram, icone: <InstagramIcon />, rotulo: 'Instagram' },
+    { rede: 'facebook', url: member.socialLinks?.facebook, icone: <FacebookIcon />, rotulo: 'Facebook' },
+    { rede: 'x', url: member.socialLinks?.x, icone: <XIcon />, rotulo: 'X (Twitter)' },
+    { rede: 'linkedin', url: member.socialLinks?.linkedin, icone: <LinkedInIcon />, rotulo: 'LinkedIn' },
+  ].filter(
+    (item): item is { rede: string; url: string; icone: React.ReactElement; rotulo: string } =>
+      typeof item.url === 'string' && item.url.length > 0,
+  )
 
   const handleNotifications = async () => {
     setSubscribing(true)
@@ -156,6 +173,19 @@ export function ProfilePage() {
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
               {member.bio}
             </Typography>
+          ) : null}
+
+          {/* F1 — redes sociais clicáveis (Instagram, Facebook, X e LinkedIn). */}
+          {socialIcons.length > 0 ? (
+            <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+              {socialIcons.map(({ rede, url, icone, rotulo }) => (
+                <Tooltip key={rede} title={rotulo}>
+                  <a href={url} target="_blank" rel="noopener noreferrer" aria-label={rotulo}>
+                    <IconButton size="small">{icone}</IconButton>
+                  </a>
+                </Tooltip>
+              ))}
+            </Stack>
           ) : null}
 
           <Divider sx={{ my: 2 }} />

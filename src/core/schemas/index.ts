@@ -34,6 +34,14 @@ export const memberSchema = z.object({
   bio: z.string().max(280).optional(),
   joinedAt: isoDateTimeSchema,
   onboardingCompleted: z.boolean(),
+  socialLinks: z
+    .object({
+      instagram: z.string().url().nullable().optional(),
+      facebook: z.string().url().nullable().optional(),
+      x: z.string().url().nullable().optional(),
+      linkedin: z.string().url().nullable().optional(),
+    })
+    .optional(),
 })
 
 export const memberSummarySchema = memberSchema.pick({
@@ -298,6 +306,14 @@ export const onboardingSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   mapPrecision: mapPrecisionSchema,
+  socialLinks: z
+    .object({
+      instagram: z.string().url('Informe uma URL válida').optional(),
+      facebook: z.string().url('Informe uma URL válida').optional(),
+      x: z.string().url('Informe uma URL válida').optional(),
+      linkedin: z.string().url('Informe uma URL válida').optional(),
+    })
+    .optional(),
 })
 
 export const publicRsvpFormSchema = z.object({

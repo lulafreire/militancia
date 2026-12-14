@@ -364,6 +364,11 @@ export const ptBR = {
     precisionHelp:
       'Escolha o nível de detalhe da sua localização no mapa. Recomendamos "Bairro".',
     finish: 'Concluir cadastro',
+        social: 'Redes sociais (opcional)',
+        instagram: 'Instagram',
+        facebook: 'Facebook',
+        x: 'X (Twitter)',
+        linkedin: 'LinkedIn',
   },
   profile: {
     title: 'Meu perfil',
