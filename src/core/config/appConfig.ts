@@ -96,7 +96,7 @@ const env = parseEnv(import.meta.env)
 
 export const appConfig = {
   appName: 'Militância Conectada',
-  partyName: env.VITE_PARTY_NAME ?? 'Partido da Militância Popular',
+  partyName: env.VITE_PARTY_NAME ?? 'Partido Comunista do Brasil',
   partyShortName: 'PMP',
   logoUrl: '/icons/icon-192.png',
   // E-mail de contato do titular, no domínio **apex** (e não no subdomínio

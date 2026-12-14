@@ -287,22 +287,6 @@ describe('MapPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('ativa o modo de teste com centenas de marcadores', async () => {
-    const user = userEvent.setup()
-    renderMapPage()
-
-    await screen.findByTestId('map-view')
-
-    await user.click(
-      screen.getByRole('switch', { name: 'Simular 500 pontos (teste de performance)' }),
-    )
-
-    await waitFor(() => {
-      expect(screen.getByTestId('map-view')).toHaveTextContent('marcadores: 482')
-    })
-    expect(screen.getByText(/Modo de teste: 482 marcadores/)).toBeInTheDocument()
-  })
-
   it('mostra o militante focado vindo do diretório', async () => {
     renderMapPage('/mapa?militante=member-1')
 

@@ -50,7 +50,7 @@ describe('páginas públicas', () => {
       )
 
       expect(
-        screen.getByText(/Partido da Militância Popular é responsável pelos dados pessoais/),
+        screen.getByText(/Partido Comunista do Brasil é responsável pelos dados pessoais/),
       ).toBeInTheDocument()
       expect(
         screen.getByText('Dúvidas sobre privacidade: contato@lulafreire.com.br'),

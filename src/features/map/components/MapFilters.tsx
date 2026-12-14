@@ -1,11 +1,9 @@
 import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import FormControlLabel from '@mui/material/FormControlLabel'
 import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
-import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
@@ -18,20 +16,12 @@ import type { MapPrecision, MemberRole } from '@/core/types/domain'
 interface MapFiltersProps {
   cities: string[]
   locating: boolean
-  performanceMode: boolean
   onLocate: () => void
-  onTogglePerformance: () => void
 }
 
 const ROLE_OPTIONS: MemberRole[] = ['militante', 'coordenador', 'admin']
 
-export function MapFilters({
-  cities,
-  locating,
-  performanceMode,
-  onLocate,
-  onTogglePerformance,
-}: MapFiltersProps) {
+export function MapFilters({ cities, locating, onLocate }: MapFiltersProps) {
   const { t } = useTranslation()
   const selectedCities = useMapFiltersStore((state) => state.cities)
   const roles = useMapFiltersStore((state) => state.roles)
@@ -109,13 +99,6 @@ export function MapFilters({
           >
             {t('map.locate')}
           </Button>
-
-          <FormControlLabel
-            control={
-              <Switch size="small" checked={performanceMode} onChange={onTogglePerformance} />
-            }
-            label={t('map.loadTest')}
-          />
         </Box>
       </Stack>
     </Paper>

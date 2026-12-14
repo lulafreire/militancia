@@ -95,24 +95,11 @@ describe('MapFilters', () => {
 
     await user.click(screen.getByRole('button', { name: 'Minha localização' }))
     expect(props.onLocate).toHaveBeenCalledTimes(1)
-
-    await user.click(
-      screen.getByRole('switch', { name: 'Simular 500 pontos (teste de performance)' }),
-    )
-    expect(props.onTogglePerformance).toHaveBeenCalledTimes(1)
   })
 
   it('desabilita o botão de localização enquanto a busca acontece', () => {
     renderFilters({ locating: true })
 
     expect(screen.getByRole('button', { name: 'Minha localização' })).toBeDisabled()
-  })
-
-  it('marca o modo de teste como ativo', () => {
-    renderFilters({ performanceMode: true })
-
-    expect(
-      screen.getByRole('switch', { name: 'Simular 500 pontos (teste de performance)' }),
-    ).toBeChecked()
   })
 })
