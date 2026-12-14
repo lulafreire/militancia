@@ -21,6 +21,9 @@ vi.mock('@/core/hooks/useServiceWorkerUpdate', () => ({
     update: vi.fn(),
   }),
 }))
+vi.mock('@/features/notifications/hooks/useUnreadNotifications', () => ({
+  useUnreadNotifications: () => ({ unreadCount: 0, isLoading: false }),
+}))
 
 const member = {
   id: 'member-1',

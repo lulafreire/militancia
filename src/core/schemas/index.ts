@@ -235,6 +235,29 @@ export const geocodingResultListSchema = z.array(geocodingResultSchema)
 /** E6 — resposta da geocodificação reversa (endereço textual). */
 export const geocodeReverseSchema = z.object({ label: z.string().min(1) })
 
+/** F5 — item da área de notificações (contrato `NotificationItem`). */
+export const notificationItemSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum([
+    'comentario',
+    'curtida',
+    'evento_interesse',
+    'evento_proximidade',
+    'chat',
+    'interacao',
+  ]),
+  payload: z.record(z.string(), z.unknown()),
+  url: z.string(),
+  readAt: isoDateTimeSchema.optional(),
+  createdAt: isoDateTimeSchema,
+})
+
+export const notificationsPageSchema = z.object({
+  items: z.array(notificationItemSchema),
+  unreadCount: z.number().int().min(0),
+  pagination: paginationMetaSchema,
+})
+
 export const rsvpSchema = z.object({
   id: z.string().min(1),
   eventId: z.string().min(1),

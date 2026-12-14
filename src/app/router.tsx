@@ -6,6 +6,11 @@ import { ProtectedRoute } from '@/core/components/ProtectedRoute'
 import { RequireAdmin } from '@/core/components/RequireAdmin'
 
 // Todas as páginas são carregadas sob demanda para reduzir o JavaScript inicial.
+const NotificationsPage = lazy(() =>
+  import('@/features/notifications/NotificationsPage').then((module) => ({
+    default: module.NotificationsPage,
+  })),
+)
 const LoginPage = lazy(() =>
   import('@/features/auth/LoginPage').then((module) => ({ default: module.LoginPage })),
 )
@@ -109,6 +114,7 @@ export function AppRouter() {
           <Route path="/diretorio/:memberId" element={<MemberProfilePage />} />
           <Route path="/mapa" element={<MapPage />} />
           <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/notificacoes" element={<NotificationsPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route
             path="/admin"
