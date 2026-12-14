@@ -20,6 +20,16 @@ export interface Member {
   bio?: string
   joinedAt: string
   onboardingCompleted: boolean
+  /** F1 — perfis sociais públicos (URLs https validadas pela API). */
+  socialLinks?: SocialLinks
+}
+
+/** F1 — perfis sociais do militante (URLs completas ou null quando não informadas). */
+export interface SocialLinks {
+  instagram?: string | null
+  facebook?: string | null
+  x?: string | null
+  linkedin?: string | null
 }
 
 /**

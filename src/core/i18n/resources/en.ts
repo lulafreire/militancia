@@ -360,6 +360,11 @@ export const en: typeof ptBR = {
     precision: 'Precision shown on the map',
     precisionHelp: 'Choose how detailed your map location is. We recommend "District".',
     finish: 'Finish sign-up',
+        social: 'Social networks (optional)',
+        instagram: 'Instagram',
+        facebook: 'Facebook',
+        x: 'X (Twitter)',
+        linkedin: 'LinkedIn',
   },
   profile: {
     title: 'My profile',

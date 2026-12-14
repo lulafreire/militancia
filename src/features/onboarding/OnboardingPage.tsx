@@ -44,6 +44,10 @@ export function OnboardingPage() {
   const [lng, setLng] = useState(member?.lng ?? -47.88)
   const [precision, setPrecision] = useState<MapPrecision>(member?.mapPrecision ?? 'district')
   const [addressLabel, setAddressLabel] = useState('')
+  const [instagramUrl, setInstagramUrl] = useState(member?.socialLinks?.instagram ?? '')
+  const [facebookUrl, setFacebookUrl] = useState(member?.socialLinks?.facebook ?? '')
+  const [xUrl, setXUrl] = useState(member?.socialLinks?.x ?? '')
+  const [linkedinUrl, setLinkedinUrl] = useState(member?.socialLinks?.linkedin ?? '')
   const [error, setError] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
@@ -119,6 +123,12 @@ export function OnboardingPage() {
       lat,
       lng,
       mapPrecision: precision,
+      socialLinks: {
+        instagram: instagramUrl.trim() || undefined,
+        facebook: facebookUrl.trim() || undefined,
+        x: xUrl.trim() || undefined,
+        linkedin: linkedinUrl.trim() || undefined,
+      },
     })
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? t('common.error'))
@@ -293,6 +303,39 @@ export function OnboardingPage() {
               {t('onboarding.precisionHelp')}
             </Typography>
           </FormControl>
+
+          {/* F1 — redes sociais (opcional). */}
+          <Stack spacing={1.5}>
+            <Typography variant="subtitle2">{t('onboarding.social')}</Typography>
+            <TextField
+              label={t('onboarding.instagram')}
+              value={instagramUrl}
+              onChange={(event) => setInstagramUrl(event.target.value)}
+              size="small"
+              placeholder="https://instagram.com/…"
+            />
+            <TextField
+              label={t('onboarding.facebook')}
+              value={facebookUrl}
+              onChange={(event) => setFacebookUrl(event.target.value)}
+              size="small"
+              placeholder="https://facebook.com/…"
+            />
+            <TextField
+              label={t('onboarding.x')}
+              value={xUrl}
+              onChange={(event) => setXUrl(event.target.value)}
+              size="small"
+              placeholder="https://x.com/…"
+            />
+            <TextField
+              label={t('onboarding.linkedin')}
+              value={linkedinUrl}
+              onChange={(event) => setLinkedinUrl(event.target.value)}
+              size="small"
+              placeholder="https://linkedin.com/in/…"
+            />
+          </Stack>
 
           {error ? <Alert severity="error">{error}</Alert> : null}
 
