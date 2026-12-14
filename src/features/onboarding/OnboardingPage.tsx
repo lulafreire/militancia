@@ -19,6 +19,7 @@ import MyLocationIcon from '@mui/icons-material/MyLocation'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useGeocodeSearch } from '@/core/hooks/useGeocodeSearch'
+import { reverseGeocode } from '@/core/services/geocoding.service'
 import { useUnsavedChanges } from '@/core/hooks/useUnsavedChanges'
 import { onboardingSchema } from '@/core/schemas'
 import { useAuthStore } from '@/core/stores/auth.store'
@@ -81,9 +82,16 @@ export function OnboardingPage() {
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setLat(position.coords.latitude)
-        setLng(position.coords.longitude)
-        setLocating(false)
+        const lat = position.coords.latitude
+        const lng = position.coords.longitude
+        setLat(lat)
+        setLng(lng)
+        // E6 — preenche o endereço automaticamente (geocodificação reversa):
+        // best-effort — se falhar, o usuário digita o endereço normalmente.
+        reverseGeocode(lat, lng)
+          .then((label) => setAddressLabel(label))
+          .catch(() => undefined)
+          .finally(() => setLocating(false))
       },
       (locationError) => {
         setError(

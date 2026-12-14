@@ -232,6 +232,9 @@ export const geocodingResultSchema = z.object({
 
 export const geocodingResultListSchema = z.array(geocodingResultSchema)
 
+/** E6 — resposta da geocodificação reversa (endereço textual). */
+export const geocodeReverseSchema = z.object({ label: z.string().min(1) })
+
 export const rsvpSchema = z.object({
   id: z.string().min(1),
   eventId: z.string().min(1),
