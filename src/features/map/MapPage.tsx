@@ -15,12 +15,10 @@ import { ErrorState } from '@/core/components/ErrorState'
 import { useGeocodeSearch } from '@/core/hooks/useGeocodeSearch'
 import { useMapFiltersStore } from '@/core/stores/mapFilters.store'
 import { useMapMembers } from './hooks/useMapMembers'
-import { generatePerformanceMembers, type MapBounds } from './services/memberMap.service'
+import { type MapBounds } from './services/memberMap.service'
 import { MapFilters } from './components/MapFilters'
 import { MapView } from './components/MapView'
 import type { MapFlyTarget } from './types'
-
-const PERFORMANCE_COUNT = 480
 
 export function MapPage() {
   const { t } = useTranslation()
@@ -31,7 +29,6 @@ export function MapPage() {
   const query = useMapFiltersStore((state) => state.query)
   const setQuery = useMapFiltersStore((state) => state.setQuery)
 
-  const [performanceMode, setPerformanceMode] = useState(false)
   const [locating, setLocating] = useState(false)
   const [flyTarget, setFlyTarget] = useState<MapFlyTarget | null>(null)
   const [locationError, setLocationError] = useState<string | null>(null)
@@ -42,10 +39,8 @@ export function MapPage() {
   const membersQuery = useMapMembers(bounds)
 
   const allMembers = useMemo(() => {
-    const base = membersQuery.data ?? []
-    if (!performanceMode) return base
-    return [...base, ...generatePerformanceMembers(PERFORMANCE_COUNT)]
-  }, [membersQuery.data, performanceMode])
+    return membersQuery.data ?? []
+  }, [membersQuery.data])
 
   const displayedMembers = useMemo(
     () =>
@@ -214,9 +209,7 @@ export function MapPage() {
       <MapFilters
         cities={cityOptions}
         locating={locating}
-        performanceMode={performanceMode}
         onLocate={handleLocate}
-        onTogglePerformance={() => setPerformanceMode((current) => !current)}
       />
 
       {membersQuery.isLoading ? <LoadingState variant="map" minHeight={480} /> : null}
@@ -235,11 +228,6 @@ export function MapPage() {
           {displayedMembers.length === 0 ? (
             <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
               {t('map.noMembersForQuery')}
-            </Typography>
-          ) : null}
-          {performanceMode ? (
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-              {t('map.performanceMode', { count: displayedMembers.length })}
             </Typography>
           ) : null}
           {focusedMemberId ? (
