@@ -49,6 +49,10 @@ interface MemberRow {
   joined_at: Date
   onboarding_completed: boolean
   password_hash: string | null
+  instagram_url: string | null
+  facebook_url: string | null
+  x_url: string | null
+  linkedin_url: string | null
 }
 
 /** Resultado da busca de membro por email. */
@@ -73,6 +77,13 @@ interface SessionBody {
     bio?: string
     joinedAt: string
     onboardingCompleted: boolean
+    /** F1 — perfis sociais públicos (URLs https validadas pela API). */
+    socialLinks?: {
+      instagram?: string
+      facebook?: string
+      x?: string
+      linkedin?: string
+    }
   }
 }
 
@@ -145,7 +156,21 @@ function mapMemberToSessionBody(row: MemberRow): SessionBody['member'] {
     bio: row.bio ?? undefined,
     joinedAt: row.joined_at.toISOString(),
     onboardingCompleted: row.onboarding_completed,
+    ...serializeSocialLinksAuth(row),
   }
+}
+
+/** F1 — URLs sociais do militante na sessão (chave omitida quando nenhuma informada). */
+function serializeSocialLinksAuth(row: MemberRow): {
+  socialLinks?: { instagram?: string; facebook?: string; x?: string; linkedin?: string }
+} {
+  const socialLinks = {
+    ...(row.instagram_url ? { instagram: row.instagram_url } : {}),
+    ...(row.facebook_url ? { facebook: row.facebook_url } : {}),
+    ...(row.x_url ? { x: row.x_url } : {}),
+    ...(row.linkedin_url ? { linkedin: row.linkedin_url } : {}),
+  }
+  return Object.keys(socialLinks).length > 0 ? { socialLinks } : {}
 }
 
 /**
@@ -155,7 +180,8 @@ async function findMemberByEmail(email: string): Promise<MemberResult> {
   const rows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
-            onboarding_completed, password_hash
+            onboarding_completed, password_hash,
+            instagram_url, facebook_url, x_url, linkedin_url
        FROM members
        WHERE email = $1
          AND deleted_at IS NULL`,
@@ -434,7 +460,8 @@ export async function refreshHandler(context: RouteContext): Promise<Response> {
   const memberRows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
-            onboarding_completed, password_hash
+            onboarding_completed, password_hash,
+            instagram_url, facebook_url, x_url, linkedin_url
        FROM members
        WHERE id = $1
          AND deleted_at IS NULL`,
@@ -479,7 +506,8 @@ export async function getCurrentMemberHandler(context: RouteContext): Promise<Re
   const rows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
-            onboarding_completed, password_hash
+            onboarding_completed, password_hash,
+            instagram_url, facebook_url, x_url, linkedin_url
        FROM members
        WHERE id = $1
          AND deleted_at IS NULL`,
@@ -551,6 +579,10 @@ export async function registerHandler(context: RouteContext): Promise<Response> 
     map_precision: 'district',
     engagement_points: 0,
     bio: null,
+    instagram_url: null,
+    facebook_url: null,
+    x_url: null,
+    linkedin_url: null,
     joined_at: new Date(now),
     onboarding_completed: false,
     password_hash: passwordHash,

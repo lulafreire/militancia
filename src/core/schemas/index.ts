@@ -211,6 +211,14 @@ export const notificationPreferencesSchema = z.object({
 export const memberProfileSchema = memberSummarySchema.extend({
   joinedAt: isoDateTimeSchema,
   contact: z.string().optional(),
+  socialLinks: z
+    .object({
+      instagram: z.string().url().nullable().optional(),
+      facebook: z.string().url().nullable().optional(),
+      x: z.string().url().nullable().optional(),
+      linkedin: z.string().url().nullable().optional(),
+    })
+    .optional(),
 })
 
 export const adminMetricsSchema = z.object({

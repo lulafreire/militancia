@@ -268,6 +268,8 @@ export interface MemberProfile extends MemberSummary {
   joinedAt: string
   /** Canal de contato publicado pelo próprio militante (opcional). */
   contact?: string
+  /** F1 — perfis sociais públicos (URLs https validadas pela API). */
+  socialLinks?: SocialLinks
 }
 
 /** Denúncia de conteúdo (post ou comentário) feita por um usuário. */

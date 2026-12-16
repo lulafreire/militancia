@@ -15,10 +15,12 @@ import RadioGroup from '@mui/material/RadioGroup'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import InputAdornment from '@mui/material/InputAdornment'
 import MyLocationIcon from '@mui/icons-material/MyLocation'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useGeocodeSearch } from '@/core/hooks/useGeocodeSearch'
+import { extrairHandle, montarUrlSocial } from '@/core/utils/social'
 import { reverseGeocode } from '@/core/services/geocoding.service'
 import { useUnsavedChanges } from '@/core/hooks/useUnsavedChanges'
 import { onboardingSchema } from '@/core/schemas'
@@ -44,10 +46,10 @@ export function OnboardingPage() {
   const [lng, setLng] = useState(member?.lng ?? -47.88)
   const [precision, setPrecision] = useState<MapPrecision>(member?.mapPrecision ?? 'district')
   const [addressLabel, setAddressLabel] = useState('')
-  const [instagramUrl, setInstagramUrl] = useState(member?.socialLinks?.instagram ?? '')
-  const [facebookUrl, setFacebookUrl] = useState(member?.socialLinks?.facebook ?? '')
-  const [xUrl, setXUrl] = useState(member?.socialLinks?.x ?? '')
-  const [linkedinUrl, setLinkedinUrl] = useState(member?.socialLinks?.linkedin ?? '')
+  const [instagramHandle, setInstagramHandle] = useState(extrairHandle(member?.socialLinks?.instagram, 'instagram'))
+  const [facebookHandle, setFacebookHandle] = useState(extrairHandle(member?.socialLinks?.facebook, 'facebook'))
+  const [xHandle, setXHandle] = useState(extrairHandle(member?.socialLinks?.x, 'x'))
+  const [linkedinHandle, setLinkedinHandle] = useState(extrairHandle(member?.socialLinks?.linkedin, 'linkedin'))
   const [error, setError] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
@@ -124,10 +126,10 @@ export function OnboardingPage() {
       lng,
       mapPrecision: precision,
       socialLinks: {
-        instagram: instagramUrl.trim() || undefined,
-        facebook: facebookUrl.trim() || undefined,
-        x: xUrl.trim() || undefined,
-        linkedin: linkedinUrl.trim() || undefined,
+          instagram: montarUrlSocial('instagram', instagramHandle) || undefined,
+          facebook: montarUrlSocial('facebook', facebookHandle) || undefined,
+          x: montarUrlSocial('x', xHandle) || undefined,
+          linkedin: montarUrlSocial('linkedin', linkedinHandle) || undefined,
       },
     })
     if (!parsed.success) {
@@ -309,31 +311,55 @@ export function OnboardingPage() {
             <Typography variant="subtitle2">{t('onboarding.social')}</Typography>
             <TextField
               label={t('onboarding.instagram')}
-              value={instagramUrl}
-              onChange={(event) => setInstagramUrl(event.target.value)}
+              value={instagramHandle}
+              onChange={(event) => setInstagramHandle(event.target.value)}
               size="small"
-              placeholder="https://instagram.com/…"
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">instagram.com/</InputAdornment>
+                  ),
+                },
+              }}
             />
             <TextField
               label={t('onboarding.facebook')}
-              value={facebookUrl}
-              onChange={(event) => setFacebookUrl(event.target.value)}
+              value={facebookHandle}
+              onChange={(event) => setFacebookHandle(event.target.value)}
               size="small"
-              placeholder="https://facebook.com/…"
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">facebook.com/</InputAdornment>
+                  ),
+                },
+              }}
             />
             <TextField
               label={t('onboarding.x')}
-              value={xUrl}
-              onChange={(event) => setXUrl(event.target.value)}
+              value={xHandle}
+              onChange={(event) => setXHandle(event.target.value)}
               size="small"
-              placeholder="https://x.com/…"
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">x.com/</InputAdornment>
+                  ),
+                },
+              }}
             />
             <TextField
               label={t('onboarding.linkedin')}
-              value={linkedinUrl}
-              onChange={(event) => setLinkedinUrl(event.target.value)}
+              value={linkedinHandle}
+              onChange={(event) => setLinkedinHandle(event.target.value)}
               size="small"
-              placeholder="https://linkedin.com/in/…"
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">linkedin.com/in/</InputAdornment>
+                  ),
+                },
+              }}
             />
           </Stack>
 
