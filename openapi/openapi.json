@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Militância Conectada API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "summary": "Contrato HTTP da API do Militância Conectada.",
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
@@ -1560,6 +1560,21 @@
         "type": "string",
         "enum": ["scheduled", "cancelled"]
       },
+      "InterestArea": {
+        "type": "string",
+        "description": "Área temática de interesse (catálogo da migration 007).",
+        "enum": ["cultura", "esportes", "formacao", "mulheres", "negro", "sindical", "juventude", "lgbtqia"]
+      },
+      "SocialLinks": {
+        "type": "object",
+        "description": "Perfis sociais públicos do militante (F1) — URLs https validadas pela API; redes não informadas são omitidas.",
+        "properties": {
+          "instagram": { "type": "string", "format": "uri" },
+          "facebook": { "type": "string", "format": "uri" },
+          "x": { "type": "string", "format": "uri" },
+          "linkedin": { "type": "string", "format": "uri" }
+        }
+      },
       "ReportReason": {
         "type": "string",
         "enum": ["spam", "violence", "misinformation", "privacy", "other"]
@@ -1598,7 +1613,13 @@
           "engagementPoints": { "type": "integer", "minimum": 0 },
           "bio": { "type": "string", "maxLength": 280 },
           "joinedAt": { "type": "string", "format": "date-time" },
-          "onboardingCompleted": { "type": "boolean" }
+          "onboardingCompleted": { "type": "boolean" },
+          "socialLinks": { "$ref": "#/components/schemas/SocialLinks" },
+          "interests": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/InterestArea" },
+            "description": "Áreas de interesse do militante (F2); ausente quando nenhuma."
+          }
         }
       },
       "MemberSummary": {
@@ -1628,6 +1649,12 @@
               "contact": {
                 "type": "string",
                 "description": "Canal de contato publicado pelo próprio militante."
+              },
+              "socialLinks": { "$ref": "#/components/schemas/SocialLinks" },
+              "interests": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/InterestArea" },
+                "description": "Áreas de interesse do militante (F2); ausente quando nenhuma."
               }
             }
           }
@@ -2005,6 +2032,10 @@
           },
           "organizerId": { "type": "string" },
           "category": { "$ref": "#/components/schemas/EventCategory" },
+          "area": {
+            "$ref": "#/components/schemas/InterestArea",
+            "description": "Área temática do evento (F2); ausente quando o evento não tem área."
+          },
           "imageUrl": { "type": "string", "format": "uri" },
           "timezone": { "type": "string" },
           "recurrence": { "$ref": "#/components/schemas/EventRecurrence" },
@@ -2054,6 +2085,10 @@
           "endsAt": { "type": "string", "format": "date-time" },
           "capacity": { "type": "integer", "minimum": 1 },
           "category": { "$ref": "#/components/schemas/EventCategory" },
+          "area": {
+            "$ref": "#/components/schemas/InterestArea",
+            "description": "Área temática do evento (F2, opcional). Ao criar com área, os militantes interessados — e quem mora até 200 km — são notificados."
+          },
           "timezone": { "type": "string" },
           "imageUrl": { "type": "string", "format": "uri" },
           "recurrence": { "$ref": "#/components/schemas/EventRecurrence" }
@@ -2282,7 +2317,16 @@
           "addressLabel": { "type": "string" },
           "lat": { "type": "number", "minimum": -90, "maximum": 90 },
           "lng": { "type": "number", "minimum": -180, "maximum": 180 },
-          "mapPrecision": { "$ref": "#/components/schemas/MapPrecision" }
+          "mapPrecision": { "$ref": "#/components/schemas/MapPrecision" },
+          "socialLinks": {
+            "$ref": "#/components/schemas/SocialLinks",
+            "description": "Perfis sociais públicos (F1, opcional); redes não informadas são omitidas."
+          },
+          "interests": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/InterestArea" },
+            "description": "Áreas de interesse (F2, opcional); `undefined` mantém as atuais, array vazio limpa todas."
+          }
         }
       },
       "EngagementEvent": {

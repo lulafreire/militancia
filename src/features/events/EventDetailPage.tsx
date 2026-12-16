@@ -255,6 +255,14 @@ export function EventDetailPage() {
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <Chip size="small" color="primary" label={event.city} />
             <Chip size="small" variant="outlined" label={t(`events.categories.${event.category}`)} />
+            {event.area ? (
+              <Chip
+                size="small"
+                variant="outlined"
+                color="primary"
+                label={t(`interests.${event.area}`)}
+              />
+            ) : null}
             {event.hasRsvp ? (
               <Chip size="small" color="success" label={t('events.confirmed')} />
             ) : null}

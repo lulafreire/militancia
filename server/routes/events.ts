@@ -9,6 +9,9 @@ import { requireOrganizer } from '../lib/authorization.js'
 import { auditInputFrom, recordAudit } from '../lib/audit.js'
 import { recordEngagementEvent } from '../lib/engagement.js'
 import { rsvpConfirmationEmail, sendEmail } from '../lib/email.js'
+import { notificarMilitantesSobreEvento } from '../lib/eventNotifications.js'
+import { INTEREST_AREAS } from '../lib/interestAreas.js'
+import type { InterestArea } from '../lib/interestAreas.js'
 
 /** Tamanho de página padrão da lista de eventos (o mesmo do front). */
 const EVENTS_DEFAULT_PAGE_SIZE = 12
@@ -40,6 +43,7 @@ export interface EventListRow {
   timezone: string
   recurrence: { frequency?: string; until?: string } | null
   status: string
+  area_slug: string | null
 }
 
 /** Linha de evento do banco (projeção mínima, para RSVP e check-in). */
@@ -114,6 +118,8 @@ interface EventInputData {
   timezone: string
   imageUrl?: string
   recurrence?: { frequency: (typeof RECURRENCE_FREQUENCIES)[number]; until?: string }
+  /** F2 — área temática do evento (opcional; dispara notificações na criação). */
+  area?: string
 }
 
 /**
@@ -198,6 +204,18 @@ function parseEventInput(body: unknown): { ok: true; input: EventInputData } | {
     }
   }
 
+  // F2 — área temática (opcional; `null`/`''` = sem área).
+  let area: string | undefined
+  if (raw.area !== undefined && raw.area !== null && raw.area !== '') {
+    if (typeof raw.area !== 'string' || !INTEREST_AREAS.includes(raw.area as InterestArea)) {
+      return {
+        ok: false,
+        message: `Área inválida. Use ${INTEREST_AREAS.map((item) => `\`${item}\``).join(', ')}.`,
+      }
+    }
+    area = raw.area
+  }
+
   const timezone = text(raw.timezone)
   if (timezone.length === 0) {
     return { ok: false, message: 'O fuso horário é obrigatório.' }
@@ -252,6 +270,7 @@ function parseEventInput(body: unknown): { ok: true; input: EventInputData } | {
       timezone,
       ...(imageUrl ? { imageUrl } : {}),
       ...(recurrence ? { recurrence } : {}),
+      ...(area ? { area } : {}),
     },
   }
 }
@@ -335,7 +354,7 @@ async function findRsvp(eventId: string, memberId: string): Promise<RsvpRow | nu
 export const EVENT_LIST_COLUMNS = `id, title, description, address, city, state, lat, lng,
        starts_at, ends_at, created_at, updated_at, capacity, base_rsvp_count,
        public_token, check_in_code, organizer_id, category, image_url, timezone,
-       recurrence, status`
+       recurrence, status, area_slug`
 
 /**
  * Escapa os curingas do SQL (`%`, `_` e `\`) dentro de um termo de busca.
@@ -507,6 +526,7 @@ export function toEvent(
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
     timezone: row.timezone,
     ...(recurrence ? { recurrence } : {}),
+    ...(row.area_slug ? { area: row.area_slug } : {}),
     status: row.status as 'scheduled' | 'cancelled',
     checkInCode: row.check_in_code,
   }
@@ -990,12 +1010,12 @@ export async function createEventHandler(context: RouteContext): Promise<Respons
          id, title, description, address, city, state, lat, lng,
          starts_at, ends_at, capacity, base_rsvp_count, public_token, check_in_code,
          organizer_id, category, image_url, timezone, recurrence, status,
-         created_at, updated_at
+         area_slug, created_at, updated_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7, $8,
          $9, $10, $11, 0, $12, $13,
          $14, $15, $16, $17, $18, 'scheduled',
-         $19, $19
+         $19, $20, $20
        )`,
       [
         id,
@@ -1016,6 +1036,7 @@ export async function createEventHandler(context: RouteContext): Promise<Respons
         input.imageUrl ?? null,
         input.timezone,
         input.recurrence ? JSON.stringify(input.recurrence) : null,
+        input.area ?? null,
         now,
       ],
     )
@@ -1033,7 +1054,22 @@ export async function createEventHandler(context: RouteContext): Promise<Respons
 
   // A resposta é relida da gravação pelo mesmo caminho dos outros mutantes
   // (`Event` completo do contrato — incluindo `waitlistCount`/`hasWaitlist`).
-  return eventUpdatedResponse(id, auth.actor.id, 201)
+  const resposta = await eventUpdatedResponse(id, auth.actor.id, 201)
+
+  // F2 — notifica interessados na área e militantes num raio de 200 km
+  // (depois da transação; never-fail — não afeta a criação do evento).
+  await notificarMilitantesSobreEvento({
+    eventId: id,
+    title: input.title,
+    city: input.city,
+    startsAt: input.startsAt,
+    areaSlug: input.area ?? null,
+    lat: input.lat,
+    lng: input.lng,
+    organizerId: auth.actor.id,
+  })
+
+  return resposta
 }
 
 /**
@@ -1091,8 +1127,9 @@ export async function updateEventHandler(context: RouteContext): Promise<Respons
               timezone = $12,
               image_url = $13,
               recurrence = $14,
-              updated_at = $15
-        WHERE id = $16`,
+              area_slug = $15,
+              updated_at = $16
+        WHERE id = $17`,
       [
         input.title,
         input.description,
@@ -1108,6 +1145,7 @@ export async function updateEventHandler(context: RouteContext): Promise<Respons
         input.timezone,
         input.imageUrl ?? null,
         input.recurrence ? JSON.stringify(input.recurrence) : null,
+        input.area ?? null,
         new Date().toISOString(),
         eventId,
       ],

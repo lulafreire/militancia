@@ -3,11 +3,12 @@ import { json, noContent, validationErrorResponse } from '../lib/http.js'
 import { generateToken, hashPassword, validateAccessToken, verifyPassword } from '../lib/auth.js'
 import { decodeDataUrl } from './media.js'
 import type { RouteContext } from '../lib/types.js'
-import type { Member, MemberRole } from '../../src/core/types/domain.js'
+import type { Member, MemberRole, InterestArea } from '../../src/core/types/domain.js'
 import { getPool, query, withTransaction } from '../lib/db.js'
 import { applyMapPrecision } from '../lib/locationPrivacy.js'
 import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
 import { auditInputFrom, recordAudit } from '../lib/audit.js'
+import { validarInteresses } from '../lib/interestAreas.js'
 import { hydratePosts } from './posts.js'
 import type { PostRow } from './posts.js'
 import { EVENT_LIST_COLUMNS, loadViewerEventState, toEvent } from './events.js'
@@ -97,7 +98,7 @@ function decodedBase64Bytes(dataUrl: string): number {
  * é omitida, nunca `null` — o `memberProfileSchema` do front
  * (`z.string().optional()`) rejeitaria `null`.
  */
-function mapToProfile(row: MemberRow): {
+function mapToProfile(row: MemberRow, interests?: string[]): {
   id: string
   name: string
   role: string
@@ -115,6 +116,7 @@ function mapToProfile(row: MemberRow): {
     x?: string
     linkedin?: string
   }
+  interests?: string[]
 } {
   return {
     id: row.id,
@@ -129,6 +131,7 @@ function mapToProfile(row: MemberRow): {
     joinedAt: row.joined_at.toISOString(),
     contact: row.contact ?? undefined,
     socialLinks: serializeSocialLinks(row),
+    ...(interests && interests.length > 0 ? { interests } : {}),
   }
 }
 
@@ -384,7 +387,8 @@ export async function getMemberHandler(context: RouteContext): Promise<Response>
     return json({ message: 'Membro não encontrado.', code: 'member_not_found' }, 404)
   }
 
-  return json(mapToProfile(rows[0]), 200)
+  const mapaInteresses = await carregarInterests([targetId])
+  return json(mapToProfile(rows[0], mapaInteresses.get(targetId)), 200)
 }
 
 /** `PUT /members/me` — atualiza o perfil/onboarding do membro logado. */
@@ -404,7 +408,7 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
     return validationErrorResponse('Corpo da requisição inválido.')
   }
 
-  const { name, city, state, address_label, lat, lng, map_precision, bio, socialLinks } = body as Record<
+  const { name, city, state, address_label, lat, lng, map_precision, bio, socialLinks, interests: interessesBody } = body as Record<
     string,
     unknown
   >
@@ -457,6 +461,13 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
     urls[rede] = valor.trim()
   }
 
+  // F2 — áreas de interesse: `undefined` = sem alteração; array = substitui tudo.
+  const validacaoInteresses = validarInteresses(interessesBody)
+  if (!validacaoInteresses.ok) {
+    return validationErrorResponse(validacaoInteresses.message)
+  }
+  const trocarInteresses = interessesBody !== undefined
+
   const now = new Date().toISOString()
   await query(
     `UPDATE members
@@ -494,6 +505,24 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
     ],
   )
 
+  // F2 — troca total dos interesses (DELETE+INSERT atômicos) quando o campo veio.
+  if (trocarInteresses) {
+    const pool = getPool()
+    if (!pool) {
+      return json({ status: 'error', issues: ['DATABASE_URL não configurada'] }, 503)
+    }
+    await withTransaction(pool, async (client) => {
+      await client.query(`DELETE FROM member_interests WHERE member_id = $1`, [memberId])
+      for (const area of validacaoInteresses.interests) {
+        await client.query(
+          `INSERT INTO member_interests (member_id, area_slug) VALUES ($1, $2)
+           ON CONFLICT DO NOTHING`,
+          [memberId, area],
+        )
+      }
+    })
+  }
+
   const rows = await query<MemberRow>(
     `SELECT id, name, email, role, city, state, avatar_url, lat, lng,
             map_precision, engagement_points, bio, joined_at,
@@ -506,11 +535,37 @@ export async function updateMyProfileHandler(context: RouteContext): Promise<Res
     return json({ message: 'Membro não encontrado.', code: 'member_not_found' }, 404)
   }
 
-  return json(toMember(rows[0]), 200)
+  const mapaInteresses = await carregarInterests([memberId])
+  return json(toMember(rows[0], mapaInteresses.get(memberId)), 200)
+}
+
+/**
+ * F2 — carrega os interesses de uma lista de militantes em UMA consulta
+ * (evita N+1 nos endpoints que projetam vários membros). Retorna um mapa
+ * `member_id -> slugs`; membros sem interesses não aparecem no mapa.
+ */
+export async function carregarInterests(memberIds: string[]): Promise<Map<string, InterestArea[]>> {
+  const mapa = new Map<string, InterestArea[]>()
+  if (memberIds.length === 0) return mapa
+  // `?? []`: mocks antigos (testes que não enfileiram a consulta de interesses)
+  // devolvem undefined; em produção o pg sempre devolve um array.
+  const rows = (await query<{ member_id: string; area_slug: string }>(
+    `SELECT member_id, area_slug
+       FROM member_interests
+      WHERE member_id = ANY($1)
+      ORDER BY area_slug`,
+    [memberIds],
+  )) ?? []
+  for (const row of rows) {
+    const atual = mapa.get(row.member_id) ?? []
+    atual.push(row.area_slug as InterestArea)
+    mapa.set(row.member_id, atual)
+  }
+  return mapa
 }
 
 /** Converte uma linha `members` para o tipo `Member` completo. */
-function toMember(row: MemberRow): Member {
+function toMember(row: MemberRow, interests?: InterestArea[]): Member {
   return {
     id: row.id,
     name: row.name,
@@ -526,6 +581,7 @@ function toMember(row: MemberRow): Member {
     bio: row.bio ?? undefined,
     joinedAt: row.joined_at.toISOString(),
     onboardingCompleted: row.onboarding_completed,
+    ...(interests && interests.length > 0 ? { interests } : {}),
   }
 }
 

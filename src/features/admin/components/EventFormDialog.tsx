@@ -10,8 +10,9 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import { useTranslation } from 'react-i18next'
 import { useGeocodeSearch } from '@/core/hooks/useGeocodeSearch'
+import { INTEREST_AREAS } from '@/core/config/interestAreas'
 import { eventFormSchema } from '@/core/schemas'
-import type { Event, EventCategory } from '@/core/types/domain'
+import type { Event, EventCategory, InterestArea } from '@/core/types/domain'
 import { useCreateEvent, useUpdateEvent } from '@/features/events/hooks/useEvents'
 
 const CATEGORIES: EventCategory[] = ['assembleia', 'panfletagem', 'formacao', 'ato', 'outro']
@@ -39,6 +40,7 @@ interface EventFormState {
   timezone: string
   imageUrl: string
   recurrence: 'none' | 'weekly' | 'biweekly' | 'monthly'
+  area: InterestArea | 'none'
 }
 
 /** Converte um ISO date-time para o formato aceito por `datetime-local`. */
@@ -68,6 +70,7 @@ function emptyForm(): EventFormState {
     timezone: 'America/Sao_Paulo',
     imageUrl: '',
     recurrence: 'none',
+    area: 'none',
   }
 }
 
@@ -87,6 +90,7 @@ function formFromEvent(event: Event): EventFormState {
     timezone: event.timezone,
     imageUrl: event.imageUrl ?? '',
     recurrence: event.recurrence?.frequency ?? 'none',
+    area: event.area ?? 'none',
   }
 }
 
@@ -130,6 +134,7 @@ export function EventFormDialog({ open, event, onClose, onSaved }: EventFormDial
         form.recurrence === 'none'
           ? undefined
           : { frequency: form.recurrence as 'weekly' | 'biweekly' | 'monthly' },
+      area: form.area === 'none' ? undefined : form.area,
     }
 
     const parsed = eventFormSchema.safeParse(payload)
@@ -313,6 +318,22 @@ export function EventFormDialog({ open, event, onClose, onSaved }: EventFormDial
               <MenuItem value="monthly">{t('events.recurrenceFrequencies.monthly')}</MenuItem>
             </TextField>
           </Stack>
+
+          {/* F2 — área temática: dispara notificações a interessados e vizinhos (200 km). */}
+          <TextField
+            select
+            label={t('events.form.area')}
+            value={form.area}
+            onChange={(inputEvent) => update('area', inputEvent.target.value as InterestArea | 'none')}
+            helperText={t('events.form.areaHelp')}
+          >
+            <MenuItem value="none">{t('events.form.areaNone')}</MenuItem>
+            {INTEREST_AREAS.map((area) => (
+              <MenuItem key={area} value={area}>
+                {t(`interests.${area}`)}
+              </MenuItem>
+            ))}
+          </TextField>
 
           <TextField
             label={t('events.form.imageUrl')}
