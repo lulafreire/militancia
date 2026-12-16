@@ -5,6 +5,18 @@ import { z } from 'zod'
 
 export const memberRoleSchema = z.enum(['militante', 'coordenador', 'admin'])
 export const mapPrecisionSchema = z.enum(['exact', 'approx', 'district'])
+
+/** F2 — áreas de interesse (mesmo catálogo da migration 007 e do servidor). */
+export const interestAreaSchema = z.enum([
+  'cultura',
+  'esportes',
+  'formacao',
+  'mulheres',
+  'negro',
+  'sindical',
+  'juventude',
+  'lgbtqia',
+])
 export const engagementEventTypeSchema = z.enum([
   'check-in',
   'rsvp',
@@ -42,6 +54,7 @@ export const memberSchema = z.object({
       linkedin: z.string().url().nullable().optional(),
     })
     .optional(),
+  interests: z.array(interestAreaSchema).optional(),
 })
 
 export const memberSummarySchema = memberSchema.pick({
@@ -141,6 +154,7 @@ export const eventSchema = z
     hasWaitlist: z.boolean(),
     organizerId: z.string().optional(),
     category: eventCategorySchema,
+    area: interestAreaSchema.optional(),
     imageUrl: z.string().url().optional(),
     timezone: z.string().min(1),
     recurrence: eventRecurrenceSchema.optional(),
@@ -219,6 +233,7 @@ export const memberProfileSchema = memberSummarySchema.extend({
       linkedin: z.string().url().nullable().optional(),
     })
     .optional(),
+  interests: z.array(interestAreaSchema).optional(),
 })
 
 export const adminMetricsSchema = z.object({
@@ -322,6 +337,7 @@ export const onboardingSchema = z.object({
       linkedin: z.string().url('Informe uma URL válida').optional(),
     })
     .optional(),
+  interests: z.array(interestAreaSchema).max(8).optional(),
 })
 
 export const publicRsvpFormSchema = z.object({
@@ -414,6 +430,7 @@ export const eventFormSchema = z
     timezone: z.string().min(1),
     imageUrl: z.string().url().optional(),
     recurrence: eventRecurrenceSchema.optional(),
+    area: interestAreaSchema.optional(),
   })
   .refine((data) => !data.endsAt || Date.parse(data.endsAt) >= Date.parse(data.startsAt), {
     message: 'O encerramento deve ser posterior ao início',

@@ -1,4 +1,5 @@
 import { parseEnv } from '../lib/env.js'
+import { carregarInterests } from './members.js'
 import { json, noContent, validationErrorResponse } from '../lib/http.js'
 import type { RouteContext } from '../lib/types.js'
 import {
@@ -84,6 +85,8 @@ interface SessionBody {
       x?: string
       linkedin?: string
     }
+    /** F2 — áreas de interesse do militante (slugs do catálogo). */
+    interests?: string[]
   }
 }
 
@@ -347,6 +350,20 @@ function buildSessionBody(memberRow: MemberRow): SessionBody {
 }
 
 /**
+ * F2 — corpo de sessão com os interesses do militante carregados (uma consulta
+ * extra por sessão; o onboarding reidrata a seleção a partir daqui).
+ */
+async function buildSessionBodyComInteresses(memberRow: MemberRow): Promise<SessionBody> {
+  const base = buildSessionBody(memberRow)
+  const mapa = await carregarInterests([memberRow.id])
+  const interests = mapa.get(memberRow.id)
+  return {
+    ...base,
+    member: { ...base.member, ...(interests && interests.length > 0 ? { interests } : {}) },
+  }
+}
+
+/**
  * `POST /auth/login` — autentica o militante e inicia a sessão.
  */
 export async function loginHandler(context: RouteContext): Promise<Response> {
@@ -406,7 +423,7 @@ export async function loginHandler(context: RouteContext): Promise<Response> {
   })
 
   return json(
-    buildSessionBody(result.member),
+    await buildSessionBodyComInteresses(result.member),
     200,
     { 'Set-Cookie': buildRefreshTokenCookie(token) },
   )
@@ -479,7 +496,7 @@ export async function refreshHandler(context: RouteContext): Promise<Response> {
   })
 
   return json(
-    buildSessionBody(memberRows[0]),
+    await buildSessionBodyComInteresses(memberRows[0]),
     200,
     { 'Set-Cookie': buildRefreshTokenCookie(rotated.token) },
   )
@@ -518,7 +535,13 @@ export async function getCurrentMemberHandler(context: RouteContext): Promise<Re
   }
 
   logger.info('auth.me.success', { memberId })
-  return json(mapMemberToSessionBody(rows[0]), 200)
+  const base = mapMemberToSessionBody(rows[0])
+  const mapa = await carregarInterests([memberId])
+  const interests = mapa.get(memberId)
+  return json(
+    { ...base, ...(interests && interests.length > 0 ? { interests } : {}) },
+    200,
+  )
 }
 
 /**

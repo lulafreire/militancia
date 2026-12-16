@@ -22,6 +22,8 @@ export interface Member {
   onboardingCompleted: boolean
   /** F1 — perfis sociais públicos (URLs https validadas pela API). */
   socialLinks?: SocialLinks
+  /** F2 — áreas de interesse do militante (slugs do catálogo). */
+  interests?: InterestArea[]
 }
 
 /** F1 — perfis sociais do militante (URLs completas ou null quando não informadas). */
@@ -105,6 +107,17 @@ export interface Post {
 
 export type EventCategory = 'assembleia' | 'panfletagem' | 'formacao' | 'ato' | 'outro'
 
+/** F2 — áreas temáticas de interesse (catálogo da migration 007). */
+export type InterestArea =
+  | 'cultura'
+  | 'esportes'
+  | 'formacao'
+  | 'mulheres'
+  | 'negro'
+  | 'sindical'
+  | 'juventude'
+  | 'lgbtqia'
+
 export type EventStatus = 'scheduled' | 'cancelled'
 
 export interface EventRecurrence {
@@ -137,6 +150,8 @@ export interface Event {
   // Campos operacionais do evento (P2-05).
   organizerId?: string
   category: EventCategory
+  /** F2 — área temática do evento; ausente quando o evento não tem área. */
+  area?: InterestArea
   imageUrl?: string
   timezone: string
   recurrence?: EventRecurrence
@@ -270,6 +285,8 @@ export interface MemberProfile extends MemberSummary {
   contact?: string
   /** F1 — perfis sociais públicos (URLs https validadas pela API). */
   socialLinks?: SocialLinks
+  /** F2 — áreas de interesse do militante (slugs do catálogo). */
+  interests?: InterestArea[]
 }
 
 /** Denúncia de conteúdo (post ou comentário) feita por um usuário. */

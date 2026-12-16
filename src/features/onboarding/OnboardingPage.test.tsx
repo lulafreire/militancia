@@ -146,6 +146,8 @@ describe('OnboardingPage', () => {
     await user.clear(screen.getByLabelText(/^UF/))
     await user.type(screen.getByLabelText(/^UF/), 'sp')
     await user.click(screen.getByLabelText('Aproximada'))
+    // F2 — seleciona uma área de interesse (chips clicáveis).
+    await user.click(screen.getByRole('button', { name: 'Cultura' }))
     await user.click(screen.getByRole('button', { name: 'Concluir cadastro' }))
 
     expect(await screen.findByText('FEED OK')).toBeInTheDocument()
@@ -163,6 +165,8 @@ describe('OnboardingPage', () => {
     })
     expect(input.bio).toBeUndefined()
     expect(input.avatarUrl).toBeUndefined()
+    // F2 — a área marcada no formulário vai no payload.
+    expect(input.interests).toEqual(['cultura'])
     expect(useAuthStore.getState().member?.name).toBe('Diego Atualizado')
   }, 15_000)
 

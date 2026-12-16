@@ -408,6 +408,61 @@ describe('rotas de membros', () => {
       expect(res.status).toBe(400)
       expect(body.code).toBe('validation_error')
     })
+
+    it('F2 — salva os interesses (DELETE+INSERT) e devolve o membro com eles', async () => {
+      vi.mocked(query).mockResolvedValueOnce([]) // UPDATE
+      vi.mocked(query).mockResolvedValueOnce([memberRow()]) // SELECT após UPDATE
+      vi.mocked(query).mockResolvedValueOnce([
+        { member_id: 'm1', area_slug: 'cultura' },
+        { member_id: 'm1', area_slug: 'juventude' },
+      ]) // SELECT de member_interests
+
+      const ctx = makeContext({
+        method: 'PUT',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: {
+          name: 'Ana Souza',
+          city: 'Rio de Janeiro',
+          state: 'RJ',
+          map_precision: 'exact',
+          interests: ['cultura', 'juventude', 'cultura'],
+        },
+      })
+      const res = await updateMyProfileHandler(ctx)
+      const body = (await res.json()) as { interests?: string[] }
+
+      expect(res.status).toBe(200)
+      expect(body.interests).toEqual(['cultura', 'juventude'])
+
+      // Troca total: um DELETE + um INSERT por área (duplicado descartado).
+      const deletes = clientQuery.mock.calls.filter((call) =>
+        String(call[0]).includes('DELETE FROM member_interests'),
+      )
+      const inserts = clientQuery.mock.calls.filter((call) =>
+        String(call[0]).includes('INSERT INTO member_interests'),
+      )
+      expect(deletes).toHaveLength(1)
+      expect(inserts).toHaveLength(2)
+    })
+
+    it('F2 — retorna 400 para slug de área desconhecido', async () => {
+      const ctx = makeContext({
+        method: 'PUT',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: {
+          name: 'Ana Souza',
+          city: 'Rio de Janeiro',
+          state: 'RJ',
+          map_precision: 'exact',
+          interests: ['futebol'],
+        },
+      })
+      const res = await updateMyProfileHandler(ctx)
+      const body = (await res.json()) as { code: string }
+
+      expect(res.status).toBe(400)
+      expect(body.code).toBe('validation_error')
+    })
   })
 
   // ── B7.4 — perfil e direitos LGPD ────────────────────────────────────────────

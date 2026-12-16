@@ -101,6 +101,15 @@ export function MemberProfilePage() {
             </Typography>
           ) : null}
 
+          {/* F2 — áreas de interesse do militante. */}
+          {member.interests && member.interests.length > 0 ? (
+            <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.75}>
+              {member.interests.map((area) => (
+                <Chip key={area} size="small" variant="outlined" label={t(`interests.${area}`)} />
+              ))}
+            </Stack>
+          ) : null}
+
           {/* F1 — redes sociais clicáveis do militante. */}
           {socialIcons.length > 0 ? (
             <Stack direction="row" spacing={1}>

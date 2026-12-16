@@ -5,6 +5,7 @@ import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
+import Chip from '@mui/material/Chip'
 import DialogTitle from '@mui/material/DialogTitle'
 import FormControl from '@mui/material/FormControl'
 import FormControlLabel from '@mui/material/FormControlLabel'
@@ -20,7 +21,9 @@ import MyLocationIcon from '@mui/icons-material/MyLocation'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useGeocodeSearch } from '@/core/hooks/useGeocodeSearch'
+import { INTEREST_AREAS } from '@/core/config/interestAreas'
 import { extrairHandle, montarUrlSocial } from '@/core/utils/social'
+import type { InterestArea } from '@/core/types/domain'
 import { reverseGeocode } from '@/core/services/geocoding.service'
 import { useUnsavedChanges } from '@/core/hooks/useUnsavedChanges'
 import { onboardingSchema } from '@/core/schemas'
@@ -50,6 +53,7 @@ export function OnboardingPage() {
   const [facebookHandle, setFacebookHandle] = useState(extrairHandle(member?.socialLinks?.facebook, 'facebook'))
   const [xHandle, setXHandle] = useState(extrairHandle(member?.socialLinks?.x, 'x'))
   const [linkedinHandle, setLinkedinHandle] = useState(extrairHandle(member?.socialLinks?.linkedin, 'linkedin'))
+  const [interests, setInterests] = useState<InterestArea[]>(member?.interests ?? [])
   const [error, setError] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
@@ -131,6 +135,7 @@ export function OnboardingPage() {
           x: montarUrlSocial('x', xHandle) || undefined,
           linkedin: montarUrlSocial('linkedin', linkedinHandle) || undefined,
       },
+      interests,
     })
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? t('common.error'))
@@ -361,6 +366,35 @@ export function OnboardingPage() {
                 },
               }}
             />
+          </Stack>
+
+          {/* F2 — áreas de interesse: o militante é notificado de eventos na área. */}
+          <Stack spacing={1}>
+            <Typography variant="subtitle2">{t('onboarding.interests')}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {t('onboarding.interestsHelp')}
+            </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {INTEREST_AREAS.map((area) => {
+                const selecionada = interests.includes(area)
+                return (
+                  <Chip
+                    key={area}
+                    label={t(`interests.${area}`)}
+                    color={selecionada ? 'primary' : 'default'}
+                    variant={selecionada ? 'filled' : 'outlined'}
+                    onClick={() =>
+                      setInterests((atual) =>
+                        atual.includes(area)
+                          ? atual.filter((item) => item !== area)
+                          : [...atual, area],
+                      )
+                    }
+                    sx={{ cursor: 'pointer' }}
+                  />
+                )
+              })}
+            </Box>
           </Stack>
 
           {error ? <Alert severity="error">{error}</Alert> : null}

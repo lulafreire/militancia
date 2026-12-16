@@ -878,6 +878,69 @@ describe('gestão de eventos (organização/admin)', () => {
 
       expect(res.status).toBe(400)
     })
+
+    it('F2 — cria evento com área e notifica interessados + vizinhos (200 km)', async () => {
+      actorRole('admin')
+      vi.mocked(query).mockResolvedValueOnce([eventListRow({ base_rsvp_count: 0, area_slug: 'cultura' })]) // evento da resposta
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
+      vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos
+      vi.mocked(query).mockResolvedValueOnce([]) // contagem da fila
+      vi.mocked(query).mockResolvedValueOnce([]) // RSVP do observador
+      vi.mocked(query).mockResolvedValueOnce([
+        { member_id: 'm2' },
+        { member_id: 'm3' },
+      ]) // interessados na área (cultura)
+      vi.mocked(query).mockResolvedValueOnce([]) // INSERT da notificação de m2
+      vi.mocked(query).mockResolvedValueOnce([]) // INSERT da notificação de m3
+      vi.mocked(query).mockResolvedValueOnce([{ id: 'm4' }]) // vizinhos no raio de 200 km
+      vi.mocked(query).mockResolvedValueOnce([]) // INSERT da notificação de m4
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput({ area: 'cultura' }),
+      })
+      const res = await createEventHandler(ctx)
+      const body = (await res.json()) as { area?: string }
+
+      expect(res.status).toBe(201)
+      expect(body.area).toBe('cultura')
+
+      // O INSERT do evento carrega a área.
+      expect(writtenValues('INSERT INTO events')).toContain('cultura')
+
+      // Notificações: m2/m3 por interesse, m4 por proximidade (URL do detalhe).
+      const notificacoes = vi
+        .mocked(query)
+        .mock.calls.filter((call) => String(call[0]).includes('INSERT INTO notifications'))
+      expect(notificacoes).toHaveLength(3)
+      const interessados = notificacoes.filter((call) =>
+        String((call[1] as unknown[])?.[2]).includes('evento_interesse'),
+      )
+      const vizinhos = notificacoes.filter((call) =>
+        String((call[1] as unknown[])?.[2]).includes('evento_proximidade'),
+      )
+      expect(interessados).toHaveLength(2)
+      expect(vizinhos).toHaveLength(1)
+      // O 5º parâmetro do INSERT é a URL de destino (índice 4 do array de valores).
+      expect(String((notificacoes[0][1] as unknown[])?.[4])).toContain('/eventos/')
+    })
+
+    it('F2 — recusa área inválida', async () => {
+      actorRole('admin')
+
+      const ctx = makeContext({
+        method: 'POST',
+        url: 'http://localhost/api/events',
+        headers: { authorization: 'Bearer ' + token('m1') },
+        body: eventInput({ area: 'futebol' }),
+      })
+      const res = await createEventHandler(ctx)
+
+      expect(res.status).toBe(400)
+      expect(clientQuery).not.toHaveBeenCalled()
+    })
   })
 
   describe('PUT /events/:eventId', () => {
