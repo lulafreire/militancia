@@ -89,14 +89,24 @@ export function NotificationsPage() {
   const marcarLida = useMutation({
     mutationFn: markNotificationRead,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      // Invalida também a chave do sino (`['notifications-unread']`) — sem isso o
+      // ponto vermelho persistia até o refresh manual (relato do titular).
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications-unread'] }),
+      ])
     },
   })
 
   const marcarTodas = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      // Invalida também a chave do sino (`['notifications-unread']`) — sem isso o
+      // ponto vermelho persistia até o refresh manual (relato do titular).
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications-unread'] }),
+      ])
     },
   })
 

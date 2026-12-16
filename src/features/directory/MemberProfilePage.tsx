@@ -1,18 +1,24 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
+import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import MapIcon from '@mui/icons-material/Map'
 import LockIcon from '@mui/icons-material/Lock'
+import type { ReactElement } from 'react'
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LoadingState } from '@/core/components/LoadingState'
 import { ErrorState } from '@/core/components/ErrorState'
 import { InitialsAvatar } from '@/core/components/InitialsAvatar'
 import { EngagementChip } from '@/core/components/EngagementChip'
+import FacebookIcon from '@mui/icons-material/Facebook'
+import InstagramIcon from '@mui/icons-material/Instagram'
+import LinkedInIcon from '@mui/icons-material/LinkedIn'
+import XIcon from '@mui/icons-material/X'
 import { formatDate } from '@/core/utils/format'
 import type { MapPrecision } from '@/core/types/domain'
 import { useMemberProfile } from './hooks/useDirectory'
@@ -30,6 +36,17 @@ export function MemberProfilePage() {
   }
 
   const member = profile.data
+
+  // F1 — redes sociais clicáveis do militante (só as informadas).
+  const socialIcons = [
+    { rede: 'instagram', url: member.socialLinks?.instagram, icone: <InstagramIcon />, rotulo: 'Instagram' },
+    { rede: 'facebook', url: member.socialLinks?.facebook, icone: <FacebookIcon />, rotulo: 'Facebook' },
+    { rede: 'x', url: member.socialLinks?.x, icone: <XIcon />, rotulo: 'X (Twitter)' },
+    { rede: 'linkedin', url: member.socialLinks?.linkedin, icone: <LinkedInIcon />, rotulo: 'LinkedIn' },
+  ].filter(
+    (item): item is { rede: string; url: string; icone: ReactElement; rotulo: string } =>
+      typeof item.url === 'string' && item.url.length > 0,
+  )
 
   return (
     <Box sx={{ maxWidth: 720 }}>
@@ -82,6 +99,17 @@ export function MemberProfilePage() {
             <Typography variant="body1" color="text.secondary">
               {member.bio}
             </Typography>
+          ) : null}
+
+          {/* F1 — redes sociais clicáveis do militante. */}
+          {socialIcons.length > 0 ? (
+            <Stack direction="row" spacing={1}>
+              {socialIcons.map(({ rede, url, icone, rotulo }) => (
+                <a key={rede} href={url} target="_blank" rel="noopener noreferrer" aria-label={rotulo}>
+                  <IconButton size="small">{icone}</IconButton>
+                </a>
+              ))}
+            </Stack>
           ) : null}
 
           <Button
