@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/core/stores/auth.store'
+import { useOfflineQueueStore } from '@/core/stores/offlineQueue.store'
 import type { Member, PaginatedItems, Post } from '@/core/types/domain'
 import type * as feedServiceModule from '../services/feed.service'
 import {
@@ -187,6 +188,91 @@ describe('useFeed — mutações', () => {
 
     expect(createPost).toHaveBeenCalledWith('member-1', { content: 'Novo post' })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['feed'] })
+  })
+
+  describe('C7 — fila offline', () => {
+    beforeEach(() => {
+      useOfflineQueueStore.getState().clear()
+    })
+
+    afterEach(() => {
+      // Restaura `navigator.onLine` para o valor real do ambiente.
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
+      useOfflineQueueStore.getState().clear()
+    })
+
+    function offline() {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    }
+
+    it('publicação sem rede é enfileirada (sem chamada e sem invalidar o feed)', async () => {
+      offline()
+      const client = createClient()
+      const invalidate = vi.spyOn(client, 'invalidateQueries')
+
+      const { result } = renderHook(() => useCreatePost(), { wrapper: createWrapper(client) })
+
+      const resultado = await act(async () => {
+        return await result.current.mutateAsync({ content: 'Post offline' })
+      })
+
+      expect(resultado).toEqual({ queued: true })
+      expect(createPost).not.toHaveBeenCalled()
+      expect(useOfflineQueueStore.getState().items).toHaveLength(1)
+      expect(useOfflineQueueStore.getState().items[0]).toMatchObject({
+        method: 'POST',
+        url: '/posts',
+        label: 'Publicar',
+      })
+      expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['feed'] })
+    })
+
+    it('comentário sem rede é enfileirado e o comentário otimista permanece', async () => {
+      offline()
+      const client = createClient()
+      client.setQueryData(['feed', 'member-1'], { pages: [makePage([post], 1, 1)] })
+
+      const { result } = renderHook(() => useAddComment(), { wrapper: createWrapper(client) })
+
+      const resultado = await act(async () => {
+        return await result.current.mutateAsync({ postId: 'post-1', content: 'Comentário offline' })
+      })
+
+      expect(resultado).toEqual({ queued: true })
+      expect(addComment).not.toHaveBeenCalled()
+      // O comentário otimista do `onMutate` permanece no cache.
+      const cached = readCache(client)
+      expect(cached?.pages[0].items[0].comments).toHaveLength(1)
+      expect(cached?.pages[0].items[0].comments[0].content).toBe('Comentário offline')
+      expect(useOfflineQueueStore.getState().items[0]).toMatchObject({
+        method: 'POST',
+        url: '/posts/post-1/comments',
+      })
+    })
+
+    it('edição sem rede é enfileirada com o corpo completo', async () => {
+      offline()
+      const client = createClient()
+
+      const { result } = renderHook(() => useUpdatePost(), { wrapper: createWrapper(client) })
+
+      const resultado = await act(async () => {
+        return await result.current.mutateAsync({
+          postId: 'post-1',
+          content: 'Texto novo',
+          imageUrls: ['https://exemplo.com/foto.jpg'],
+        })
+      })
+
+      expect(resultado).toEqual({ queued: true })
+      expect(updatePost).not.toHaveBeenCalled()
+      expect(useOfflineQueueStore.getState().items[0]).toMatchObject({
+        method: 'PUT',
+        url: '/posts/post-1',
+        body: { content: 'Texto novo', imageUrls: ['https://exemplo.com/foto.jpg'] },
+        label: 'Editar publicação',
+      })
+    })
   })
 
   it('aplica a curtida de forma otimista', async () => {

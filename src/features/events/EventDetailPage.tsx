@@ -118,10 +118,15 @@ export function EventDetailPage() {
 
   const handleConfirmRsvp = () => {
     confirmRsvp.mutate(event.id, {
-      onSuccess: (atualizado) => {
+      onSuccess: (resultado) => {
+        // C7 — sem rede a confirmação foi enfileirada e sincroniza ao voltar.
+        if ('queued' in resultado) {
+          setFeedback({ message: t('events.rsvpQueued'), severity: 'success' })
+          return
+        }
         setFeedback({
-          message: atualizado.hasWaitlist
-            ? t('events.waitlistNotice', { count: atualizado.waitlistCount })
+          message: resultado.hasWaitlist
+            ? t('events.waitlistNotice', { count: resultado.waitlistCount })
             : t('events.confirmed'),
           severity: 'success',
         })

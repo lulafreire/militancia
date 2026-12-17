@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { flushOfflineQueue } from '@/core/services/offlineQueue.service'
 import { useOfflineQueueStore } from '@/core/stores/offlineQueue.store'
 
@@ -7,8 +8,13 @@ import { useOfflineQueueStore } from '@/core/stores/offlineQueue.store'
  *
  * Expõe a quantidade de ações pendentes e reenvia a fila quando a conexão
  * volta (ou quando o Service Worker pede a sincronização em segundo plano).
+ *
+ * C7 — ao sincronizar com sucesso, invalida as consultas afetadas (feed e
+ * eventos): as ações enfileiradas offline passam a aparecer na tela sem que o
+ * usuário precise recarregar.
  */
 export function useOfflineQueue() {
+  const queryClient = useQueryClient()
   const items = useOfflineQueueStore((state) => state.items)
   const isFlushing = useOfflineQueueStore((state) => state.isFlushing)
   const [pending, setPending] = useState(items.length)
@@ -19,8 +25,14 @@ export function useOfflineQueue() {
 
   const flush = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return
-    await flushOfflineQueue()
-  }, [])
+    const resultado = await flushOfflineQueue()
+    if (resultado.sent > 0) {
+      // As mutações enfileiradas pertencem ao feed (publicações, comentários)
+      // e aos eventos (RSVP): recarrega o estado real do servidor.
+      await queryClient.invalidateQueries({ queryKey: ['feed'] })
+      await queryClient.invalidateQueries({ queryKey: ['events'] })
+    }
+  }, [queryClient])
 
   useEffect(() => {
     const handleOnline = () => void flush()

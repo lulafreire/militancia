@@ -189,6 +189,8 @@ export const en: typeof ptBR = {
     waitlistNotice:
       'You are on the waitlist ({{count}} waiting). We will email you when a spot opens.',
     waitlistCount: '{{count}} on the waitlist',
+    rsvpQueued:
+      'Offline: your confirmation was saved and will be sent when the connection is back.',
     spots: 'spots',
     details: 'Event details',
     publicLink: 'Public RSVP link',
