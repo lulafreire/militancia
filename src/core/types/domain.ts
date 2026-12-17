@@ -118,6 +118,29 @@ export type InterestArea =
   | 'juventude'
   | 'lgbtqia'
 
+/** F3 — tipos de interação da organização com o militante. */
+export type InteractionType = 'ligacao' | 'encontro' | 'reuniao'
+
+/** F3 — interação registrada (mobilização individualizada). */
+export interface MemberInteraction {
+  id: string
+  /** Omitido quando o admin que registrou foi removido da plataforma. */
+  adminId?: string
+  /** Snapshot do nome de quem registrou (sobrevive à remoção do admin). */
+  adminName: string
+  memberId: string
+  type: InteractionType
+  notes?: string
+  occurredAt: string
+}
+
+/** F3 — corpo de registro de interação; `occurredAt` omitido = agora. */
+export interface InteractionInput {
+  type: InteractionType
+  notes?: string
+  occurredAt?: string
+}
+
 export type EventStatus = 'scheduled' | 'cancelled'
 
 export interface EventRecurrence {

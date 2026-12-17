@@ -17,6 +17,7 @@ export const interestAreaSchema = z.enum([
   'juventude',
   'lgbtqia',
 ])
+
 export const engagementEventTypeSchema = z.enum([
   'check-in',
   'rsvp',
@@ -27,6 +28,24 @@ export const engagementEventTypeSchema = z.enum([
 
 export const isoDateTimeSchema = z.string().datetime({ offset: true })
 
+/** F3 — interações da organização com o militante. */
+export const interactionTypeSchema = z.enum(['ligacao', 'encontro', 'reuniao'])
+
+export const memberInteractionSchema = z.object({
+  id: z.string(),
+  adminId: z.string().optional(),
+  adminName: z.string().min(1),
+  memberId: z.string(),
+  type: interactionTypeSchema,
+  notes: z.string().max(1000).optional(),
+  occurredAt: isoDateTimeSchema,
+})
+
+export const interactionFormSchema = z.object({
+  type: interactionTypeSchema,
+  notes: z.string().max(1000).optional(),
+  occurredAt: isoDateTimeSchema.optional(),
+})
 export const memberSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(3, 'Informe o nome completo'),

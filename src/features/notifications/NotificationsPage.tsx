@@ -63,13 +63,25 @@ function describeNotification(
         icon: <ForumIcon fontSize="small" />,
         texto: 'Nova mensagem da secretaria.',
       }
-    case 'interacao':
+    case 'interacao': {
+      // F3 — o payload carrega o tipo da interação e o trecho das anotações.
+      const tipo = typeof payload.tipo === 'string' ? payload.tipo : ''
+      const rotulos: Record<string, string> = {
+        ligacao: 'uma ligação',
+        encontro: 'um encontro',
+        reuniao: 'uma reunião',
+      }
+      const detalhe = rotulos[tipo] ?? 'uma interação'
       return {
         icon: <HandshakeIcon fontSize="small" />,
-        texto: typeof payload.adminName === 'string'
-          ? `A secretaria registrou uma interação com você.`
-          : 'Nova interação da secretaria.',
+        texto:
+          typeof payload.adminName === 'string'
+            ? `A secretaria registrou ${detalhe} com você${
+                typeof payload.trecho === 'string' ? `: ${payload.trecho}` : '.'
+              }`
+            : 'Nova interação da secretaria.',
       }
+    }
     default:
       return { icon: <NotificationsIcon fontSize="small" />, texto: 'Notificação.' }
   }

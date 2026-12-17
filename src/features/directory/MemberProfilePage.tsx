@@ -21,7 +21,9 @@ import LinkedInIcon from '@mui/icons-material/LinkedIn'
 import XIcon from '@mui/icons-material/X'
 import { formatDate } from '@/core/utils/format'
 import type { MapPrecision } from '@/core/types/domain'
+import { useAuthStore } from '@/core/stores/auth.store'
 import { useMemberProfile } from './hooks/useDirectory'
+import { InteractionsAdminSection } from './components/InteractionsAdminSection'
 
 /** Página de detalhe do militante (P1-05). */
 export function MemberProfilePage() {
@@ -29,6 +31,9 @@ export function MemberProfilePage() {
   const navigate = useNavigate()
   const { memberId } = useParams<{ memberId: string }>()
   const profile = useMemberProfile(memberId)
+  const viewer = useAuthStore((state) => state.member)
+  // F3 — seção de interações apenas para a organização (a permissão real é do servidor).
+  const souGestor = viewer?.role === 'admin' || viewer?.role === 'coordenador'
 
   if (profile.isLoading) return <LoadingState variant="detail" />
   if (profile.isError || !profile.data) {
@@ -130,6 +135,9 @@ export function MemberProfilePage() {
           </Button>
         </Stack>
       </Paper>
+
+      {/* F3 — mobilização individualizada: registro + histórico (visão admin). */}
+      {souGestor ? <InteractionsAdminSection memberId={member.id} /> : null}
     </Box>
   )
 }

@@ -1,13 +1,20 @@
+import { z } from 'zod'
 import { appConfig } from '@/core/config/appConfig'
 import { apiClient, delay } from '@/core/services/api.client'
-import { directoryMembersResponseSchema, memberProfileSchema } from '@/core/schemas'
+import {
+  directoryMembersResponseSchema,
+  memberInteractionSchema,
+  memberProfileSchema,
+} from '@/core/schemas'
 import type {
   DirectoryMembersResponse,
   Member,
+  MemberInteraction,
   MemberProfile,
   MemberRole,
   MemberSummary,
 } from '@/core/types/domain'
+import type { InteractionInput } from '@/core/types/domain'
 import { loadMockDb } from '@/mocks/loadMockDb'
 
 export interface DirectoryMembersQuery {
@@ -138,4 +145,35 @@ export async function fetchMemberProfile(memberId: string): Promise<MemberProfil
   }
   const { data } = await apiClient.get(`/members/${memberId}`)
   return memberProfileSchema.parse(data)
+}
+
+/** F3 — histórico de interações da organização com o militante (admin). */
+export async function fetchMemberInteractions(memberId: string): Promise<MemberInteraction[]> {
+  if (appConfig.useMocks) {
+    // O mock não tem histórico de interações (funcionalidade nova da F3).
+    await delay(120)
+    return []
+  }
+  const { data } = await apiClient.get(`/members/${memberId}/interactions`)
+  return z.array(memberInteractionSchema).parse(data)
+}
+
+/** F3 — registra uma interação da organização com o militante (admin). */
+export async function createMemberInteraction(
+  memberId: string,
+  input: InteractionInput,
+): Promise<MemberInteraction> {
+  if (appConfig.useMocks) {
+    await delay(160)
+    return {
+      id: `mock-${Date.now()}`,
+      adminName: 'Administração (demonstração)',
+      memberId,
+      type: input.type,
+      ...(input.notes ? { notes: input.notes } : {}),
+      occurredAt: input.occurredAt ?? new Date().toISOString(),
+    }
+  }
+  const { data } = await apiClient.post(`/members/${memberId}/interactions`, input)
+  return memberInteractionSchema.parse(data)
 }

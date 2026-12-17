@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Militância Conectada API",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "summary": "Contrato HTTP da API do Militância Conectada.",
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
@@ -301,6 +301,70 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/members/{memberId}/interactions": {
+      "post": {
+        "operationId": "createMemberInteraction",
+        "tags": ["members"],
+        "summary": "Registra uma interação da organização com o militante (F3).",
+        "description": "Ligações, encontros e reuniões — mobilização individualizada. Exige organização/admin. O militante recebe notificação (F5).",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/InteractionInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Interação registrada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MemberInteraction" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "get": {
+        "operationId": "listMemberInteractions",
+        "tags": ["members"],
+        "summary": "Histórico de interações da organização com o militante (F3).",
+        "description": "Mais recente primeiro. Exige organização/admin.",
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Histórico da mobilização.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/MemberInteraction" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
@@ -1573,6 +1637,41 @@
           "facebook": { "type": "string", "format": "uri" },
           "x": { "type": "string", "format": "uri" },
           "linkedin": { "type": "string", "format": "uri" }
+        }
+      },
+      "InteractionType": {
+        "type": "string",
+        "description": "Tipo de interação da organização com o militante (F3).",
+        "enum": ["ligacao", "encontro", "reuniao"]
+      },
+      "MemberInteraction": {
+        "type": "object",
+        "description": "Interação registrada da mobilização individualizada (F3).",
+        "required": ["id", "adminName", "memberId", "type", "occurredAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "adminId": {
+            "type": "string",
+            "description": "Omitido quando o admin que registrou foi removido da plataforma."
+          },
+          "adminName": {
+            "type": "string",
+            "description": "Snapshot do nome de quem registrou (sobrevive à remoção do admin)."
+          },
+          "memberId": { "type": "string" },
+          "type": { "$ref": "#/components/schemas/InteractionType" },
+          "notes": { "type": "string", "maxLength": 1000 },
+          "occurredAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "InteractionInput": {
+        "type": "object",
+        "description": "Corpo de registro de interação (F3); `occurredAt` omitido = agora.",
+        "required": ["type"],
+        "properties": {
+          "type": { "$ref": "#/components/schemas/InteractionType" },
+          "notes": { "type": "string", "maxLength": 1000 },
+          "occurredAt": { "type": "string", "format": "date-time" }
         }
       },
       "ReportReason": {

@@ -55,6 +55,10 @@ import {
   listAuditEntriesHandler,
 } from './admin.js'
 import { getMediaHandler, uploadMediaHandler } from './media.js'
+import {
+  createMemberInteractionHandler,
+  listMemberInteractionsHandler,
+} from './interactions.js'
 import { subscribePushHandler, unsubscribePushHandler } from './push.js'
 import { reverseGeocodeHandler, searchGeocodeHandler } from './geocode.js'
 import {
@@ -130,6 +134,18 @@ export const routes: Route[] = [
     path: '/members/:memberId',
     operationId: 'getMember',
     handler: getMemberHandler,
+  },
+  {
+    method: 'POST',
+    path: '/members/:memberId/interactions',
+    operationId: 'createMemberInteraction',
+    handler: createMemberInteractionHandler,
+  },
+  {
+    method: 'GET',
+    path: '/members/:memberId/interactions',
+    operationId: 'listMemberInteractions',
+    handler: listMemberInteractionsHandler,
   },
   {
     method: 'PUT',

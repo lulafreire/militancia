@@ -383,6 +383,22 @@ export const en: typeof ptBR = {
     juventude: 'Youth',
     lgbtqia: 'LGBTQIA+',
   },
+  interactions: {
+    title: 'Individual mobilization',
+    help: 'Record calls, meetings and gatherings with this militant — they get a notification for each record.',
+    type: 'Type',
+    date: 'Interaction date',
+    notes: 'Notes (optional)',
+    register: 'Record interaction',
+    success: 'Interaction recorded and militant notified.',
+    history: 'History',
+    empty: 'No interactions recorded yet.',
+    types: {
+      ligacao: 'Call',
+      encontro: 'Meeting',
+      reuniao: 'Gathering',
+    },
+  },
   profile: {
     title: 'My profile',
     memberSince: 'member since {{date}}',

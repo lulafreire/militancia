@@ -387,6 +387,22 @@ export const ptBR = {
     juventude: 'Juventude',
     lgbtqia: 'LGBTQIA+',
   },
+  interactions: {
+    title: 'Mobilização individualizada',
+    help: 'Registre ligações, encontros e reuniões com este militante — ele(a) recebe uma notificação a cada registro.',
+    type: 'Tipo',
+    date: 'Data da interação',
+    notes: 'Anotações (opcional)',
+    register: 'Registrar interação',
+    success: 'Interação registrada e militante notificado.',
+    history: 'Histórico',
+    empty: 'Nenhuma interação registrada ainda.',
+    types: {
+      ligacao: 'Ligação',
+      encontro: 'Encontro',
+      reuniao: 'Reunião',
+    },
+  },
   profile: {
     title: 'Meu perfil',
     memberSince: 'militante desde {{date}}',
