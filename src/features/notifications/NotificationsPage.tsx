@@ -58,11 +58,27 @@ function describeNotification(
         icon: <EventIcon fontSize="small" />,
         texto: `Novo evento perto de você: ${typeof payload.eventTitle === 'string' ? payload.eventTitle : ''}`,
       }
-    case 'chat':
+    case 'chat': {
+      // F4 — o payload carrega quem escreveu e o trecho (ou o evento "aberto").
+      const evento = typeof payload.evento === 'string' ? payload.evento : ''
+      if (evento === 'aberto') {
+        const nome = typeof payload.memberName === 'string' ? payload.memberName : ''
+        return {
+          icon: <ForumIcon fontSize="small" />,
+          texto: nome
+            ? `${nome} abriu um chat com a secretaria.`
+            : 'Um militante abriu um chat com a secretaria.',
+        }
+      }
+      const remetente = typeof payload.senderName === 'string' ? payload.senderName : ''
+      const trecho = typeof payload.trecho === 'string' ? `: ${payload.trecho}` : '.'
       return {
         icon: <ForumIcon fontSize="small" />,
-        texto: 'Nova mensagem da secretaria.',
+        texto: remetente
+          ? `${remetente} te enviou uma mensagem no chat${trecho}`
+          : 'Nova mensagem no chat com a secretaria.',
       }
+    }
     case 'interacao': {
       // F3 — o payload carrega o tipo da interação e o trecho das anotações.
       const tipo = typeof payload.tipo === 'string' ? payload.tipo : ''

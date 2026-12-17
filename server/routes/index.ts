@@ -59,6 +59,12 @@ import {
   createMemberInteractionHandler,
   listMemberInteractionsHandler,
 } from './interactions.js'
+import {
+  createChatMessageHandler,
+  createChatThreadHandler,
+  listChatMessagesHandler,
+  listChatThreadsHandler,
+} from './chat.js'
 import { subscribePushHandler, unsubscribePushHandler } from './push.js'
 import { reverseGeocodeHandler, searchGeocodeHandler } from './geocode.js'
 import {
@@ -146,6 +152,32 @@ export const routes: Route[] = [
     path: '/members/:memberId/interactions',
     operationId: 'listMemberInteractions',
     handler: listMemberInteractionsHandler,
+  },
+
+  // ── chat — F4 ────────────────────────────────────────────────────────────
+  {
+    method: 'POST',
+    path: '/chat/threads',
+    operationId: 'createChatThread',
+    handler: createChatThreadHandler,
+  },
+  {
+    method: 'GET',
+    path: '/chat/threads',
+    operationId: 'listChatThreads',
+    handler: listChatThreadsHandler,
+  },
+  {
+    method: 'GET',
+    path: '/chat/threads/:threadId/messages',
+    operationId: 'listChatMessages',
+    handler: listChatMessagesHandler,
+  },
+  {
+    method: 'POST',
+    path: '/chat/threads/:threadId/messages',
+    operationId: 'createChatMessage',
+    handler: createChatMessageHandler,
   },
   {
     method: 'PUT',

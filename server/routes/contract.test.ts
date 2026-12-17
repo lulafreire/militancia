@@ -47,7 +47,7 @@ describe('contrato OpenAPI × tabela de rotas', () => {
   })
 
   it('o contrato declara 50 operações, todas com operationId', () => {
-    expect(contract.size).toBe(57)
+    expect(contract.size).toBe(61)
     expect([...contract.values()].every((id) => id.length > 0)).toBe(true)
   })
 
