@@ -1,10 +1,20 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useOfflineQueue } from './useOfflineQueue'
 
 const flushOfflineQueue = vi.hoisted(() => vi.fn())
 
 vi.mock('@/core/services/offlineQueue.service', () => ({ flushOfflineQueue }))
+
+// O hook usa `useQueryClient` (C7 — invalida o feed/eventos após sincronizar).
+function createWrapper() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return createElement(QueryClientProvider, { client }, children)
+  }
+}
 
 type MessageListener = (event: MessageEvent) => void
 
@@ -53,7 +63,7 @@ describe('useOfflineQueue', () => {
   })
 
   it('expõe a quantidade de ações pendentes da fila', () => {
-    const { result } = renderHook(() => useOfflineQueue())
+    const { result } = renderHook(() => useOfflineQueue(), { wrapper: createWrapper() })
 
     expect(result.current.pending).toBe(0)
     expect(result.current.isFlushing).toBe(false)
@@ -61,7 +71,7 @@ describe('useOfflineQueue', () => {
 
   it('não sincroniza a fila quando o navegador está offline', async () => {
     setOnline(false)
-    const { result } = renderHook(() => useOfflineQueue())
+    const { result } = renderHook(() => useOfflineQueue(), { wrapper: createWrapper() })
 
     await act(async () => {
       await result.current.flush()
@@ -71,7 +81,7 @@ describe('useOfflineQueue', () => {
   })
 
   it('sincroniza a fila quando a conexão volta', async () => {
-    renderHook(() => useOfflineQueue())
+    renderHook(() => useOfflineQueue(), { wrapper: createWrapper() })
 
     act(() => {
       window.dispatchEvent(new Event('online'))
@@ -83,7 +93,7 @@ describe('useOfflineQueue', () => {
   })
 
   it('sincroniza a fila quando o service worker pede', async () => {
-    renderHook(() => useOfflineQueue())
+    renderHook(() => useOfflineQueue(), { wrapper: createWrapper() })
 
     const listener = serviceWorkerMock.listeners[0]
     expect(listener).toBeDefined()
@@ -98,7 +108,7 @@ describe('useOfflineQueue', () => {
   })
 
   it('ignora mensagens do service worker de outro tipo', async () => {
-    renderHook(() => useOfflineQueue())
+    renderHook(() => useOfflineQueue(), { wrapper: createWrapper() })
 
     const listener = serviceWorkerMock.listeners[0]
 
@@ -112,7 +122,7 @@ describe('useOfflineQueue', () => {
   })
 
   it('remove os ouvintes ao desmontar', () => {
-    const { unmount } = renderHook(() => useOfflineQueue())
+    const { unmount } = renderHook(() => useOfflineQueue(), { wrapper: createWrapper() })
 
     unmount()
 

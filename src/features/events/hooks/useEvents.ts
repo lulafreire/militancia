@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { appConfig } from '@/core/config/appConfig'
 import { useAuthStore } from '@/core/stores/auth.store'
+import { isOffline, queueMutation } from '@/core/services/offlineQueue.service'
 import type { PublicRsvpFormSchema } from '@/core/schemas'
 import type { Event, PaginatedItems, PublicRsvp } from '@/core/types/domain'
 import {
@@ -67,9 +68,22 @@ export function useConfirmRsvp() {
   const memberId = useAuthStore((state) => state.member?.id)
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (eventId: string) => confirmEventRsvp(eventId, memberId ?? ''),
-    onSuccess: async (event: Event) => {
-      queryClient.setQueryData(eventKeys.detail(event.id, memberId ?? ''), event)
+    mutationFn: async (eventId: string): Promise<Event | { queued: true }> => {
+      // C7 — sem rede, a confirmação é enfileirada e sincroniza ao voltar.
+      if (isOffline()) {
+        queueMutation({
+          method: 'POST',
+          url: `/events/${eventId}/rsvps`,
+          body: {},
+          label: 'Confirmar presença',
+        })
+        return { queued: true }
+      }
+      return confirmEventRsvp(eventId, memberId ?? '')
+    },
+    onSuccess: async (result) => {
+      if ('queued' in result) return
+      queryClient.setQueryData(eventKeys.detail(result.id, memberId ?? ''), result)
       await queryClient.invalidateQueries({ queryKey: eventKeys.all })
     },
   })

@@ -192,6 +192,8 @@ export const ptBR = {
     waitlistNotice:
       'Você está na fila de espera ({{count}} na fila). Avisaremos por e-mail quando uma vaga abrir.',
     waitlistCount: '{{count}} na fila de espera',
+    rsvpQueued:
+      'Sem conexão: sua confirmação foi anotada e será enviada quando a internet voltar.',
     spots: 'vagas',
     details: 'Detalhes do evento',
     publicLink: 'Link público de RSVP',

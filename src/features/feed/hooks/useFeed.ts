@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { appConfig } from '@/core/config/appConfig'
 import { useAuthStore } from '@/core/stores/auth.store'
+import { isOffline, queueMutation } from '@/core/services/offlineQueue.service'
 import type { PaginatedItems, Post } from '@/core/types/domain'
 import {
   addComment,
@@ -40,12 +41,27 @@ export function flattenFeedPages(data?: { pages: PaginatedItems<Post>[] }): Post
   return (data?.pages ?? []).flatMap((page) => page.items)
 }
 
+/**
+ * C7 — resultado de uma mutação com suporte à fila offline: `queued` quando a
+ * ação foi enfileirada (sem rede) e será sincronizada ao voltar a conexão.
+ */
+export type FeedMutationResult = { queued: true }
+
 export function useCreatePost() {
   const memberId = useAuthStore((state) => state.member?.id)
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreatePostInput) => createPost(memberId ?? '', input),
-    onSuccess: async () => {
+    mutationFn: async (input: CreatePostInput): Promise<Post | FeedMutationResult> => {
+      if (isOffline()) {
+        queueMutation({ method: 'POST', url: '/posts', body: input, label: 'Publicar' })
+        return { queued: true }
+      }
+      return createPost(memberId ?? '', input)
+    },
+    onSuccess: async (result) => {
+      // Enfileirada: o feed sincroniza no flush da fila (quando a rede voltar) —
+      // invalidar aqui dispararia um refetch que falharia offline.
+      if ('queued' in result) return
       await queryClient.invalidateQueries({ queryKey: feedKeys.all })
     },
   })
@@ -133,8 +149,23 @@ export function useAddComment() {
   const memberId = useAuthStore((state) => state.member?.id)
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { postId: string; content: string }) =>
-      addComment(input.postId, memberId ?? '', input.content),
+    mutationFn: async (input: {
+      postId: string
+      content: string
+    }): Promise<Post | FeedMutationResult> => {
+      if (isOffline()) {
+        // C7 — o comentário otimista do `onMutate` permanece visível até a
+        // sincronização (o flush invalida o feed ao voltar a rede).
+        queueMutation({
+          method: 'POST',
+          url: `/posts/${input.postId}/comments`,
+          body: { content: input.content.trim() },
+          label: 'Comentar',
+        })
+        return { queued: true }
+      }
+      return addComment(input.postId, memberId ?? '', input.content)
+    },
     onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: feedKeys.all })
       const previous = queryClient.getQueriesData<FeedCache>({
@@ -154,15 +185,20 @@ export function useAddComment() {
       )
       return { previous, optimisticId: optimisticComment.id }
     },
-    onSuccess: (updated) => {
+    onSuccess: (result, _input, context) => {
+      if ('queued' in result) return
+      const updated = result as Post
       queryClient.setQueriesData<FeedCache>({ queryKey: feedKeys.all }, (cached) =>
         applyToFeedCache(cached, updated.id, () => updated),
       )
+      void context
     },
     onError: (_error, _input, context) => {
       context?.previous.forEach(([key, data]) => queryClient.setQueryData(key, data))
     },
-    onSettled: async () => {
+    onSettled: async (result) => {
+      // Enfileirada: sem refetch (falharia offline) — o flush sincroniza depois.
+      if (result && 'queued' in result) return
       await queryClient.invalidateQueries({ queryKey: feedKeys.all })
     },
   })
@@ -172,12 +208,30 @@ export function useUpdatePost() {
   const memberId = useAuthStore((state) => state.member?.id)
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { postId: string; content: string; imageUrls?: string[] }) =>
-      updatePost(input.postId, memberId ?? '', {
+    mutationFn: async (input: {
+      postId: string
+      content: string
+      imageUrls?: string[]
+    }): Promise<Post | FeedMutationResult> => {
+      if (isOffline()) {
+        queueMutation({
+          method: 'PUT',
+          url: `/posts/${input.postId}`,
+          body: {
+            content: input.content,
+            ...(input.imageUrls ? { imageUrls: input.imageUrls } : {}),
+          },
+          label: 'Editar publicação',
+        })
+        return { queued: true }
+      }
+      return updatePost(input.postId, memberId ?? '', {
         content: input.content,
         ...(input.imageUrls ? { imageUrls: input.imageUrls } : {}),
-      }),
-    onSuccess: async () => {
+      })
+    },
+    onSuccess: async (result) => {
+      if ('queued' in result) return
       await queryClient.invalidateQueries({ queryKey: feedKeys.all })
     },
   })

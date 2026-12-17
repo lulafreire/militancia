@@ -83,3 +83,25 @@ export async function runOrQueueMutation(
     throw error
   }
 }
+
+/**
+ * C7 — indica se o app está sem rede (mesma checagem do `runOrQueueMutation`).
+ */
+export function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && !navigator.onLine
+}
+
+/**
+ * C7 — enfileira a mutação sem tentar enviá-la.
+ *
+ * Usado pelos fluxos que fazem a própria chamada com rede (`feed`/`events`,
+ * que precisam da resposta parseada e do modo mock) e só delegam à fila
+ * quando `navigator.onLine` é `false`. Enfileirar em erro de servidor (5xx)
+ * ficaria em conflito com o comportamento da C5 (erro exibido + retry manual
+ * sem duplicar), por isso esses fluxos enfileiram apenas offline de verdade.
+ */
+export function queueMutation(
+  mutation: Omit<QueuedMutation, 'id' | 'createdAt' | 'attempts'>,
+): void {
+  useOfflineQueueStore.getState().enqueue(mutation)
+}
