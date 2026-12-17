@@ -141,6 +141,31 @@ export interface InteractionInput {
   occurredAt?: string
 }
 
+/** F4 — canal contínuo do militante com a secretaria. */
+export interface ChatThread {
+  id: string
+  memberId: string
+  /** Preenchido na listagem da organização (caixa de entrada). */
+  memberName?: string
+  status: 'open' | 'closed'
+  /** Prévia da última mensagem (listagem). */
+  lastMessage?: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** F4 — mensagem do chat; remetente preservado como snapshot. */
+export interface ChatMessage {
+  id: string
+  threadId: string
+  /** Omitido quando o remetente foi removido da plataforma. */
+  senderId?: string
+  senderName: string
+  senderRole: MemberRole
+  content: string
+  createdAt: string
+}
+
 export type EventStatus = 'scheduled' | 'cancelled'
 
 export interface EventRecurrence {

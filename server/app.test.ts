@@ -196,7 +196,7 @@ describe('tabela de rotas real', () => {
       url: string
     }
     expect(payload.status).toBe('ok')
-    expect(payload.apiVersion).toBe('1.3.0')
+    expect(payload.apiVersion).toBe('1.4.0')
     // `url` é o caminho como a plataforma entregou; `path` é o resolvido pela API.
     expect(payload.url).toBe('/api/health')
     expect(payload.path).toBe('/health')

@@ -46,6 +46,31 @@ export const interactionFormSchema = z.object({
   notes: z.string().max(1000).optional(),
   occurredAt: isoDateTimeSchema.optional(),
 })
+
+/** F4 — chat militante ↔ secretaria. */
+export const chatThreadSchema = z.object({
+  id: z.string(),
+  memberId: z.string(),
+  memberName: z.string().optional(),
+  status: z.enum(['open', 'closed']),
+  lastMessage: z.string().optional(),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema,
+})
+
+export const chatMessageSchema = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  senderId: z.string().optional(),
+  senderName: z.string().min(1),
+  senderRole: memberRoleSchema,
+  content: z.string().min(1).max(1000),
+  createdAt: isoDateTimeSchema,
+})
+
+export const chatMessageFormSchema = z.object({
+  content: z.string().trim().min(1, 'Escreva a mensagem antes de enviar').max(1000),
+})
 export const memberSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(3, 'Informe o nome completo'),

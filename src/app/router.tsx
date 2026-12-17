@@ -11,6 +11,9 @@ const NotificationsPage = lazy(() =>
     default: module.NotificationsPage,
   })),
 )
+const ChatPage = lazy(() =>
+  import('@/features/chat/ChatPage').then((module) => ({ default: module.ChatPage })),
+)
 const LoginPage = lazy(() =>
   import('@/features/auth/LoginPage').then((module) => ({ default: module.LoginPage })),
 )
@@ -115,6 +118,7 @@ export function AppRouter() {
           <Route path="/mapa" element={<MapPage />} />
           <Route path="/perfil" element={<ProfilePage />} />
           <Route path="/notificacoes" element={<NotificationsPage />} />
+          <Route path="/chat" element={<ChatPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route
             path="/admin"

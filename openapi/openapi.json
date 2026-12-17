@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Militância Conectada API",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "summary": "Contrato HTTP da API do Militância Conectada.",
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
@@ -663,6 +663,113 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/chat/threads": {
+      "post": {
+        "operationId": "createChatThread",
+        "tags": ["chat"],
+        "summary": "Abre o canal do militante com a secretaria (F4).",
+        "description": "Idempotente: se a conversa já existe, devolve a mesma com 200. A organização é notificada (F5) quando a conversa é aberta.",
+        "responses": {
+          "201": {
+            "description": "Conversa aberta.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ChatThread" } }
+            }
+          },
+          "200": {
+            "description": "Conversa já existente.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ChatThread" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "get": {
+        "operationId": "listChatThreads",
+        "tags": ["chat"],
+        "summary": "Lista as conversas (F4).",
+        "description": "O militante vê a própria conversa; a organização (admin/coordenador) vê todas, com o nome do militante e a última mensagem.",
+        "responses": {
+          "200": {
+            "description": "Conversas, mais ativas primeiro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ChatThread" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/chat/threads/{threadId}/messages": {
+      "get": {
+        "operationId": "listChatMessages",
+        "tags": ["chat"],
+        "summary": "Mensagens de uma conversa (F4).",
+        "description": "Participante ou organização. Mais antigas primeiro.",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mensagens da conversa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ChatMessage" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "operationId": "createChatMessage",
+        "tags": ["chat"],
+        "summary": "Envia uma mensagem na conversa (F4).",
+        "description": "Militante envia → organização notificada (F5). Organização responde → militante notificado. Conversa encerrada aceita mensagem apenas da organização.",
+        "parameters": [
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ChatMessageInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensagem enviada.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ChatMessage" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
         }
       }
     },
@@ -1672,6 +1779,54 @@
           "type": { "$ref": "#/components/schemas/InteractionType" },
           "notes": { "type": "string", "maxLength": 1000 },
           "occurredAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ChatThread": {
+        "type": "object",
+        "description": "Canal contínuo do militante com a secretaria (F4).",
+        "required": ["id", "memberId", "status", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "memberId": { "type": "string" },
+          "memberName": {
+            "type": "string",
+            "description": "Preenchido na listagem da organização (caixa de entrada)."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["open", "closed"]
+          },
+          "lastMessage": {
+            "type": "string",
+            "description": "Prévia da última mensagem (listagem)."
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ChatMessage": {
+        "type": "object",
+        "description": "Mensagem do chat (F4); remetente preservado como snapshot.",
+        "required": ["id", "threadId", "senderName", "senderRole", "content", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "threadId": { "type": "string" },
+          "senderId": {
+            "type": "string",
+            "description": "Omitido quando o remetente foi removido da plataforma."
+          },
+          "senderName": { "type": "string" },
+          "senderRole": { "$ref": "#/components/schemas/MemberRole" },
+          "content": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ChatMessageInput": {
+        "type": "object",
+        "description": "Corpo de envio de mensagem (F4).",
+        "required": ["content"],
+        "properties": {
+          "content": { "type": "string", "minLength": 1, "maxLength": 1000 }
         }
       },
       "ReportReason": {

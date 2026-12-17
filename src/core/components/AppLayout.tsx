@@ -24,6 +24,7 @@ import Typography from '@mui/material/Typography'
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
 import DarkModeIcon from '@mui/icons-material/DarkMode'
 import EventIcon from '@mui/icons-material/Event'
+import ForumIcon from '@mui/icons-material/Forum'
 import LightModeIcon from '@mui/icons-material/LightMode'
 import LogoutIcon from '@mui/icons-material/Logout'
 import MapIcon from '@mui/icons-material/Map'
@@ -48,6 +49,7 @@ const NAV_ITEMS = [
   { key: 'feed', path: '/feed', icon: RssFeedIcon },
   { key: 'events', path: '/eventos', icon: EventIcon },
   { key: 'directory', path: '/diretorio', icon: PeopleIcon },
+  { key: 'chat', path: '/chat', icon: ForumIcon },
   { key: 'map', path: '/mapa', icon: MapIcon },
   { key: 'admin', path: '/admin', icon: AdminPanelSettingsIcon, adminOnly: true },
 ] as const
