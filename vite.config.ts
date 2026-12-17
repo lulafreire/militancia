@@ -75,11 +75,13 @@ export default defineConfig(({ mode }) => {
       // A API sobe no mesmo dev server (mesma origem do front), como em produção.
       apiDevPlugin(mode),
       VitePWA({
-        // SW sob controle do usuário: a nova versão só é ativada após a confirmação.
+        // Atualização automática e silenciosa: o novo SW ativa no install
+        // (`skipWaiting` no próprio sw.ts). Sem prompt — a casca é network-first
+        // e os assets são content-hashed, então cada visita já roda a versão nova.
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'sw.ts',
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         injectRegister: false,
         includeAssets: ['favicon.png', 'icons/apple-touch-icon.png', 'offline.html'],
         manifest: {

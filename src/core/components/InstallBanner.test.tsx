@@ -10,15 +10,19 @@ const installPrompt = vi.hoisted(() => ({
   dismiss: vi.fn(),
 }))
 
+const isIos = vi.hoisted(() => vi.fn(() => false))
+
 vi.mock('@/core/hooks/useInstallPrompt', () => ({
   useInstallPrompt: () => installPrompt,
+  isIos,
 }))
 
-describe('InstallBanner', () => {
+describe('InstallBanner (C8/PWA — montado na raiz)', () => {
   beforeEach(() => {
     installPrompt.canInstall = false
     installPrompt.promptInstall.mockClear()
     installPrompt.dismiss.mockClear()
+    isIos.mockReturnValue(false)
   })
 
   afterEach(() => {
@@ -56,5 +60,18 @@ describe('InstallBanner', () => {
     await user.click(screen.getByRole('button', { name: 'Agora não' }))
 
     expect(installPrompt.dismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('no iOS mostra a instrução manual (o evento nativo não existe nessa plataforma)', () => {
+    isIos.mockReturnValue(true)
+
+    render(<InstallBanner />)
+
+    expect(screen.getByText('Instale o app no seu iPhone')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Toque no botão Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".',
+      ),
+    ).toBeInTheDocument()
   })
 })

@@ -39,7 +39,7 @@ import { logout } from '@/core/services/auth.service'
 import { useAuthStore } from '@/core/stores/auth.store'
 import { useUiStore } from '@/core/stores/ui.store'
 import { InitialsAvatar } from '@/core/components/InitialsAvatar'
-import { InstallBanner } from '@/core/components/InstallBanner'
+
 import { OfflineBanner } from '@/core/components/OfflineBanner'
 import { LanguageSelector } from '@/core/components/LanguageSelector'
 import { useOfflineQueue } from '@/core/hooks/useOfflineQueue'
@@ -265,7 +265,6 @@ export function AppLayout() {
         sx={{ py: 3, flex: 1, width: '100%' }}
       >
         <OfflineBanner />
-        <InstallBanner />
         {pending > 0 ? (
           <Alert severity="info" sx={{ mb: 2 }}>
             {t('pwa.pendingActions', { count: pending })}

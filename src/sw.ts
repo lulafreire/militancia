@@ -20,9 +20,18 @@ declare const self: ServiceWorkerGlobalScope
  * - clique em notificação push abre a tela correta do app;
  * - sincronização em segundo plano da fila de mutações offline.
  *
- * A atualização é controlada pelo usuário: o novo SW fica em "waiting" até o
- * app enviar a mensagem `SKIP_WAITING` (ver `useServiceWorkerUpdate`).
+ * A atualização é **automática e silenciosa** (C8/PWA — decisão pós-sprint): o
+ * novo SW ativa sozinho (`skipWaiting` no install) e o app em execução continua
+ * no JS já carregado — a casca é network-first e os assets são content-hashed,
+ * então cada visita já roda a versão nova sem prompt e sem recarregar no meio
+ * de uma ação. (O prompt manual entrava em loop: com vários deploys seguidos, o
+ * navegador ficava N versões atrás e cada clique avançava só uma.)
  */
+
+// Ativação automática da nova versão do SW (sem waiting).
+self.addEventListener('install', () => {
+  void self.skipWaiting()
+})
 
 clientsClaim()
 
@@ -93,15 +102,6 @@ registerRoute(
     plugins: [new ExpirationPlugin({ maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 7 })],
   }),
 )
-
-// ---------------------------------------------------------------------------
-// Atualização sob controle do usuário
-// ---------------------------------------------------------------------------
-self.addEventListener('message', (event) => {
-  if ((event.data as { type?: string })?.type === 'SKIP_WAITING') {
-    void self.skipWaiting()
-  }
-})
 
 // ---------------------------------------------------------------------------
 // Push notifications

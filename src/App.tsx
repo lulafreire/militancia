@@ -7,7 +7,9 @@ import { BrowserRouter } from 'react-router-dom'
 import { ErrorBoundary } from '@/core/components/ErrorBoundary'
 import { SessionRevalidation } from '@/core/components/SessionRevalidation'
 import { ServiceWorkerMessages } from '@/core/components/ServiceWorkerMessages'
-import { UpdatePrompt } from '@/core/components/UpdatePrompt'
+import { InstallBanner } from '@/core/components/InstallBanner'
+import { useInstallPromptListener } from '@/core/hooks/useInstallPrompt'
+import { useServiceWorkerUpdate } from '@/core/hooks/useServiceWorkerUpdate'
 import { queryClient } from '@/core/queryClient'
 import { useUiStore } from '@/core/stores/ui.store'
 import { createAppTheme } from '@/core/theme/theme'
@@ -16,6 +18,9 @@ import { AppRouter } from '@/app/router'
 export default function App() {
   const themeMode = useUiStore((state) => state.themeMode)
   const theme = useMemo(() => createAppTheme(themeMode), [themeMode])
+  // C8/PWA — registro do Service Worker + captura global do beforeinstallprompt.
+  useServiceWorkerUpdate()
+  useInstallPromptListener()
 
   return (
     <ErrorBoundary>
@@ -40,7 +45,9 @@ export default function App() {
             <ServiceWorkerMessages />
             {/* E1: prompt de atualização global — inclusive no login, onde o
                 usuário podia ficar preso com um Service Worker antigo. */}
-            <UpdatePrompt />
+            {/* C8/PWA — banner de instalação na raiz: o beforeinstallprompt dispara
+                cedo (antes do AppLayout montar); capturado aqui, não se perde. */}
+            <InstallBanner />
             <AppRouter />
           </BrowserRouter>
         </ThemeProvider>

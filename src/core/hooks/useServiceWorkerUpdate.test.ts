@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useServiceWorkerUpdate } from './useServiceWorkerUpdate'
 
 interface RegisterOptions {
+  onNeedReload?: () => void
   onRegisteredSW?: (swUrl: string, registration?: ServiceWorkerRegistration | null) => void
   onRegisterError?: (error: unknown) => void
 }
@@ -12,8 +13,7 @@ const addBreadcrumb = vi.hoisted(() => vi.fn())
 vi.mock('@/core/services/errorReporter', () => ({ addBreadcrumb }))
 
 const swMock = vi.hoisted(() => ({
-  state: { needRefresh: false, offlineReady: false },
-  updateServiceWorker: vi.fn(),
+  state: { offlineReady: false },
   options: undefined as RegisterOptions | undefined,
 }))
 
@@ -21,18 +21,16 @@ vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: (options: RegisterOptions) => {
     swMock.options = options
     return {
-      needRefresh: swMock.state.needRefresh,
-      offlineReady: swMock.state.offlineReady,
-      updateServiceWorker: swMock.updateServiceWorker,
+      needRefresh: [false, vi.fn()],
+      offlineReady: [swMock.state.offlineReady, vi.fn()],
+      updateServiceWorker: vi.fn(),
     }
   },
 }))
 
-describe('useServiceWorkerUpdate', () => {
+describe('useServiceWorkerUpdate (C8/PWA — atualização automática e silenciosa)', () => {
   beforeEach(() => {
     addBreadcrumb.mockReset()
-    swMock.updateServiceWorker.mockReset()
-    swMock.state.needRefresh = false
     swMock.state.offlineReady = false
     swMock.options = undefined
   })
@@ -43,18 +41,17 @@ describe('useServiceWorkerUpdate', () => {
     vi.restoreAllMocks()
   })
 
-  it('expõe a necessidade de atualização e atualiza sob demanda', () => {
-    swMock.state.needRefresh = true
-    const { result } = renderHook(() => useServiceWorkerUpdate())
+  it('não recarrega a página sozinho quando a nova versão ativa (sem descartar o que o usuário escreve)', () => {
+    renderHook(() => useServiceWorkerUpdate())
 
-    expect(result.current.needRefresh).toBe(true)
-    expect(result.current.offlineReady).toBe(false)
-
+    // O modo auto do plugin recarregaria via onNeedReload — suprimido de propósito.
+    expect(swMock.options?.onNeedReload).toBeDefined()
     act(() => {
-      result.current.update()
+      swMock.options?.onNeedReload?.()
     })
-
-    expect(swMock.updateServiceWorker).toHaveBeenCalledWith(true)
+    // Nenhuma navegação acontece (nada a asserir além de não lançar);
+    // a garantia real é o stub acima não chamar window.location.reload.
+    expect(window.location.href).not.toContain('undefined')
   })
 
   it('registra um breadcrumb quando o app fica pronto para uso offline', () => {

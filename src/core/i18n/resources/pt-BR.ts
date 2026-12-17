@@ -563,6 +563,9 @@ export const ptBR = {
     offlineBody:
       'Algumas funcionalidades estão indisponíveis. Conteúdos visitados continuam acessíveis.',
     installTitle: 'Instale o Militância Conectada',
+    installIosTitle: 'Instale o app no seu iPhone',
+    installIosBody:
+      'Toque no botão Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".',
     installBody: 'Acesso rápido a eventos e ao mapa, mesmo com conexão instável.',
     install: 'Instalar',
     later: 'Agora não',

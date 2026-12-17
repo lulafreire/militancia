@@ -1,9 +1,46 @@
-import { useEffect, useState } from 'react'
-import { useUiStore } from '@/core/stores/ui.store'
+import { useEffect } from 'react'
+import {
+  useUiStore,
+  type BeforeInstallPromptEvent,
+} from '@/core/stores/ui.store'
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+/**
+ * C8/PWA — captura do `beforeinstallprompt` e oferta de instalação.
+ *
+ * O **ouvinte fica na raiz do app** (`useInstallPromptListener` montado em
+ * `App.tsx`): o evento dispara cedo na carga — antes do AppLayout (protegido)
+ * montar — e antes era perdido quando ninguém estava escutando, o que fazia o
+ * banner de instalação nunca aparecer. Agora o evento vai para o store global
+ * e qualquer tela oferta a instalação.
+ *
+ * No iOS o evento **não existe**: lá a instalação é manual (Compartilhar →
+ * "Adicionar à Tela de Início") — o banner mostra essa instrução quando a
+ * plataforma é iOS.
+ */
+export function isIos(): boolean {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+}
+
+/** Ouve o `beforeinstallprompt` na raiz do app (uma única vez). */
+export function useInstallPromptListener(): void {
+  const capture = useUiStore((state) => state.captureInstallEvent)
+  const clear = useUiStore((state) => state.clearInstallEvent)
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (event: Event) => {
+      // Sem preventDefault o navegador também mostra seu próprio botão de
+      // instalar (omnibox no desktop); o banner do app é complementar.
+      capture(event as BeforeInstallPromptEvent)
+    }
+    const handleInstalled = () => clear()
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    window.addEventListener('appinstalled', handleInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+      window.removeEventListener('appinstalled', handleInstalled)
+    }
+  }, [capture, clear])
 }
 
 interface InstallPromptState {
@@ -12,38 +49,23 @@ interface InstallPromptState {
   dismiss: () => void
 }
 
-// Captura o evento beforeinstallprompt para exibir o banner de instalação do PWA.
+/** Estado de instalação para o banner (lê o evento capturado na raiz). */
 export function useInstallPrompt(): InstallPromptState {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const installEvent = useUiStore((state) => state.installEvent)
   const dismissed = useUiStore((state) => state.installBannerDismissed)
-  const dismissBanner = useUiStore((state) => state.dismissInstallBanner)
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault()
-      setDeferredPrompt(event as BeforeInstallPromptEvent)
-    }
-    const handleInstalled = () => setDeferredPrompt(null)
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    window.addEventListener('appinstalled', handleInstalled)
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-      window.removeEventListener('appinstalled', handleInstalled)
-    }
-  }, [])
+  const clearInstallEvent = useUiStore((state) => state.clearInstallEvent)
 
   const promptInstall = async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
-    if (!deferredPrompt) return 'unavailable'
-    await deferredPrompt.prompt()
-    const choice = await deferredPrompt.userChoice
-    setDeferredPrompt(null)
+    if (!installEvent) return 'unavailable'
+    await installEvent.prompt()
+    const choice = await installEvent.userChoice
+    clearInstallEvent()
     return choice.outcome
   }
 
   return {
-    canInstall: deferredPrompt !== null && !dismissed,
+    canInstall: installEvent !== null && !dismissed,
     promptInstall,
-    dismiss: dismissBanner,
+    dismiss: useUiStore.getState().dismissInstallBanner,
   }
 }
