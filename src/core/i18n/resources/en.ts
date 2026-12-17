@@ -556,6 +556,9 @@ export const en: typeof ptBR = {
     offlineTitle: 'You are offline',
     offlineBody: 'Some features are unavailable. Previously visited content remains accessible.',
     installTitle: 'Install Militância Connected',
+    installIosTitle: 'Install the app on your iPhone',
+    installIosBody:
+      'Tap the Share button (square with an arrow) and then "Add to Home Screen".',
     installBody: 'Quick access to events and the map, even with an unstable connection.',
     install: 'Install',
     later: 'Not now',

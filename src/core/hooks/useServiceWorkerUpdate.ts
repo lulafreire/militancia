@@ -3,17 +3,22 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { addBreadcrumb } from '@/core/services/errorReporter'
 
 /**
- * Controle da atualização do Service Worker (P1-09).
+ * Registro do Service Worker (P1-09).
  *
- * Com `registerType: 'prompt'`, o Service Worker novo fica em "waiting" até o
- * usuário confirmar. O hook expõe o estado e a ação de atualização.
+ * Com `registerType: 'autoUpdate'`, a nova versão do SW **ativa sozinha**
+ * (`skipWaiting` no install) — não há mais prompt nem clique. O app em
+ * execução continua no JS já carregado (a casca é network-first e os assets
+ * são content-hashed, então cada visita já roda a versão nova).
+ *
+ * O `onNeedReload` é deliberadamente suprimido: recarregar a página sozinho
+ * descartaria o que o usuário está escrevendo no meio de uma ação. O novo SW
+ * assume o controle silenciosamente e a próxima visita já nasce nele.
  */
 export function useServiceWorkerUpdate() {
-  const {
-    needRefresh,
-    offlineReady,
-    updateServiceWorker,
-  } = useRegisterSW({
+  const { offlineReady } = useRegisterSW({
+    onNeedReload() {
+      // Sem reload automático — ver doc acima.
+    },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return
       // Verifica periodicamente se há uma nova versão disponível.
@@ -40,20 +45,5 @@ export function useServiceWorkerUpdate() {
     }
   }, [offlineReady])
 
-  // E1 — garantia de efetivação: enquanto houver uma atualização pendente,
-  // quando o Service Worker novo assumir o controle (`controllerchange`) a
-  // página recarrega para servir o app novo. Sem isso, o clique em "Atualizar
-  // agora" podia não se concretizar (banner constante).
-  useEffect(() => {
-    if (!needRefresh) return
-    const onControllerChange = () => window.location.reload()
-    navigator.serviceWorker?.addEventListener('controllerchange', onControllerChange)
-    return () => navigator.serviceWorker?.removeEventListener('controllerchange', onControllerChange)
-  }, [needRefresh])
-
-  return {
-    needRefresh,
-    offlineReady,
-    update: () => void updateServiceWorker(true),
-  }
+  return { offlineReady }
 }

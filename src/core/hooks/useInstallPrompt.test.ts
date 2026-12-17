@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUiStore } from '@/core/stores/ui.store'
-import { useInstallPrompt } from './useInstallPrompt'
+import { isIos, useInstallPrompt, useInstallPromptListener } from './useInstallPrompt'
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -18,25 +18,28 @@ function createInstallPromptEvent(outcome: 'accepted' | 'dismissed') {
   return { event, prompt }
 }
 
-describe('useInstallPrompt', () => {
+describe('useInstallPrompt (C8/PWA — captura global do beforeinstallprompt)', () => {
   beforeEach(() => {
     localStorage.clear()
-    useUiStore.setState({ installBannerDismissed: false })
+    useUiStore.setState({ installBannerDismissed: false, installEvent: null })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('captura o evento de instalação e permite abrir o prompt nativo', async () => {
+  it('o ouvinte na raiz captura o evento no store global (não se perde antes do AppLayout montar)', async () => {
     const { event, prompt } = createInstallPromptEvent('accepted')
-    const { result, unmount } = renderHook(() => useInstallPrompt())
+    renderHook(() => useInstallPromptListener())
+    const { result } = renderHook(() => useInstallPrompt())
 
     act(() => {
       window.dispatchEvent(event)
     })
 
-    expect(event.defaultPrevented).toBe(true)
+    // O evento continua disponível para o navegador (sem preventDefault)…
+    expect(event.defaultPrevented).toBe(false)
+    // …e o banner do app também pode abrir o prompt nativo.
     expect(result.current.canInstall).toBe(true)
 
     let outcome: 'accepted' | 'dismissed' | 'unavailable' = 'unavailable'
@@ -47,12 +50,12 @@ describe('useInstallPrompt', () => {
     expect(outcome).toBe('accepted')
     expect(prompt).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(result.current.canInstall).toBe(false))
-    unmount()
   })
 
   it('informa quando o usuário dispensa a instalação', async () => {
     const { event } = createInstallPromptEvent('dismissed')
-    const { result, unmount } = renderHook(() => useInstallPrompt())
+    renderHook(() => useInstallPromptListener())
+    const { result } = renderHook(() => useInstallPrompt())
 
     act(() => {
       window.dispatchEvent(event)
@@ -61,13 +64,12 @@ describe('useInstallPrompt', () => {
     await act(async () => {
       await expect(result.current.promptInstall()).resolves.toBe('dismissed')
     })
-
-    unmount()
   })
 
   it('remove a possibilidade de instalar depois do evento appinstalled', () => {
     const { event } = createInstallPromptEvent('accepted')
-    const { result, unmount } = renderHook(() => useInstallPrompt())
+    renderHook(() => useInstallPromptListener())
+    const { result } = renderHook(() => useInstallPrompt())
 
     act(() => {
       window.dispatchEvent(event)
@@ -79,12 +81,12 @@ describe('useInstallPrompt', () => {
     })
 
     expect(result.current.canInstall).toBe(false)
-    unmount()
   })
 
   it('respeita o descarte persistido do banner', () => {
     const { event } = createInstallPromptEvent('accepted')
-    const { result, unmount } = renderHook(() => useInstallPrompt())
+    renderHook(() => useInstallPromptListener())
+    const { result } = renderHook(() => useInstallPrompt())
 
     act(() => {
       window.dispatchEvent(event)
@@ -97,13 +99,23 @@ describe('useInstallPrompt', () => {
 
     expect(result.current.canInstall).toBe(false)
     expect(useUiStore.getState().installBannerDismissed).toBe(true)
-    unmount()
   })
 
   it('retorna unavailable quando não existe prompt pendente', async () => {
-    const { result, unmount } = renderHook(() => useInstallPrompt())
+    const { result } = renderHook(() => useInstallPrompt())
 
     await expect(result.current.promptInstall()).resolves.toBe('unavailable')
-    unmount()
+  })
+
+  it('detecta iOS (onde o evento nativo não existe e a instalação é manual)', () => {
+    expect(isIos()).toBe(false)
+
+    const original = navigator.userAgent
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'iPhone; CPU iPhone OS 17_0 like Mac OS X',
+    })
+    expect(isIos()).toBe(true)
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: original })
   })
 })
