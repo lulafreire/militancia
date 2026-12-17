@@ -65,4 +65,4 @@ export async function healthHandler(context: RouteContext): Promise<Response> {
  * O teste `server/routes/contract.test.ts` confere que este valor é igual ao
  * `info.version` do contrato OpenAPI.
  */
-export const API_VERSION = '1.2.0'
+export const API_VERSION = '1.3.0'
