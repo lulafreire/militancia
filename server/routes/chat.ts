@@ -180,26 +180,32 @@ export async function listChatThreadsHandler(context: RouteContext): Promise<Res
   }
 
   // Última mensagem por conversa (para a prévia da caixa de entrada).
+  //
+  // A ordenação usa uma subconsulta derivada: o Postgres NÃO aceita alias de
+  // SELECT dentro de uma expressão no ORDER BY (`COALESCE(last_message_at, ...)`
+  // falharia com "column does not exist" — reproduzido em produção).
   const filtros = isOrganizacao(actor.role)
     ? ``
     : `WHERE t.member_id = $1`
   const params = isOrganizacao(actor.role) ? [] : [actor.id]
 
   const rows = await query<ThreadRow>(
-    `SELECT t.id, t.member_id, t.status, t.created_at, t.updated_at,
-            m.name AS member_name,
-            (SELECT content FROM chat_messages c
-              WHERE c.thread_id = t.id
-              ORDER BY c.created_at DESC
-              LIMIT 1) AS last_message,
-            (SELECT created_at FROM chat_messages c
-              WHERE c.thread_id = t.id
-              ORDER BY c.created_at DESC
-              LIMIT 1) AS last_message_at
-       FROM chat_threads t
-       JOIN members m ON m.id = t.member_id
-       ${filtros}
-      ORDER BY COALESCE(last_message_at, t.updated_at) DESC`,
+    `SELECT * FROM (
+       SELECT t.id, t.member_id, t.status, t.created_at, t.updated_at,
+              m.name AS member_name,
+              (SELECT content FROM chat_messages c
+                WHERE c.thread_id = t.id
+                ORDER BY c.created_at DESC
+                LIMIT 1) AS last_message,
+              (SELECT created_at FROM chat_messages c
+                WHERE c.thread_id = t.id
+                ORDER BY c.created_at DESC
+                LIMIT 1) AS last_message_at
+         FROM chat_threads t
+         JOIN members m ON m.id = t.member_id
+         ${filtros}
+     ) s
+      ORDER BY COALESCE(s.last_message_at, s.updated_at) DESC`,
     params,
   )
   return json(rows.map(toThread), 200)
