@@ -10,7 +10,10 @@ import { createAccessToken } from '../lib/auth.js'
 import { query } from '../lib/db.js'
 import type { RouteContext } from '../lib/types.js'
 
-const { clientQuery } = vi.hoisted(() => ({ clientQuery: vi.fn() }))
+const { clientQuery, sendPushToMember } = vi.hoisted(() => ({
+  clientQuery: vi.fn(),
+  sendPushToMember: vi.fn(),
+}))
 
 vi.mock('../lib/env.js', () => ({
   parseEnv: vi.fn(() => ({
@@ -47,6 +50,9 @@ vi.mock('../lib/logger.js', () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }))
 
+// O push é entregue por fora (nunca falha, consultas de assinatura não afetam a fila).
+vi.mock('../lib/push.js', () => ({ sendPushToMember }))
+
 function makeContext(overrides: {
   token?: string
   body?: Record<string, unknown>
@@ -68,6 +74,7 @@ function makeContext(overrides: {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  sendPushToMember.mockReset()
   clientQuery.mockResolvedValue({ rowCount: 1, rows: [] })
 })
 
@@ -143,6 +150,8 @@ describe('chat militante ↔ secretaria (F4)', () => {
       expect(avisos).toHaveLength(2)
       expect(avisos.every((a) => a.tipo === 'chat')).toBe(true)
       expect(avisos.every((a) => a.url === '/chat')).toBe(true)
+      // C8/PWA — e o push também (entrega instantânea com o app fechado).
+      expect(sendPushToMember).toHaveBeenCalledTimes(2)
     })
 
     it('é idempotente: conversa já existente devolve 200 com a mesma', async () => {
@@ -313,6 +322,8 @@ describe('chat militante ↔ secretaria (F4)', () => {
       const avisos = notificacoes()
       expect(avisos).toHaveLength(1)
       expect(avisos[0].destinatario).toBe('m2')
+      // C8/PWA — push imediato para o militante (não depende do ciclo de 60s).
+      expect(sendPushToMember).toHaveBeenCalledWith('m2', expect.objectContaining({ url: '/chat' }))
     })
 
     it('conversa encerrada recusa mensagem do militante (409)', async () => {

@@ -108,6 +108,12 @@ function ConversaVazia() {
   )
 }
 
+/** Prévia da última mensagem na caixa de entrada (curta — a íntegra está na conversa). */
+function previaCurta(texto: string | undefined): string {
+  if (!texto) return ''
+  return texto.length > 90 ? `${texto.slice(0, 90)}…` : texto
+}
+
 /** Caixa de entrada da organização: lista + conversa selecionada. */
 function CaixaEntrada({
   conversas,
@@ -134,7 +140,7 @@ function CaixaEntrada({
 
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '320px 1fr' }, gap: 2 }}>
-      <Paper variant="outlined" sx={{ p: 1.5 }}>
+      <Paper variant="outlined" sx={{ p: 1.5, overflow: 'hidden' }}>
         <Typography variant="subtitle2" sx={{ px: 1, py: 0.5 }}>
           {t('chat.inbox')}
         </Typography>
@@ -144,17 +150,33 @@ function CaixaEntrada({
               key={item.id}
               color="inherit"
               onClick={() => onSelecionar(item.id)}
-              sx={{ justifyContent: 'flex-start', textAlign: 'left', py: 1 }}
+              sx={{
+                justifyContent: 'flex-start',
+                textAlign: 'left',
+                py: 1,
+                width: '100%',
+                overflow: 'hidden',
+              }}
             >
-              <Box>
-                <Stack direction="row" spacing={1} alignItems="center">
+              <Box sx={{ minWidth: 0, width: '100%', overflow: 'hidden' }}>
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" gap={0.5}>
                   <Typography variant="subtitle2">{item.memberName ?? item.memberId}</Typography>
                   {item.status === 'closed' ? (
                     <Chip size="small" variant="outlined" label={t('chat.closed')} />
                   ) : null}
                 </Stack>
-                <Typography variant="caption" color="text.secondary" noWrap display="block">
-                  {item.lastMessage ?? t('chat.noMessages')}
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {previaCurta(item.lastMessage) || t('chat.noMessages')}
                 </Typography>
               </Box>
             </Button>

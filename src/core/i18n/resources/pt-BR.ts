@@ -11,6 +11,7 @@ export const ptBR = {
     feed: 'Feed',
     events: 'Eventos',
     directory: 'Diretório',
+    chat: 'Fale conosco',
     map: 'Mapa',
     admin: 'Admin',
     profile: 'Perfil',

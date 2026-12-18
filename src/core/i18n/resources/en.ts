@@ -11,6 +11,7 @@ export const en: typeof ptBR = {
     feed: 'Feed',
     events: 'Events',
     directory: 'Directory',
+    chat: 'Contact us',
     map: 'Map',
     admin: 'Admin',
     profile: 'Profile',
