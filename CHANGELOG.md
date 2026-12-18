@@ -9,6 +9,42 @@ A partir da C4, as novas versões são geradas pelo **release-please**: PRs `fea
 mesclados em `main` alimentam automaticamente o próximo release (PR de release com
 CHANGELOG + version do `package.json`; ao mesclar, tag e GitHub Release).
 
+## [0.6.0](https://github.com/lulafreire/militancia/compare/v0.5.2...v0.6.0) (2026-12-18)
+
+
+### Adicionado
+
+* **feed,events:** C7 — fila offline nas mutacoes (publicar, editar, comentar, RSVP) ([#96](https://github.com/lulafreire/militancia/issues/96)) ([96370a6](https://github.com/lulafreire/militancia/commit/96370a662cac5b3dc19fc084a7c7e32df2074755))
+* **ui,api:** E4 níveis de engajamento visíveis só para admin + E5 estorno de pontuação na exclusão ([#85](https://github.com/lulafreire/militancia/issues/85)) ([dccc329](https://github.com/lulafreire/militancia/commit/dccc3294bfffd6cdb1e56a05f14c89f4785ca5d0))
+* **ui,api:** E6 — mascaramento 'district' no ponto real + geocodificação reversa no onboarding ([#87](https://github.com/lulafreire/militancia/issues/87)) ([8f4d53e](https://github.com/lulafreire/militancia/commit/8f4d53edcefd07cfb703b57db75781636fe31a47))
+* **ui,api:** F1 — redes sociais no perfil (Instagram, Facebook, X, LinkedIn) ([#91](https://github.com/lulafreire/militancia/issues/91)) ([319e744](https://github.com/lulafreire/militancia/commit/319e74459285ef6d86361fb9b684fa0c5e6f4692))
+* **ui,api:** F2 — areas de interesse com notificacao de eventos (contrato v1.2.0) ([#93](https://github.com/lulafreire/militancia/issues/93)) ([21d9c97](https://github.com/lulafreire/militancia/commit/21d9c97401d0a95f50102909852a2092563791d3))
+* **ui,api:** F3 — interacoes do admin com militantes (contrato v1.3.0) ([#94](https://github.com/lulafreire/militancia/issues/94)) ([54aeed2](https://github.com/lulafreire/militancia/commit/54aeed2ae4db034cdaa6ef694e24e165d53a61ba))
+* **ui,api:** F4 — chat assincrono militante ↔ secretaria (contrato v1.4.0) ([#95](https://github.com/lulafreire/militancia/issues/95)) ([eb0da23](https://github.com/lulafreire/militancia/commit/eb0da2372c443e894728f63044bc8487e49776b1))
+* **ui,api:** F5 — área de notificações da plataforma (a base da Trilha F) ([#90](https://github.com/lulafreire/militancia/issues/90)) ([d2beff9](https://github.com/lulafreire/militancia/commit/d2beff91d7c143290bc6f018af02172815121a59))
+* **ui:** E7 remove a simulação de 500 pontos do mapa + E8 rebranding para Partido Comunista do Brasil ([#86](https://github.com/lulafreire/militancia/issues/86)) ([39f58a5](https://github.com/lulafreire/militancia/commit/39f58a575b3b3347fd92c9caf3732fd05181e0dd))
+* **ui:** F1 — campos por conta com prefixo + icones no perfil de terceiros ([#92](https://github.com/lulafreire/militancia/issues/92)) ([120c1a1](https://github.com/lulafreire/militancia/commit/120c1a1b430d3897c03134decf9e5d452f154224))
+* **ui:** LoginPage exibe o ambiente em execução (API real vs demonstração) ([#81](https://github.com/lulafreire/militancia/issues/81)) ([4e334dc](https://github.com/lulafreire/militancia/commit/4e334dc2cf425507728937d982172722974627cb))
+* **ui:** Trilha E — E1 prompt de atualização global + E2/E9/E3 no feed ([#84](https://github.com/lulafreire/militancia/issues/84)) ([f581dee](https://github.com/lulafreire/militancia/commit/f581deec607d225b2acdc985417bdba0c2c1ed30))
+
+
+### Corrigido
+
+* **build:** produção usa a API real (.env.production versionado) ([#79](https://github.com/lulafreire/militancia/issues/79)) ([4ae34aa](https://github.com/lulafreire/militancia/commit/4ae34aaf20c13262d3f366201ad91aece46f52fe))
+* **chat:** ORDER BY com alias dentro de expressao quebrava a listagem (500) ([#98](https://github.com/lulafreire/militancia/issues/98)) ([6f5882c](https://github.com/lulafreire/militancia/commit/6f5882c69ec68169154d87a42b27ea832ed41e93))
+* **chat:** previa da caixa de entrada, push nos dois sentidos e menu 'Fale conosco' ([#99](https://github.com/lulafreire/militancia/issues/99)) ([d156ca6](https://github.com/lulafreire/militancia/commit/d156ca64e85cd27c1d005f1e6e4628999c039b4a))
+* **pwa:** atualizacao automatica silenciosa (fim do loop) + captura global do beforeinstallprompt ([#97](https://github.com/lulafreire/militancia/issues/97)) ([dd163e8](https://github.com/lulafreire/militancia/commit/dd163e886527ae7c2ca99b4d6f2be539ccbe6bc4))
+* **ui:** aviso de demonstração e atalhos mock só no modo mock (LoginPage) ([#80](https://github.com/lulafreire/militancia/issues/80)) ([224d132](https://github.com/lulafreire/militancia/commit/224d1328e279db17cd53fa5f2b418ac5297263d7))
+
+
+### Documentação
+
+* acesso, e-mail e push provados em produção pelo titular (histórico) ([#82](https://github.com/lulafreire/militancia/issues/82)) ([e1323f5](https://github.com/lulafreire/militancia/commit/e1323f56eeff5be460004aa72ad6fbbe27ad967e))
+* próxima sprint C7 (fila offline) e Trilha C encerrada no backlog ([#72](https://github.com/lulafreire/militancia/issues/72)) ([a3541f0](https://github.com/lulafreire/militancia/commit/a3541f0ca6175f34e48d0455e11bb5978ea646e1))
+* Trilha E — ajustes do produto com prioridade máxima (E1–E9, antes da C7) ([#83](https://github.com/lulafreire/militancia/issues/83)) ([4a2cdfd](https://github.com/lulafreire/militancia/commit/4a2cdfdbec49b9bbec7703417ebe2141c7171e73))
+* Trilha E entregue (E1–E9) no histórico e backlog ([#88](https://github.com/lulafreire/militancia/issues/88)) ([b19f6d9](https://github.com/lulafreire/militancia/commit/b19f6d90d949b93c527116707363a1b2b959a9e2))
+* Trilha F — engajamento e comunicação (F1–F5, prioridade máxima) ([#89](https://github.com/lulafreire/militancia/issues/89)) ([492b586](https://github.com/lulafreire/militancia/commit/492b58684149728e5bbe87a7fd0f500b86d0e8e9))
+
 ## [0.5.2](https://github.com/lulafreire/militancia/compare/v0.5.1...v0.5.2) (2026-12-08)
 
 
