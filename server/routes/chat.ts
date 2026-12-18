@@ -3,6 +3,7 @@ import { json, validationErrorResponse } from '../lib/http.js'
 import { generateToken, validateAccessToken } from '../lib/auth.js'
 import { query, withTransaction, getPool } from '../lib/db.js'
 import { notify } from '../lib/notifications.js'
+import { sendPushToMember } from '../lib/push.js'
 import { auditInputFrom, recordAudit } from '../lib/audit.js'
 import type { RouteContext } from '../lib/types.js'
 import type { MemberRole } from '../../src/core/types/domain.js'
@@ -140,7 +141,8 @@ export async function createChatThreadHandler(context: RouteContext): Promise<Re
     }),
   )
 
-  // F5 — a organização é notificada quando o chat é aberto (never-fail).
+  // F5 — a organização é notificada quando o chat é aberto (never-fail), com
+  // push (entrega instantânea para quem tem a sessão aberta/fechada).
   const destinatarios = await query<{ id: string }>(
     `SELECT id FROM members
       WHERE deleted_at IS NULL
@@ -153,6 +155,12 @@ export async function createChatThreadHandler(context: RouteContext): Promise<Re
       type: 'chat',
       payload: { memberName: actor.name, evento: 'aberto' },
       url: '/chat',
+    })
+    await sendPushToMember(row.id, {
+      title: 'Novo chat',
+      body: `${actor.name} abriu um chat com a secretaria.`,
+      url: '/chat',
+      tag: 'chat',
     })
   }
 
@@ -318,12 +326,19 @@ export async function createChatMessageHandler(context: RouteContext): Promise<R
     )
   })
 
-  // F5 — notifica o outro lado (militante ↔ organização), never-fail.
+  // F5 — notifica o outro lado (militante ↔ organização), never-fail, com push
+  // (sem isso quem está com o app aberto só vê o ponto no próximo ciclo de 60s).
   if (isOrganizacao(actor.role)) {
     await notify(thread.member_id, {
       type: 'chat',
       payload: { senderName: actor.name, trecho: content.slice(0, 80) },
       url: '/chat',
+    })
+    await sendPushToMember(thread.member_id, {
+      title: 'Nova mensagem da secretaria',
+      body: `${actor.name}: ${content.slice(0, 80)}`,
+      url: '/chat',
+      tag: 'chat',
     })
   } else {
     const organizacao = await query<{ id: string }>(
@@ -338,6 +353,12 @@ export async function createChatMessageHandler(context: RouteContext): Promise<R
         type: 'chat',
         payload: { memberName: actor.name, trecho: content.slice(0, 80) },
         url: '/chat',
+      })
+      await sendPushToMember(row.id, {
+        title: 'Nova mensagem no chat',
+        body: `${actor.name}: ${content.slice(0, 80)}`,
+        url: '/chat',
+        tag: 'chat',
       })
     }
   }
