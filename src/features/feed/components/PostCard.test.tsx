@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/core/i18n'
 import type { MemberSummary, Post } from '@/core/types/domain'
@@ -96,9 +97,11 @@ function renderCard({ post = makePost(), currentMemberId = 'member-1' }: RenderC
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   return render(
-    <QueryClientProvider client={client}>
-      <PostCard post={post} author={author} memberNames={memberNames} currentMemberId={currentMemberId} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <PostCard post={post} author={author} memberNames={memberNames} currentMemberId={currentMemberId} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -552,6 +555,21 @@ describe('PostCard', () => {
 
       expect(screen.queryByRole('link')).not.toBeInTheDocument()
       expect(screen.getByText('clique javascript:alert(1)')).toBeInTheDocument()
+    })
+
+    it('link de página do próprio site (evento público) navega no app sem aviso', async () => {
+      const user = userEvent.setup()
+      const href = `${window.location.origin}/eventos/pub-06d4b4c2724a2a15c0bf24598f2eef5e/publico`
+      renderCard({
+        post: makePost({ content: `Participe do evento! ${href}` }),
+      })
+
+      const link = screen.getByRole('link', { name: href })
+      expect(link).not.toHaveAttribute('target') // mesma aba, dentro do app
+
+      await user.click(link)
+      expect(openMock).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
     it('torna URLs de comentários clicáveis', async () => {
