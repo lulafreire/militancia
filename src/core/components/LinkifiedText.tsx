@@ -51,6 +51,7 @@ export function LinkifiedText({ texto, ...tipografia }: LinkifiedTextProps) {
   const navigate = useNavigate()
   const [pendente, setPendente] = useState<string | null>(null)
   const segmentos = linkifyTexto(texto)
+  const { sx: sxDoUsuario, ...restante } = tipografia
 
   const abrir = (href: string) => {
     window.open(href, '_blank', 'noopener,noreferrer')
@@ -69,7 +70,19 @@ export function LinkifiedText({ texto, ...tipografia }: LinkifiedTextProps) {
 
   return (
     <>
-      <Typography {...tipografia}>
+      {/* overflow-wrap: anywhere — URLs longas (sem espaços) quebram dentro do
+          quadro da publicação em vez de estourar; é herdada pelos <a> internos. */}
+      <Typography
+        {...restante}
+        sx={[
+          { overflowWrap: 'anywhere' },
+          ...(Array.isArray(sxDoUsuario)
+            ? sxDoUsuario
+            : sxDoUsuario
+              ? [sxDoUsuario]
+              : []),
+        ]}
+      >
         {segmentos.map((segmento, indice) =>
           segmento.tipo === 'texto' ? (
             <Fragment key={indice}>{segmento.valor}</Fragment>
@@ -84,6 +97,7 @@ export function LinkifiedText({ texto, ...tipografia }: LinkifiedTextProps) {
                   // Externo abre em nova aba (com proteções); interno navega no app.
                   target={externo ? '_blank' : undefined}
                   rel={externo ? 'noopener noreferrer nofollow' : undefined}
+                  sx={{ overflowWrap: 'anywhere' }}
                 >
                   {segmento.valor}
                 </Link>

@@ -156,4 +156,18 @@ describe('LinkifiedText', () => {
     renderComRouter(<LinkifiedText texto="sem links" variant="body2" />)
     expect(screen.getByText('sem links').tagName).toBe('P')
   })
+
+  it('URLs longas quebram dentro do quadro (overflow-wrap: anywhere, herdado pelos <a>)', () => {
+    const urlLonga =
+      'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=DQSIkWdsW0yxEjajBLZtrQAAAAAAAAAAAAZ__qBo2NBUQlJCR1daWU5UQTkwVkRBS1BCSEIwT0JTVS4u&origin=QRCode'
+    const { container } = renderComRouter(
+      <LinkifiedText texto={`Responda: ${urlLonga}`} sx={{ whiteSpace: 'pre-wrap' }} />,
+    )
+
+    const paragrafo = container.querySelector('p')
+    expect(paragrafo).toHaveStyle('overflow-wrap: anywhere')
+    // A regra é herdada pelo link (URLs longas quebram como texto comum).
+    const link = within(paragrafo!).getByRole('link')
+    expect(link).toHaveStyle('overflow-wrap: anywhere')
+  })
 })
