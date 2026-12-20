@@ -14,6 +14,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/core/components/PageHeader'
+import { LinkifiedText } from '@/core/components/LinkifiedText'
 import { LoadingState } from '@/core/components/LoadingState'
 import { ErrorState } from '@/core/components/ErrorState'
 import { useAuthStore } from '@/core/stores/auth.store'
@@ -318,9 +319,7 @@ function BalaoMensagem({ mensagem, viewerId }: { mensagem: ChatMessage; viewerId
             : `${mensagem.senderName}${mensagem.senderRole !== 'militante' ? ` · ${t('chat.secretariat')}` : ''}`}{' '}
           · {formatDate(mensagem.createdAt)}
         </Typography>
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-          {mensagem.content}
-        </Typography>
+        <LinkifiedText texto={mensagem.content} variant="body2" sx={{ whiteSpace: 'pre-wrap' }} />
       </Paper>
     </Box>
   )

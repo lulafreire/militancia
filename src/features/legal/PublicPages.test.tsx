@@ -42,7 +42,7 @@ describe('páginas públicas', () => {
       expect(screen.getByText('Contato')).toBeInTheDocument()
     })
 
-    it('interpola o nome do partido e o e-mail de contato', () => {
+    it('interpola o nome do controlador e o e-mail de contato', () => {
       render(
         <MemoryRouter>
           <PrivacyPage />
@@ -50,7 +50,7 @@ describe('páginas públicas', () => {
       )
 
       expect(
-        screen.getByText(/Partido Comunista do Brasil é responsável pelos dados pessoais/),
+        screen.getByText(/Luiz Alberto Freire de Oliveira é o responsável \(controlador\)/),
       ).toBeInTheDocument()
       expect(
         screen.getByText('Dúvidas sobre privacidade: contato@lulafreire.com.br'),

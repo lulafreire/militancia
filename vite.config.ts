@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
@@ -13,6 +13,12 @@ import {
 } from './src/core/config/seoFiles'
 import { eventsSeed } from './src/mocks/data/events'
 import { apiDevPlugin } from './server/dev/apiDevPlugin'
+
+// Versão do app (package.json) exposta ao front via `__APP_VERSION__`
+// (exibida no login). Lida no load do config, sem embutir o arquivo inteiro.
+const APP_VERSION = (JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version: string }).version
 
 const DEFAULT_SITE_URL = 'https://militancia.lulafreire.com.br'
 
@@ -88,7 +94,7 @@ export default defineConfig(({ mode }) => {
           name: 'Militância Conectada',
           short_name: 'Militância',
           description:
-            'Rede de mobilização do partido: feed, eventos, diretório e mapa de militantes.',
+            'Rede de mobilização popular: feed, eventos, diretório e mapa de militantes.',
           lang: 'pt-BR',
           start_url: '/',
           scope: '/',
@@ -137,6 +143,9 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
+    },
+    define: {
+      __APP_VERSION__: JSON.stringify(APP_VERSION),
     },
     preview: {
       // Reproduz em `npm run preview` os cabeçalhos de produção (vercel.json/firebase.json).

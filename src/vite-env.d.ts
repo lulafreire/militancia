@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 /// <reference types="vite-plugin-pwa/client" />
 
+/** Versão da aplicação (package.json), injetada pelo `define` do Vite. */
+declare const __APP_VERSION__: string
+
 interface ImportMetaEnv {
   readonly VITE_USE_MOCKS?: string
   readonly VITE_API_BASE_URL?: string

@@ -3,10 +3,6 @@ import type { Member } from '@/core/types/domain'
 import { applyMapPrecision } from '@/core/services/locationPrivacy'
 import { membersSeed } from '@/mocks/data/members'
 
-const CITY_CENTROID_SAO_PAULO = { lat: -23.5505, lng: -46.6333 }
-const STATE_CENTROID_SP = { lat: -22.5, lng: -48.5 }
-const BRAZIL_CENTROID = { lat: -14.235, lng: -51.9253 }
-
 function toRadians(degrees: number): number {
   return (degrees * Math.PI) / 180
 }
@@ -34,7 +30,7 @@ describe('applyMapPrecision (LGPD)', () => {
     expect(result.coordinatesObfuscated).toBe(false)
   })
 
-  it('mantém a coordenada da cidade para a precisão de bairro, sem expor o ponto exato', () => {
+  it('mantém o ponto no bairro para a precisão de bairro (E6), sem expor o ponto exato', () => {
     const member = membersSeed.find((item) => item.mapPrecision === 'district')!
     const first = applyMapPrecision(member)
     const second = applyMapPrecision(member)
@@ -44,8 +40,11 @@ describe('applyMapPrecision (LGPD)', () => {
     expect(first.lng).not.toBe(member.lng)
     expect(first.lat).toBe(second.lat)
     expect(first.lng).toBe(second.lng)
-    // Continua dentro da área da cidade (São Paulo).
-    expect(distanceKm(first, CITY_CENTROID_SAO_PAULO)).toBeLessThan(1)
+    // E6: deslocamento curto sobre o PONTO REAL (0,25–0,5 km) — nunca o
+    // centroide da cidade/estado, que colocava o marcador a centenas de km
+    // para quem mora no interior (ex.: Irecê/BA no centro da Bahia).
+    expect(distanceKm(member, first)).toBeGreaterThanOrEqual(0.2)
+    expect(distanceKm(member, first)).toBeLessThanOrEqual(0.55)
   })
 
   it('aplica deslocamento determinístico de ~1 km ao redor do ponto real', () => {
@@ -64,7 +63,7 @@ describe('applyMapPrecision (LGPD)', () => {
     expect(distance).toBeLessThanOrEqual(1.15)
   })
 
-  it('usa o centroide do estado quando a cidade é desconhecida', () => {
+  it('cidade desconhecida não altera o "district": a base é o ponto real (E6)', () => {
     const member = buildMember({
       id: 'test-unknown-city-sp',
       city: 'Cidade Inexistente',
@@ -76,10 +75,10 @@ describe('applyMapPrecision (LGPD)', () => {
     expect(result.coordinatesObfuscated).toBe(true)
     expect(result.lat).not.toBe(member.lat)
     expect(result.lng).not.toBe(member.lng)
-    expect(distanceKm(result, STATE_CENTROID_SP)).toBeLessThan(1)
+    expect(distanceKm(member, result)).toBeLessThanOrEqual(0.55)
   })
 
-  it('usa o centroide do país quando cidade e estado são desconhecidos', () => {
+  it('cidade e estado desconhecidos não alteram o "district": a base é o ponto real (E6)', () => {
     const member = buildMember({
       id: 'test-unknown-city-state',
       city: 'Cidade Inexistente',
@@ -91,7 +90,7 @@ describe('applyMapPrecision (LGPD)', () => {
     expect(result.coordinatesObfuscated).toBe(true)
     expect(result.lat).not.toBe(member.lat)
     expect(result.lng).not.toBe(member.lng)
-    expect(distanceKm(result, BRAZIL_CENTROID)).toBeLessThan(1)
+    expect(distanceKm(member, result)).toBeLessThanOrEqual(0.55)
   })
 
   it('mantém o "approx" ao redor do ponto real mesmo com cidade desconhecida', () => {

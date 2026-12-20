@@ -48,6 +48,14 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
   })
 
+  it('exibe a versão da aplicação em vez do indicador de ambiente', () => {
+    renderLogin()
+
+    // O diagnóstico "ambiente: (mock|API real)" foi removido da interface.
+    expect(screen.queryByText(/ambiente:/)).not.toBeInTheDocument()
+    expect(screen.getByText(/^v\d+\.\d+\.\d+/)).toBeInTheDocument()
+  })
+
   it('preenche as credenciais demo e entra na rede', async () => {
     const user = userEvent.setup()
     renderLogin()

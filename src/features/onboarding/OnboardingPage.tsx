@@ -212,7 +212,9 @@ export function OnboardingPage() {
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault()
-                      void geocode.search()
+                      // Viés: busca primeiro na região do ponto atual — sem isso,
+                      // ruas de cidades do interior não aparecem no provedor.
+                      void geocode.search(undefined, { bias: { lat, lng } })
                     }
                   }}
                   sx={{ flex: 1 }}
@@ -220,7 +222,7 @@ export function OnboardingPage() {
                 <Button
                   type="button"
                   variant="outlined"
-                  onClick={() => void geocode.search()}
+                  onClick={() => void geocode.search(undefined, { bias: { lat, lng } })}
                   disabled={geocode.isSearching || geocode.query.trim().length < 3}
                 >
                   {t('map.search')}
@@ -252,6 +254,10 @@ export function OnboardingPage() {
                     setLat(result.lat)
                     setLng(result.lng)
                     setAddressLabel(result.label)
+                    // Preenche cidade/UF a partir do endereço escolhido: evita
+                    // cadastro com ponto certo e cidade errada (ou faltando).
+                    if (result.city) setCity(result.city)
+                    if (result.state) setState(result.state)
                     geocode.clear()
                   }}
                   sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
