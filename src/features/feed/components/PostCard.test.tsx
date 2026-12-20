@@ -561,7 +561,6 @@ describe('PostCard', () => {
           comments: [
             {
               id: 'comment-1',
-              postId: 'post-1',
               authorId: 'member-2',
               content: 'Estou em www.reuniao-hoje.org/confirmar',
               createdAt: '2026-11-27T11:00:00.000Z',

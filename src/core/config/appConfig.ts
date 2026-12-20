@@ -1,6 +1,12 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import { z } from 'zod'
 
+// Versão do package.json, injetada pelo `define` do Vite (vite.config.ts).
+// A declaração ambient vive AQUI (e não só em vite-env.d.ts) porque projetos
+// sem `src` no include (tsconfig.node/integration/server) também compilam este
+// arquivo via import transitive — e lá o vite-env.d.ts não existe.
+declare const __APP_VERSION__: string
+
 // Configuração central do app. Todo valor que muda por partido/ambiente fica aqui.
 export type TileProvider = 'osm' | 'maptiler'
 
