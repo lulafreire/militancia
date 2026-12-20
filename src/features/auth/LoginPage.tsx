@@ -176,12 +176,14 @@ export function LoginPage() {
 
           <LanguageSelector label={t('language.change')} />
 
-          {/* C4/C5 — indicador de ambiente: prova visual do modo em execução
-              (API real vs demonstração) para diagnóstico de acesso. */}
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center' }}>
-            {appConfig.useMocks
-              ? 'ambiente: demonstração (mock)'
-              : `ambiente: API real (${appConfig.apiBaseUrl})`}
+          {/* Versão da aplicação. O antigo indicador de ambiente (mock vs API
+              real) era ferramenta de diagnóstico, não informação de usuário. */}
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', textAlign: 'center' }}
+          >
+            {`v${appConfig.appVersion}`}
           </Typography>
         </Stack>
       </Paper>

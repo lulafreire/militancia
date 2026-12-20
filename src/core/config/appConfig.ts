@@ -96,6 +96,8 @@ const env = parseEnv(import.meta.env)
 
 export const appConfig = {
   appName: 'Militância Conectada',
+  /** Versão do package.json (injetada pelo Vite; exibida no login). */
+  appVersion: __APP_VERSION__,
   // Identificação exibida abaixo do nome do app (cabeçalho, login, cadastro).
   // A ligação com um partido ainda não está confirmada — por isso a inscrição
   // neutra da rede, não o nome de uma legenda partidária.
