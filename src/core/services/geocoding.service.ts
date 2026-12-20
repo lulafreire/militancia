@@ -7,6 +7,13 @@ import type { GeocodingResult } from '@/core/types/domain'
 export interface GeocodingSearchOptions {
   signal?: AbortSignal
   limit?: number
+  /**
+   * Viés de localização: coordenadas atuais do usuário (ponto escolhido no
+   * mapa/GPS). O backend prioriza resultados dentro da região e refaz a busca
+   * em todo o país se a caixa local não encontrar nada — sem isso, ruas de
+   * cidades do interior (ex.: Irecê/BA) não apareciam na busca.
+   */
+  bias?: { lat: number; lng: number }
 }
 
 interface CacheEntry {
@@ -57,8 +64,11 @@ function enqueueRequest<T>(operation: () => Promise<T>, signal?: AbortSignal): P
   return result
 }
 
-function cacheKey(query: string, limit: number): string {
-  return `${query.trim().toLocaleLowerCase('pt-BR')}|${limit}`
+function cacheKey(query: string, limit: number, bias?: { lat: number; lng: number }): string {
+  const base = `${query.trim().toLocaleLowerCase('pt-BR')}|${limit}`
+  if (!bias) return base
+  // Arredonda para ~1 km (2 casas): mesma cidade → mesma chave de cache.
+  return `${base}|${bias.lat.toFixed(2)},${bias.lng.toFixed(2)}`
 }
 
 function readCache(key: string): GeocodingResult[] | undefined {
@@ -104,7 +114,7 @@ export async function searchAddress(
   if (trimmed.length < 3) return []
   if (options.signal?.aborted) throw createAbortError()
 
-  const key = cacheKey(trimmed, limit)
+  const key = cacheKey(trimmed, limit, options.bias)
   const cached = readCache(key)
   if (cached) return cached
 
@@ -125,7 +135,16 @@ export async function searchAddress(
   const response = await enqueueRequest(
     () =>
       apiClient.get('/geocode/search', {
-        params: { q: trimmed, limit },
+        params: {
+          q: trimmed,
+          limit,
+          ...(options.bias
+            ? {
+                lat: Number(options.bias.lat.toFixed(5)),
+                lng: Number(options.bias.lng.toFixed(5)),
+              }
+            : {}),
+        },
         signal: options.signal,
       }),
     options.signal,
@@ -169,62 +188,106 @@ interface MockPlace extends GeocodingResult {
 
 const MOCK_PLACES: MockPlace[] = [
   {
+    label: 'Rua Silva Jardim, Centro, Irecê - BA',
+    district: 'Centro',
+    city: 'Irecê',
+    state: 'BA',
+    lat: -11.3009,
+    lng: -41.8558,
+  },
+  {
+    label: 'Praça Teotônio Marques Dourado Filho, Centro, Irecê - BA',
+    district: 'Centro',
+    city: 'Irecê',
+    state: 'BA',
+    lat: -11.3021,
+    lng: -41.8585,
+  },
+  {
+    label: 'Praça do Mercado, Fundação Bradesco, Irecê - BA',
+    district: 'Fundação Bradesco',
+    city: 'Irecê',
+    state: 'BA',
+    lat: -11.3132,
+    lng: -41.8611,
+  },
+  {
     label: 'Praça da Sé, Sé, São Paulo - SP',
+    district: 'Sé',
     city: 'São Paulo',
+    state: 'SP',
     lat: -23.5505,
     lng: -46.6333,
   },
   {
     label: 'Avenida Paulista, Bela Vista, São Paulo - SP',
+    district: 'Bela Vista',
     city: 'São Paulo',
+    state: 'SP',
     lat: -23.5613,
     lng: -46.6559,
   },
   {
-    label: 'Cinelandia, Centro, Rio de Janeiro - RJ',
+    label: 'Cinelândia, Centro, Rio de Janeiro - RJ',
+    district: 'Centro',
     city: 'Rio de Janeiro',
+    state: 'RJ',
     lat: -22.911,
     lng: -43.1769,
   },
   {
     label: 'Praça da Liberdade, Savassi, Belo Horizonte - MG',
+    district: 'Savassi',
     city: 'Belo Horizonte',
+    state: 'MG',
     lat: -19.9319,
     lng: -43.9385,
   },
   {
     label: 'Pelourinho, Centro Histórico, Salvador - BA',
+    district: 'Centro Histórico',
     city: 'Salvador',
+    state: 'BA',
     lat: -12.9718,
     lng: -38.5011,
   },
   {
     label: 'Marco Zero, Recife Antigo, Recife - PE',
+    district: 'Recife Antigo',
     city: 'Recife',
+    state: 'PE',
     lat: -8.0631,
     lng: -34.8711,
   },
   {
     label: 'Praça do Ferreira, Centro, Fortaleza - CE',
+    district: 'Centro',
     city: 'Fortaleza',
+    state: 'CE',
     lat: -3.7275,
     lng: -38.5011,
   },
   {
     label: 'Praça Tiradentes, Centro, Curitiba - PR',
+    district: 'Centro',
     city: 'Curitiba',
+    state: 'PR',
     lat: -25.4296,
     lng: -49.2719,
   },
   {
     label: 'Praça da Matriz, Centro Histórico, Porto Alegre - RS',
+    district: 'Centro Histórico',
     city: 'Porto Alegre',
+    state: 'RS',
     lat: -30.0346,
     lng: -51.2177,
   },
   {
     label: 'Esplanada dos Ministérios, Brasília - DF',
+    district: 'Monumento Axis',
     city: 'Brasília',
+    state: 'DF',
     lat: -15.7998,
     lng: -47.8645,
   },

@@ -2,11 +2,11 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Militância Conectada API",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "summary": "Contrato HTTP da API do Militância Conectada.",
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
-      "name": "Partido Comunista do Brasil",
+      "name": "Luiz Alberto Freire de Oliveira",
       "url": "https://militancia.lulafreire.com.br"
     },
     "license": { "name": "Uso interno" }
@@ -608,6 +608,20 @@
             "in": "query",
             "required": false,
             "schema": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "description": "Viés de localização (latitude atual do usuário): prioriza resultados na região e refaz a busca em todo o país se a caixa local não encontrar nada.",
+            "schema": { "type": "number", "minimum": -90, "maximum": 90 }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "description": "Viés de localização (longitude atual do usuário). Deve ser enviado junto com `lat`.",
+            "schema": { "type": "number", "minimum": -180, "maximum": 180 }
           }
         ],
         "responses": {
@@ -2210,7 +2224,19 @@
         "properties": {
           "label": { "type": "string" },
           "lat": { "type": "number", "minimum": -90, "maximum": 90 },
-          "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+          "lng": { "type": "number", "minimum": -180, "maximum": 180 },
+          "district": {
+            "type": "string",
+            "description": "Bairro/subdistrito resolvido pelo provedor (opcional)."
+          },
+          "city": {
+            "type": "string",
+            "description": "Cidade/município resolvido pelo provedor (opcional)."
+          },
+          "state": {
+            "type": "string",
+            "description": "Sigla da UF (ex.: BA) derivada dos componentes do endereço (opcional)."
+          }
         }
       },
       "GeoReverseResult": {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createApiHandler, normalizeApiPath, resolveApiPath } from './app.js'
 import { json } from './lib/http.js'
 import { createAccessToken } from './lib/auth.js'
+import { API_VERSION } from './routes/health.js'
 import { isPendingHandler } from './routes/pending.js'
 import { routes } from './routes/index.js'
 import type { Logger } from './lib/logger.js'
@@ -196,7 +197,7 @@ describe('tabela de rotas real', () => {
       url: string
     }
     expect(payload.status).toBe('ok')
-    expect(payload.apiVersion).toBe('1.4.0')
+    expect(payload.apiVersion).toBe(API_VERSION)
     // `url` é o caminho como a plataforma entregou; `path` é o resolvido pela API.
     expect(payload.url).toBe('/api/health')
     expect(payload.path).toBe('/health')

@@ -307,6 +307,12 @@ export interface GeocodingResult {
   label: string
   lat: number
   lng: number
+  /** Bairro/subdistrito resolvido pelo provedor (opcional). */
+  district?: string
+  /** Cidade/município resolvido pelo provedor (opcional). */
+  city?: string
+  /** Sigla da UF (ex.: `BA`) derivada dos componentes do endereço (opcional). */
+  state?: string
 }
 
 export interface AdminSummary {

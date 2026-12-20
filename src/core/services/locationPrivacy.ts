@@ -114,9 +114,17 @@ function deterministicBearing(seed: string): number {
   return hashToUnit(seed) * Math.PI * 2
 }
 
-// Fallback do modo "district": cidade → estado → país, sempre com deslocamento mínimo
-// para nunca coincidir com a coordenada exata do militante.
+// Modo "district" (E6): o bairro deve ficar NO BAIRRO — a base é o ponto real do
+// militante com deslocamento mínimo; os centroides abaixo são apenas fallback
+// para membros sem coordenadas (esses nem aparecem no mapa).
 function resolveDistrictBase(member: Member): Coordinates {
+  // E6 — o bairro deve ficar NO BAIRRO: usa o ponto real do militante como base
+  // (o centroide da capital/estado colocava o marcador a centenas de km para
+  // quem mora no interior, ex.: Irecê/BA aparecendo no centro da Bahia). Os
+  // centroides permanecem apenas como fallback para membros sem coordenadas.
+  if (typeof member.lat === 'number' && typeof member.lng === 'number') {
+    return { lat: member.lat, lng: member.lng }
+  }
   const city = CITY_CENTROIDS[member.city.trim()]
   if (city) return city
 

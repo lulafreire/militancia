@@ -33,8 +33,12 @@ const RESULTADOS = [
   { label: 'Avenida Paulista, São Paulo - SP', lat: -23.5613, lng: -46.6559 },
 ]
 
-function makeContext(overrides: { url?: string; headers?: Record<string, string> } = {}): RouteContext {
-  const url = new URL(overrides.url ?? 'http://localhost/api/geocode/search?q=praca%20da%20se&limit=5')
+function makeContext(
+  overrides: { url?: string; headers?: Record<string, string> } = {},
+): RouteContext {
+  const url = new URL(
+    overrides.url ?? 'http://localhost/api/geocode/search?q=praca%20da%20se&limit=5',
+  )
   const headers = new Headers(overrides.headers ?? {})
   const request = new Request(url.toString(), { method: 'GET', headers })
   return { request, url, path: url.pathname.replace(/^\/api/, ''), params: {}, body: undefined }
@@ -79,6 +83,19 @@ describe('GET /geocode/search (searchGeocode)', () => {
     }
   })
 
+  it('rejeita viés de localização inválido (400)', async () => {
+    for (const coords of ['lat=95&lng=0', 'lat=0&lng=-200', 'lat=abc&lng=0', 'lat=-23&lng=']) {
+      const response = await searchGeocodeHandler(
+        makeContext({
+          url: `http://localhost/api/geocode/search?q=praca&${coords}`,
+          headers: authorization(),
+        }),
+      )
+      expect(response.status).toBe(400)
+      await expect(response.json()).resolves.toMatchObject({ code: 'validation_error' })
+    }
+  })
+
   it('cache hit devolve os resultados sem chamar o provedor', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -91,11 +108,21 @@ describe('GET /geocode/search (searchGeocode)', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('cache miss chama o provedor (User-Agent, pt-BR, pacing) e grava o cache', async () => {
+  it('cache miss chama o provedor (User-Agent, pt-BR, Brasil, pacing) e grava o cache', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => [
-        { display_name: 'Praça da Sé, São Paulo - SP', lat: '-23.5505', lon: '-46.6333' },
+        {
+          display_name: 'Praça da Sé, São Paulo - SP',
+          lat: '-23.5505',
+          lon: '-46.6333',
+          address: {
+            road: 'Praça da Sé',
+            city: 'São Paulo',
+            suburb: 'Sé',
+            'ISO3166-2-lvl4': 'BR-SP',
+          },
+        },
         { display_name: 'Inválido', lat: 'x', lon: '-46' },
       ],
     })
@@ -103,29 +130,104 @@ describe('GET /geocode/search (searchGeocode)', () => {
     vi.mocked(query).mockResolvedValue([]) // leitura do cache vazia + gravações
 
     const response = await searchGeocodeHandler(
-      makeContext({ url: 'http://localhost/api/geocode/search?q=praca%20da%20se&limit=5', headers: authorization() }),
+      makeContext({
+        url: 'http://localhost/api/geocode/search?q=praca%20da%20se&limit=5',
+        headers: authorization(),
+      }),
     )
 
     expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual([RESULTADOS[0]]) // item inválido filtrado
+    await expect(response.json()).resolves.toEqual([
+      {
+        label: 'Praça da Sé, São Paulo - SP',
+        lat: -23.5505,
+        lng: -46.6333,
+        district: 'Sé',
+        city: 'São Paulo',
+        state: 'SP',
+      },
+    ]) // item inválido filtrado
 
     const [urlChamada, init] = fetchMock.mock.calls[0]
     expect(String(urlChamada)).toContain('https://nominatim.exemplo/search')
     expect(String(urlChamada)).toContain('q=praca+da+se')
     expect(String(urlChamada)).toContain('format=jsonv2')
     expect(String(urlChamada)).toContain('accept-language=pt-BR')
-    expect((init as { headers: Record<string, string> }).headers['User-Agent']).toContain('MilitanciaConectada')
+    expect(String(urlChamada)).toContain('countrycodes=br')
+    expect(String(urlChamada)).toContain('addressdetails=1')
+    expect(String(urlChamada)).not.toContain('viewbox=')
+    expect((init as { headers: Record<string, string> }).headers['User-Agent']).toContain(
+      'MilitanciaConectada',
+    )
 
     const sqls = vi.mocked(query).mock.calls.map(([sql]) => sql as string)
     expect(sqls.some((sql) => sql.includes('INSERT INTO geocode_cache'))).toBe(true)
-    expect(sqls.some((sql) => sql.includes('DELETE FROM geocode_cache WHERE expires_at < now()'))).toBe(true)
+    expect(
+      sqls.some((sql) => sql.includes('DELETE FROM geocode_cache WHERE expires_at < now()')),
+    ).toBe(true)
+  })
+
+  it('usa viés de localização: busca limitada à região primeiro e devolve o resultado local', async () => {
+    const local = [
+      {
+        display_name: 'Rua Silva Jardim, Centro, Irecê - BA',
+        lat: '-11.3009',
+        lon: '-41.8558',
+        address: { village: 'Irecê', municipality: 'Irecê', 'ISO3166-2-lvl4': 'BR-BA' },
+      },
+    ]
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => local })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(query).mockResolvedValue([])
+
+    const response = await searchGeocodeHandler(
+      makeContext({
+        url: 'http://localhost/api/geocode/search?q=rua%20silva%20jardim&lat=-11.30&lng=-41.8558',
+        headers: authorization(),
+      }),
+    )
+
+    expect(response.status).toBe(200)
+    const [urlChamada] = fetchMock.mock.calls[0]
+    const chamada = String(urlChamada)
+    expect(chamada).toContain('viewbox=')
+    expect(chamada).toContain('bounded=1')
+    expect(chamada).toContain('countrycodes=br')
+    expect(fetchMock).toHaveBeenCalledTimes(1) // a caixa local já bastou
+  })
+
+  it('refaz a busca em todo o país quando a caixa local não encontra nada', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => [] }) // caixa local vazia
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            display_name: 'Rua Silva Jardim, Centro, Irecê - BA',
+            lat: '-11.3009',
+            lon: '-41.8558',
+          },
+        ],
+      })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(query).mockResolvedValue([])
+
+    const response = await searchGeocodeHandler(
+      makeContext({
+        url: 'http://localhost/api/geocode/search?q=rua%20silva%20jardim&lat=-11.30&lng=-41.8558',
+        headers: authorization(),
+      }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [, segunda] = fetchMock.mock.calls
+    expect(String(segunda[0])).not.toContain('bounded=1')
   })
 
   it('falha do provedor responde 503 sem quebrar', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockRejectedValue(new Error('provedor fora do ar')),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('provedor fora do ar')))
     vi.mocked(query).mockResolvedValue([]) // cache vazio
 
     const response = await searchGeocodeHandler(makeContext({ headers: authorization() }))
@@ -175,7 +277,10 @@ describe('GET /geocode/reverse (reverseGeocode) — E6', () => {
     vi.mocked(query).mockResolvedValueOnce([{ label: 'Praça da Sé, São Paulo - SP' }])
 
     const response = await reverseGeocodeHandler(
-      makeContext({ url: 'http://localhost/api/geocode/reverse?lat=-23.55&lng=-46.63', headers: authorization() }),
+      makeContext({
+        url: 'http://localhost/api/geocode/reverse?lat=-23.55&lng=-46.63',
+        headers: authorization(),
+      }),
     )
 
     expect(response.status).toBe(200)
@@ -192,7 +297,10 @@ describe('GET /geocode/reverse (reverseGeocode) — E6', () => {
     vi.mocked(query).mockResolvedValue([]) // cache vazio + gravações
 
     const response = await reverseGeocodeHandler(
-      makeContext({ url: 'http://localhost/api/geocode/reverse?lat=-23.55&lng=-46.63', headers: authorization() }),
+      makeContext({
+        url: 'http://localhost/api/geocode/reverse?lat=-23.55&lng=-46.63',
+        headers: authorization(),
+      }),
     )
 
     expect(response.status).toBe(200)
@@ -215,7 +323,10 @@ describe('GET /geocode/reverse (reverseGeocode) — E6', () => {
     vi.mocked(query).mockResolvedValue([]) // cache vazio
 
     const response = await reverseGeocodeHandler(
-      makeContext({ url: 'http://localhost/api/geocode/reverse?lat=-23.55&lng=-46.63', headers: authorization() }),
+      makeContext({
+        url: 'http://localhost/api/geocode/reverse?lat=-23.55&lng=-46.63',
+        headers: authorization(),
+      }),
     )
 
     expect(response.status).toBe(503)

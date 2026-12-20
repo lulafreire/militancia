@@ -48,6 +48,29 @@ interface GeocodeResult {
   label: string
   lat: number
   lng: number
+  /** Bairro/subdistrito resolvido pelo provedor (opcional). */
+  district?: string
+  /** Cidade/município resolvido pelo provedor (opcional). */
+  city?: string
+  /** Sigla da UF (ex.: `BA`), derivada de `ISO3166-2-lvl4` (opcional). */
+  state?: string
+}
+
+/** Viés de localização para a busca (caixa ao redor do ponto atual do usuário). */
+interface GeoBias {
+  lat: number
+  lng: number
+}
+
+/** Meia-largura da caixa de viés em graus (~50 km de raio em latitudes brasileiras). */
+const BIAS_HALF_DEGREES = 0.45
+
+/** Arredonda o viés para a chave de cache (2 casas ≈ 1,1 km — mesma cidade = mesmo cache). */
+function arredondarBias(bias: GeoBias): { lat: number; lng: number } {
+  return {
+    lat: Number(bias.lat.toFixed(2)),
+    lng: Number(bias.lng.toFixed(2)),
+  }
 }
 
 /** Linha do cache compartilhado. */
@@ -111,11 +134,42 @@ function aguardarProvedor(): Promise<void> {
   return resultado
 }
 
-/** Consulta o provedor e mapeia para o contrato; falha vira exceção (→ `503`). */
+/**
+ * Consulta o provedor e mapeia para o contrato; falha vira exceção (→ `503`).
+ *
+ * Regras aplicadas a toda consulta:
+ *  - `countrycodes=br`: o app é Brasil-only e sem isso buscas por ruas de
+ *    cidades pequenas (ex.: Irecê/BA) competiam com homônimos no mundo inteiro
+ *    e voltavam vazias;
+ *  - `addressdetails=1`: devolve os componentes estruturados (bairro, cidade e
+ *    UF) que o onboarding usa para preencher os campos automaticamente;
+ *  - com viés (`bias`): primeiro tenta **dentro** da caixa ao redor do ponto
+ *    atual (`bounded=1`) — resultado local tem prioridade; se a caixa não
+ *    encontra nada (endereço digitado de outra cidade), refaz a busca em todo
+ *    o país. Cidades do interior com pouca cobertura no OSM continuam
+ *    encontráveis pelos pontos de interesse mapeados (praças, mercados,
+ *    igrejas, POIs de bairro).
+ */
 async function consultarProvedor(
   consulta: string,
   limite: number,
   providerUrl: string,
+  bias?: GeoBias,
+): Promise<GeocodeResult[]> {
+  const comViewbox = bias
+    ? await consultarProvedorComUrl(consulta, limite, providerUrl, bias, true)
+    : []
+  if (comViewbox.length > 0) return comViewbox
+  // Sem viés (ou caixa vazia): busca em todo o Brasil.
+  return consultarProvedorComUrl(consulta, limite, providerUrl, bias, false)
+}
+
+async function consultarProvedorComUrl(
+  consulta: string,
+  limite: number,
+  providerUrl: string,
+  bias: GeoBias | undefined,
+  limitado: boolean,
 ): Promise<GeocodeResult[]> {
   await aguardarProvedor()
 
@@ -123,8 +177,17 @@ async function consultarProvedor(
   url.searchParams.set('q', consulta)
   url.searchParams.set('format', 'jsonv2')
   url.searchParams.set('limit', String(limite))
-  url.searchParams.set('addressdetails', '0')
+  url.searchParams.set('addressdetails', '1')
+  url.searchParams.set('countrycodes', 'br')
   url.searchParams.set('accept-language', 'pt-BR')
+  if (bias && limitado) {
+    const lngMin = (bias.lng - BIAS_HALF_DEGREES).toFixed(4)
+    const latMax = (bias.lat + BIAS_HALF_DEGREES).toFixed(4)
+    const lngMax = (bias.lng + BIAS_HALF_DEGREES).toFixed(4)
+    const latMin = (bias.lat - BIAS_HALF_DEGREES).toFixed(4)
+    url.searchParams.set('viewbox', `${lngMin},${latMax},${lngMax},${latMin}`)
+    url.searchParams.set('bounded', '1')
+  }
 
   const response = await fetch(url, {
     headers: { 'User-Agent': PROVIDER_USER_AGENT, Accept: 'application/json' },
@@ -138,6 +201,7 @@ async function consultarProvedor(
     display_name?: unknown
     lat?: unknown
     lon?: unknown
+    address?: Record<string, unknown>
   }>
   if (!Array.isArray(brutos)) {
     throw new Error('provedor respondeu um formato inesperado')
@@ -151,10 +215,38 @@ async function consultarProvedor(
       continue
     }
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue
-    resultados.push({ label: item.display_name, lat, lng })
+    resultados.push({ label: item.display_name, lat, lng, ...componentesDeEndereco(item.address) })
     if (resultados.length >= limite) break
   }
   return resultados
+}
+
+/**
+ * Extrai bairro/cidade/UF dos componentes estruturados do Nominatim.
+ * Precedência escolhida para funcionar também no interior (ex.: Irecê/BA),
+ * onde o OSM marca o lugar como `municipality`/`village` em vez de `city`.
+ */
+function componentesDeEndereco(
+  address: Record<string, unknown> | undefined,
+): Pick<GeocodeResult, 'district' | 'city' | 'state'> {
+  if (!address || typeof address !== 'object') return {}
+  const texto = (chave: string): string | undefined => {
+    const valor = address[chave]
+    return typeof valor === 'string' && valor.trim() !== '' ? valor.trim() : undefined
+  }
+
+  const cidade = texto('city') ?? texto('town') ?? texto('municipality') ?? texto('village')
+  const bairro =
+    texto('suburb') ?? texto('neighbourhood') ?? texto('quarter') ?? (cidade ? texto('village') : undefined)
+  // `ISO3166-2-lvl4` vem como `BR-BA`; guardamos só a sigla da UF.
+  const iso = texto('ISO3166-2-lvl4')
+  const uf = iso && iso.startsWith('BR-') ? iso.slice(3) : undefined
+
+  return {
+    ...(bairro ? { district: bairro } : {}),
+    ...(cidade ? { city: cidade } : {}),
+    ...(uf ? { state: uf } : {}),
+  }
 }
 
 /** Consulta o Nominatim reverso e devolve o endereço textual. */
@@ -207,8 +299,11 @@ async function gravarCacheReverso(chave: string, label: string): Promise<void> {
   await query(`DELETE FROM geocode_cache WHERE expires_at < now()`)
 }
 
-function chaveDeCache(consulta: string, limite: number): string {
-  return `${consulta.toLocaleLowerCase('pt-BR')}|${limite}`
+function chaveDeCache(consulta: string, limite: number, bias?: { lat: number; lng: number }): string {
+  const base = `${consulta.toLocaleLowerCase('pt-BR')}|${limite}`
+  if (!bias) return base
+  const arredondado = arredondarBias(bias)
+  return `${base}|${arredondado.lat.toFixed(2)},${arredondado.lng.toFixed(2)}`
 }
 
 async function lerCache(chave: string): Promise<GeocodeResult[] | null> {
@@ -228,7 +323,14 @@ async function lerCache(chave: string): Promise<GeocodeResult[] | null> {
       typeof candidato.lat === 'number' &&
       typeof candidato.lng === 'number'
     ) {
-      resultados.push({ label: candidato.label, lat: candidato.lat, lng: candidato.lng })
+      resultados.push({
+        label: candidato.label,
+        lat: candidato.lat,
+        lng: candidato.lng,
+        ...(typeof candidato.district === 'string' ? { district: candidato.district } : {}),
+        ...(typeof candidato.city === 'string' ? { city: candidato.city } : {}),
+        ...(typeof candidato.state === 'string' ? { state: candidato.state } : {}),
+      })
     }
   }
   return resultados
@@ -338,6 +440,32 @@ export async function searchGeocodeHandler(context: RouteContext): Promise<Respo
     }
   }
 
+  // Viés opcional de localização: coordenadas atuais do usuário (ponto escolhido
+  // no mapa/GPS) para priorizar resultados da região — resolve cidades do
+  // interior com cobertura parcial no OSM (ex.: Irecê/BA).
+  const latParametro = context.url.searchParams.get('lat')?.trim() ?? ''
+  const lngParametro = context.url.searchParams.get('lng')?.trim() ?? ''
+  let bias: GeoBias | undefined
+  if (latParametro !== '' || lngParametro !== '') {
+    // Devem vir JUNTAS: só uma preenchida é erro de validação.
+    if (latParametro === '' || lngParametro === '') {
+      return validationErrorResponse('Informe `lat` e `lng` juntas (ou omita as duas).')
+    }
+    const lat = Number(latParametro)
+    const lng = Number(lngParametro)
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      return validationErrorResponse('Informe coordenadas válidas (`lat` entre -90 e 90, `lng` entre -180 e 180).')
+    }
+    bias = { lat, lng }
+  }
+
   if (!dentroDoLimite(memberId)) {
     logger.warn('geocode.rate_limited', { memberId, query: consulta })
     return json(
@@ -346,7 +474,7 @@ export async function searchGeocodeHandler(context: RouteContext): Promise<Respo
     )
   }
 
-  const chave = chaveDeCache(consulta, limite)
+  const chave = chaveDeCache(consulta, limite, bias)
   const emCache = await lerCache(chave)
   if (emCache) {
     return json(emCache)
@@ -357,6 +485,7 @@ export async function searchGeocodeHandler(context: RouteContext): Promise<Respo
       consulta,
       limite,
       env.env.GEOCODE_PROVIDER_URL ?? DEFAULT_PROVIDER_URL,
+      bias,
     )
     await gravarCache(chave, resultados)
     return json(resultados)
