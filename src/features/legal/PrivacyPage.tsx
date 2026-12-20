@@ -35,7 +35,10 @@ export function PrivacyPage() {
           </Typography>
 
           <Stack spacing={2.5}>
-            {section(t('privacy.whoTitle'), t('privacy.whoBody', { party: appConfig.partyName }))}
+            {section(
+              t('privacy.whoTitle'),
+              t('privacy.whoBody', { controller: appConfig.dataControllerName }),
+            )}
             {section(t('privacy.collectTitle'), t('privacy.collectBody'))}
             {section(t('privacy.useTitle'), t('privacy.useBody'))}
             {section(t('privacy.rightsTitle'), t('privacy.rightsBody'))}

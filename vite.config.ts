@@ -88,7 +88,7 @@ export default defineConfig(({ mode }) => {
           name: 'Militância Conectada',
           short_name: 'Militância',
           description:
-            'Rede de mobilização do partido: feed, eventos, diretório e mapa de militantes.',
+            'Rede de mobilização popular: feed, eventos, diretório e mapa de militantes.',
           lang: 'pt-BR',
           start_url: '/',
           scope: '/',

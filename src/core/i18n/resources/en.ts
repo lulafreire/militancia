@@ -4,8 +4,8 @@ import type { ptBR } from './pt-BR'
 export const en: typeof ptBR = {
   app: {
     name: 'Militância Connected',
-    tagline: 'Network mobilisation',
-    description: 'Party mobilisation network: feed, events, directory and members map.',
+    tagline: 'Rede de Mobilização Popular',
+    description: 'People mobilisation network: feed, events, directory and members map.',
   },
   nav: {
     feed: 'Feed',
@@ -292,7 +292,7 @@ export const en: typeof ptBR = {
     updated: 'Last updated: 22 November 2026',
     whoTitle: 'Who is the controller',
     whoBody:
-      '{{party}} is responsible for the personal data sent to this website, under the Brazilian General Data Protection Law (LGPD).',
+      '{{controller}} is the controller of the personal data sent to this website, under the Brazilian General Data Protection Law (LGPD).',
     collectTitle: 'What we collect',
     collectBody:
       'On public event RSVPs we collect name, email and phone (optional). We record your consent with date, time and the version of this policy. On the map, the location shown follows the precision chosen by each member.',

@@ -3,9 +3,8 @@
 export const ptBR = {
   app: {
     name: 'Militância Conectada',
-    tagline: 'Mobilização em rede',
-    description:
-      'Rede de mobilização do partido: feed, eventos, diretório e mapa de militantes.',
+    tagline: 'Rede de Mobilização Popular',
+    description: 'Rede de mobilização popular: feed, eventos, diretório e mapa de militantes.',
   },
   nav: {
     feed: 'Feed',
@@ -295,7 +294,7 @@ export const ptBR = {
     updated: 'Última atualização: 22 de novembro de 2026',
     whoTitle: 'Quem é o controlador',
     whoBody:
-      'A {{party}} é responsável pelos dados pessoais enviados neste site, nos termos da Lei Geral de Proteção de Dados (LGPD).',
+      '{{controller}} é o responsável (controlador) pelos dados pessoais enviados neste site, nos termos da Lei Geral de Proteção de Dados (LGPD).',
     collectTitle: 'Quais dados coletamos',
     collectBody:
       'No RSVP de eventos públicos coletamos nome, e-mail e telefone (opcional). Registramos o seu consentimento com data, hora e versão deste termo. No mapa, a localização exibida segue a precisão escolhida por cada militante.',

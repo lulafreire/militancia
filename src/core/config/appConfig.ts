@@ -96,8 +96,14 @@ const env = parseEnv(import.meta.env)
 
 export const appConfig = {
   appName: 'Militância Conectada',
-  partyName: env.VITE_PARTY_NAME ?? 'Partido Comunista do Brasil',
-  partyShortName: 'PMP',
+  // Identificação exibida abaixo do nome do app (cabeçalho, login, cadastro).
+  // A ligação com um partido ainda não está confirmada — por isso a inscrição
+  // neutra da rede, não o nome de uma legenda partidária.
+  partyName: env.VITE_PARTY_NAME ?? 'Rede de Mobilização Popular',
+  partyShortName: 'RMP',
+  // Controlador dos dados pessoais (LGPD, art. 5º, VII): enquanto a titularidade
+  // partidária não está confirmada, o responsável é o titular do projeto.
+  dataControllerName: 'Luiz Alberto Freire de Oliveira',
   logoUrl: '/icons/icon-192.png',
   // E-mail de contato do titular, no domínio **apex** (e não no subdomínio
   // `militancia.lulafreire.com.br`): esse subdomínio é um CNAME para a Vercel e
