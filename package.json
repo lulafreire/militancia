@@ -27,6 +27,7 @@
     "icons": "node scripts/generate-icons.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node --experimental-strip-types scripts/seed.ts",
+    "db:clean": "node scripts/clean-db.mjs",
     "deploy:prepare": "node scripts/prepare-deploy.mjs",
     "test:e2e:api": "playwright test --config playwright.api.config.ts"
   },
