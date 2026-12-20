@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -111,5 +111,48 @@ describe('ChatPage (F4)', () => {
     // O rótulo da organização aparece no balão dela.
     expect(screen.getByText(/Secretaria/)).toBeInTheDocument()
     expect(screen.getByLabelText('Escreva sua mensagem…')).toBeInTheDocument()
+  })
+
+  it('torna URLs das mensagens clicáveis com o aviso de saída', async () => {
+    const openMock = vi.fn()
+    vi.stubGlobal('open', openMock)
+    try {
+      vi.mocked(chatService.fetchChatThreads).mockResolvedValue([
+        {
+          id: 't1',
+          memberId: 'm2',
+          status: 'open',
+          lastMessage: 'Material: https://exemplo.com/material',
+          createdAt: '2026-12-17T10:00:00.000Z',
+          updatedAt: '2026-12-17T10:05:00.000Z',
+        },
+      ])
+      vi.mocked(chatService.fetchChatMessages).mockResolvedValue([
+        {
+          id: 'msg1',
+          threadId: 't1',
+          senderId: 'm1',
+          senderName: 'Ada Admin',
+          senderRole: 'admin',
+          content: 'Material: https://exemplo.com/material',
+          createdAt: '2026-12-17T10:05:00.000Z',
+        },
+      ])
+
+      renderChat()
+      const link = await screen.findByRole('link', { name: 'https://exemplo.com/material' })
+      expect(link).toHaveAttribute('href', 'https://exemplo.com/material')
+
+      // O clique mostra o aviso antifishing em vez de navegar direto.
+      await userEvent.click(link)
+      expect(openMock).not.toHaveBeenCalled()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('dialog')).getByText('https://exemplo.com/material'),
+      ).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
   })
 })

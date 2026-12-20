@@ -586,6 +586,15 @@ export const ptBR = {
         previous: 'Anterior',
         next: 'Próxima',
   },
+  security: {
+    // Aviso antifishing (LinkifiedText): links publicados por militantes abrem
+    // primeiro este diálogo, com o endereço completo em destaque.
+    leavingTitle: 'Sair do app para abrir este link?',
+    leavingBody:
+      'Este link foi publicado por um militante e leva para um site externo ao Militância Conectada. Confira o endereço antes de continuar.',
+    leaveButton: 'Abrir link externo',
+    stayButton: 'Ficar no app',
+  },
   errors: {
     notFound: 'Página não encontrada',
     backHome: 'Voltar ao início',

@@ -500,6 +500,88 @@ describe('PostCard', () => {
 
     expect(screen.queryByTestId('post-image')).not.toBeInTheDocument()
   })
+
+  describe('links no conteúdo (linkify)', () => {
+    const openMock = vi.fn()
+
+    beforeEach(() => {
+      openMock.mockReset()
+      vi.stubGlobal('open', openMock)
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    })
+
+    it('torna URLs do conteúdo clicáveis via aviso de saída', async () => {
+      const user = userEvent.setup()
+      renderCard({
+        post: makePost({ content: 'Circula o panfleto: https://exemplo.com/panfleto' }),
+      })
+
+      const link = screen.getByRole('link', { name: 'https://exemplo.com/panfleto' })
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+
+      // O clique nunca navega direto: mostra o aviso antifishing.
+      await user.click(link)
+      expect(openMock).not.toHaveBeenCalled()
+      const dialog = screen.getByRole('dialog')
+      expect(within(dialog).getByText('https://exemplo.com/panfleto')).toBeInTheDocument()
+    })
+
+    it('confirmando o aviso abre o link externo', async () => {
+      const user = userEvent.setup()
+      renderCard({ post: makePost({ content: 'https://exemplo.com/panfleto' }) })
+
+      await user.click(screen.getByRole('link'))
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Abrir link externo' }),
+      )
+
+      expect(openMock).toHaveBeenCalledWith(
+        'https://exemplo.com/panfleto',
+        '_blank',
+        'noopener,noreferrer',
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('não linka esquemas perigosos no conteúdo', () => {
+      renderCard({ post: makePost({ content: 'clique javascript:alert(1)' }) })
+
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      expect(screen.getByText('clique javascript:alert(1)')).toBeInTheDocument()
+    })
+
+    it('torna URLs de comentários clicáveis', async () => {
+      const user = userEvent.setup()
+      renderCard({
+        post: makePost({
+          comments: [
+            {
+              id: 'comment-1',
+              postId: 'post-1',
+              authorId: 'member-2',
+              content: 'Estou em www.reuniao-hoje.org/confirmar',
+              createdAt: '2026-11-27T11:00:00.000Z',
+            },
+          ],
+        }),
+      })
+
+      // A área de comentários começa recolhida: expandir antes de verificar.
+      await user.click(screen.getByRole('button', { name: /^Comentários/ }))
+
+      const link = screen.getByRole('link', { name: 'www.reuniao-hoje.org/confirmar' })
+      expect(link).toHaveAttribute('href', 'https://www.reuniao-hoje.org/confirmar')
+
+      await user.click(link)
+      expect(openMock).not.toHaveBeenCalled()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+  })
+
     it('edita mantendo as imagens existentes e envia as URLs (E3)', async () => {
       const user = userEvent.setup()
       renderCard({

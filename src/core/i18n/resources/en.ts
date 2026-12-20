@@ -580,6 +580,15 @@ export const en: typeof ptBR = {
         previous: 'Previous',
         next: 'Next',
   },
+  security: {
+    // Anti-phishing warning (LinkifiedText): links posted by members open this
+    // dialog first, with the full address highlighted.
+    leavingTitle: 'Leave the app to open this link?',
+    leavingBody:
+      'This link was posted by a member and leads to a site outside Militância Connected. Check the address before continuing.',
+    leaveButton: 'Open external link',
+    stayButton: 'Stay in the app',
+  },
   errors: {
     notFound: 'Page not found',
     backHome: 'Back to start',

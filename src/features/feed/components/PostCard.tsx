@@ -26,6 +26,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert'
 import SendIcon from '@mui/icons-material/Send'
 import { useTranslation } from 'react-i18next'
 import { InitialsAvatar } from '@/core/components/InitialsAvatar'
+import { LinkifiedText } from '@/core/components/LinkifiedText'
 import { FeedbackSnackbar } from '@/core/components/FeedbackSnackbar'
 import { useMediaUrl } from '@/core/hooks/useMediaUrl'
 import { formatRelativeTime } from '@/core/utils/format'
@@ -254,7 +255,7 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
       </Stack>
 
       {post.content ? (
-        <Typography sx={{ mt: 1.5, whiteSpace: 'pre-wrap' }}>{post.content}</Typography>
+        <LinkifiedText texto={post.content} sx={{ mt: 1.5, whiteSpace: 'pre-wrap' }} />
       ) : null}
 
       {images.length > 0 ? (
@@ -348,7 +349,7 @@ export function PostCard({ post, author, memberNames, currentMemberId }: PostCar
                       {formatRelativeTime(item.createdAt)}
                     </Typography>
                   </Typography>
-                  <Typography variant="body2">{item.content}</Typography>
+                  <LinkifiedText texto={item.content} variant="body2" />
                 </Box>
               </Box>
             ))}
