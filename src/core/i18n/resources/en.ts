@@ -330,6 +330,7 @@ export const en: typeof ptBR = {
     },
   },
   map: {
+    accessDenied: 'The militants map is an organization tool (admin and leader). If you need this view, talk to the secretariat.',
     title: 'Members map',
     privacyNote: 'Approximate locations according to the precision chosen by each member.',
     filters: 'Filters',

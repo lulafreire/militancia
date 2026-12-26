@@ -332,7 +332,9 @@ export interface PaginatedItems<T> {
 }
 
 /** Detalhe público de um militante, exibido no diretório e no popup do mapa. */
-export interface MemberProfile extends MemberSummary {
+export interface MemberProfile extends Omit<MemberSummary, "mapPrecision"> {
+  /** Hierarquia: omitido na visualização do militante (perfil reduzido). */
+  mapPrecision?: MapPrecision
   bio?: string
   joinedAt: string
   /** Canal de contato publicado pelo próprio militante (opcional). */

@@ -40,6 +40,7 @@ const member = {
   onboardingCompleted: true,
 }
 
+const dirigente = { ...member, id: 'member-dirigente', role: 'dirigente' as const }
 const admin = { ...member, id: 'member-admin', role: 'admin' as const }
 
 function renderLayout(initialPath = '/feed') {
@@ -76,12 +77,22 @@ describe('AppLayout', () => {
     cleanup()
   })
 
-  it('mostra os links principais e esconde o acesso administrativo para militantes', () => {
+  it('mostra os links principais e esconde o acesso administrativo e o mapa para militantes', () => {
     renderLayout()
 
     expect(screen.getByRole('link', { name: 'Feed' })).toHaveAttribute('href', '/feed')
     expect(screen.getByRole('link', { name: 'Eventos' })).toHaveAttribute('href', '/eventos')
     expect(screen.getByRole('link', { name: 'Diretório' })).toHaveAttribute('href', '/diretorio')
+    // Hierarquia: o militante não acessa a localização (mapa da organização).
+    expect(screen.queryByRole('link', { name: 'Mapa' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
+  })
+
+  it('mostra o mapa para o dirigente e o acesso administrativo apenas para administradores', () => {
+    useAuthStore.getState().setSession({ token: 'token-dirigente', member: dirigente })
+
+    renderLayout()
+
     expect(screen.getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', '/mapa')
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
   })
@@ -95,6 +106,8 @@ describe('AppLayout', () => {
   })
 
   it('abre e fecha o menu móvel', async () => {
+    // O drawer usa o visualizador dirigente (o militante não tem o link do mapa).
+    useAuthStore.getState().setSession({ token: 'token-dirigente', member: dirigente })
     renderLayout()
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

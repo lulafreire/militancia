@@ -266,19 +266,23 @@ export const notificationPreferencesSchema = z.object({
   updatedAt: isoDateTimeSchema,
 })
 
-export const memberProfileSchema = memberSummarySchema.extend({
-  joinedAt: isoDateTimeSchema,
-  contact: z.string().optional(),
-  socialLinks: z
-    .object({
-      instagram: z.string().url().nullable().optional(),
-      facebook: z.string().url().nullable().optional(),
-      x: z.string().url().nullable().optional(),
-      linkedin: z.string().url().nullable().optional(),
-    })
-    .optional(),
-  interests: z.array(interestAreaSchema).optional(),
-})
+export const memberProfileSchema = memberSummarySchema
+  .extend({
+    joinedAt: isoDateTimeSchema,
+    contact: z.string().optional(),
+    socialLinks: z
+      .object({
+        instagram: z.string().url().nullable().optional(),
+        facebook: z.string().url().nullable().optional(),
+        x: z.string().url().nullable().optional(),
+        linkedin: z.string().url().nullable().optional(),
+      })
+      .optional(),
+    interests: z.array(interestAreaSchema).optional(),
+  })
+  // Hierarquia: o servidor OMITE `mapPrecision` na visualização do militante
+  // (perfil reduzido, sem dados de localização de terceiros).
+  .extend({ mapPrecision: mapPrecisionSchema.optional() })
 
 export const adminMetricsSchema = z.object({
   from: isoDateTimeSchema,

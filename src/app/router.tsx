@@ -4,6 +4,7 @@ import { AppLayout } from '@/core/components/AppLayout'
 import { LoadingState } from '@/core/components/LoadingState'
 import { ProtectedRoute } from '@/core/components/ProtectedRoute'
 import { RequireAdmin } from '@/core/components/RequireAdmin'
+import { RequireGestor } from '@/core/components/RequireGestor'
 
 // Todas as páginas são carregadas sob demanda para reduzir o JavaScript inicial.
 const NotificationsPage = lazy(() =>
@@ -115,7 +116,16 @@ export function AppRouter() {
           <Route path="/eventos/:eventId" element={<EventDetailPage />} />
           <Route path="/diretorio" element={<DirectoryPage />} />
           <Route path="/diretorio/:memberId" element={<MemberProfilePage />} />
-          <Route path="/mapa" element={<MapPage />} />
+          {/* Hierarquia: o mapa é da organização (admin/dirigente) — o militante
+              não acessa localização; o servidor também devolve 403. */}
+          <Route
+            path="/mapa"
+            element={
+              <RequireGestor>
+                <MapPage />
+              </RequireGestor>
+            }
+          />
           <Route path="/perfil" element={<ProfilePage />} />
           <Route path="/notificacoes" element={<NotificationsPage />} />
           <Route path="/chat" element={<ChatPage />} />

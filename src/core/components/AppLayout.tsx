@@ -50,7 +50,7 @@ const NAV_ITEMS = [
   { key: 'events', path: '/eventos', icon: EventIcon },
   { key: 'directory', path: '/diretorio', icon: PeopleIcon },
   { key: 'chat', path: '/chat', icon: ForumIcon },
-  { key: 'map', path: '/mapa', icon: MapIcon },
+  { key: 'map', path: '/mapa', icon: MapIcon, gestorOnly: true },
   { key: 'admin', path: '/admin', icon: AdminPanelSettingsIcon, adminOnly: true },
 ] as const
 
@@ -70,8 +70,11 @@ export function AppLayout() {
   // F5 — contador de notificações não lidas (sino no cabeçalho).
   const { unreadCount } = useUnreadNotifications()
 
+  const gestor = member?.role === 'admin' || member?.role === 'dirigente'
   const items = NAV_ITEMS.filter(
-    (item) => !('adminOnly' in item && item.adminOnly) || member?.role === 'admin',
+    (item) =>
+      (!('adminOnly' in item && item.adminOnly) || member?.role === 'admin') &&
+      (!('gestorOnly' in item && item.gestorOnly) || gestor),
   )
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`)

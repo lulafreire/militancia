@@ -8,6 +8,7 @@ import { getPool, query, withTransaction } from '../lib/db.js'
 import { applyMapPrecision } from '../lib/locationPrivacy.js'
 import { buildPaginationMeta, parsePagination } from '../lib/pagination.js'
 import { auditInputFrom, recordAudit } from '../lib/audit.js'
+import { requireRoles } from '../lib/authorization.js'
 import { validarInteresses } from '../lib/interestAreas.js'
 import { hydratePosts } from './posts.js'
 import type { PostRow } from './posts.js'
@@ -98,13 +99,17 @@ function decodedBase64Bytes(dataUrl: string): number {
  * é omitida, nunca `null` — o `memberProfileSchema` do front
  * (`z.string().optional()`) rejeitaria `null`.
  */
-function mapToProfile(row: MemberRow, interests?: string[]): {
+function mapToProfile(
+  row: MemberRow,
+  interests?: string[],
+  opcoes?: { incluirMapPrecision?: boolean },
+): {
   id: string
   name: string
   role: string
   city: string
   state: string
-  mapPrecision: string
+  mapPrecision?: string
   engagementPoints: number
   avatarUrl?: string
   bio?: string
@@ -118,13 +123,17 @@ function mapToProfile(row: MemberRow, interests?: string[]): {
   }
   interests?: string[]
 } {
+  // Hierarquia: `mapPrecision` só sai para admin/dirigente (visualização
+  // militante reduzida — sem dados de localização de terceiros).
   return {
     id: row.id,
     name: row.name,
     role: row.role as MemberRole,
     city: row.city,
     state: row.state,
-    mapPrecision: row.map_precision as Member['mapPrecision'],
+    ...(opcoes?.incluirMapPrecision === false
+      ? {}
+      : { mapPrecision: row.map_precision as Member['mapPrecision'] }),
     engagementPoints: row.engagement_points,
     avatarUrl: row.avatar_url ?? undefined,
     bio: row.bio ?? undefined,
@@ -314,17 +323,20 @@ function toEngagementEvent(row: EngagementRow): {
   }
 }
 
-/** `GET /members/map` — lista de membros com mascaramento de privacidade aplicado. */
+/** `GET /members/map` — lista de membros com mascaramento de privacidade aplicado.
+ *
+ * Hierarquia (decisão do titular): **apenas admin e dirigente** acessam a
+ * localização no mapa — o militante não tem acesso às coordenadas de ninguém
+ * (nem mascaradas), com `403` decidido no servidor.
+ */
 export async function getMapMembersHandler(context: RouteContext): Promise<Response> {
   const env = parseEnv()
   if (!env.ok) {
     return json({ status: 'error', issues: env.issues }, 503)
   }
 
-  const memberId = await currentMemberId(context)
-  if (!memberId) {
-    return unauthorized('Token de acesso não informado.', 'missing_access_token')
-  }
+  const auth = await requireRoles(context, ['admin', 'dirigente'])
+  if (!auth.ok) return auth.response
 
   const city = context.url.searchParams.get('city') ?? undefined
   const role = context.url.searchParams.get('role') ?? undefined
@@ -357,17 +369,23 @@ export async function getMapMembersHandler(context: RouteContext): Promise<Respo
   return json(rows.map((row) => applyMapPrecision(toMember(row))), 200)
 }
 
-/** `GET /members/:memberId` — perfil público de um militante. */
+/** `GET /members/:memberId` — perfil público de um militante.
+ *
+ * Hierarquia (decisão do titular): o **militante** vê o perfil reduzido — o
+ * servidor omite `mapPrecision` (dados de localização de terceiros); **admin e
+ * dirigente** recebem o perfil completo.
+ */
 export async function getMemberHandler(context: RouteContext): Promise<Response> {
   const env = parseEnv()
   if (!env.ok) {
     return json({ status: 'error', issues: env.issues }, 503)
   }
 
-  const memberId = await currentMemberId(context)
-  if (!memberId) {
-    return unauthorized('Token de acesso não informado.', 'missing_access_token')
-  }
+  // Todos os papéis acessam (a visão do militante é reduzida abaixo); o ator
+  // vem com o papel conferido no banco para decidir o que sai na resposta.
+  const auth = await requireRoles(context, ['militante', 'dirigente', 'admin'])
+  if (!auth.ok) return auth.response
+  const gestor = auth.actor.role !== 'militante'
 
   const targetId = context.params.memberId
   if (!targetId) {
@@ -388,7 +406,10 @@ export async function getMemberHandler(context: RouteContext): Promise<Response>
   }
 
   const mapaInteresses = await carregarInterests([targetId])
-  return json(mapToProfile(rows[0], mapaInteresses.get(targetId)), 200)
+  return json(
+    mapToProfile(rows[0], mapaInteresses.get(targetId), { incluirMapPrecision: gestor }),
+    200,
+  )
 }
 
 /** `PUT /members/me` — atualiza o perfil/onboarding do membro logado. */

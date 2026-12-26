@@ -15,11 +15,16 @@ vi.mock('./services/directory.service', () => ({
   fetchMemberProfile,
 }))
 
+const authState = {
+  isAuthenticated: true,
+  member: { id: 'admin-1', name: 'Admin', role: 'admin', email: 'admin@exemplo.org' },
+}
+
 vi.mock('@/core/stores/auth.store', () => ({
-  useAuthStore: vi.fn(() => ({
-    isAuthenticated: true,
-    member: { id: 'admin-1', name: 'Admin', role: 'admin', email: 'admin@exemplo.org' },
-  })),
+  // Honra o seletor: os componentes leem `state.member?.role` para a hierarquia.
+  useAuthStore: vi.fn((selector?: (state: typeof authState) => unknown) =>
+    selector ? selector(authState) : authState,
+  ),
 }))
 
 vi.mock('./services/directory.service', () => ({
@@ -149,6 +154,21 @@ describe('MemberProfilePage', () => {
     renderMemberProfile()
 
     expect(await screen.findByText('Bairro')).toBeInTheDocument()
+  })
+
+  it('hierarquia — militante vê o perfil reduzido (sem engajamento, sem mapa, sem precisão)', async () => {
+    // O visualizador vira militante: o servidor omite mapPrecision e o front
+    // esconde engajamento e o acesso à localização.
+    authState.member = { id: 'm2', name: 'Bruno', role: 'militante', email: 'b@exemplo.org' }
+    fetchMemberProfile.mockResolvedValue(memberProfile)
+
+    renderMemberProfile()
+
+    expect(await screen.findByRole('heading', { name: 'Maria Silva' })).toBeInTheDocument()
+    expect(screen.queryByText('Bronze · 42 pts')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver no mapa' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Bairro')).not.toBeInTheDocument()
+    authState.member = { id: 'admin-1', name: 'Admin', role: 'admin', email: 'admin@exemplo.org' }
   })
 
   it('mostra o chip de precisão aproximada quando o militante escolheu a precisão aproximada', async () => {
