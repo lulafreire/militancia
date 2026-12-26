@@ -12,7 +12,7 @@ import type { MemberRole } from '../../src/core/types/domain.js'
  * F4 — chat assíncrono entre o militante e a secretaria.
  *
  * Cada militante tem **um** canal contínuo (`chat_threads`, UNIQUE em
- * `member_id`). A organização (admin/coordenador) vê todas as conversas na
+ * `member_id`). A organização (admin/dirigente) vê todas as conversas na
  * caixa de entrada. Notificações via gerador da F5 (tipo `chat`):
  * - mensagem do militante → avisa a organização (exceto o próprio remetente);
  * - resposta da organização → avisa o militante da conversa.
@@ -63,7 +63,7 @@ async function currentActor(context: RouteContext): Promise<{ id: string; name: 
 }
 
 /** Papéis da organização (veem todas as conversas e respondem). */
-const PAPEIS_ORGANIZACAO: MemberRole[] = ['admin', 'coordenador']
+const PAPEIS_ORGANIZACAO: MemberRole[] = ['admin', 'dirigente']
 
 function isOrganizacao(role: MemberRole): boolean {
   return PAPEIS_ORGANIZACAO.includes(role)
@@ -146,7 +146,7 @@ export async function createChatThreadHandler(context: RouteContext): Promise<Re
   const destinatarios = await query<{ id: string }>(
     `SELECT id FROM members
       WHERE deleted_at IS NULL
-        AND role IN ('admin', 'coordenador')
+        AND role IN ('admin', 'dirigente')
         AND id <> $1`,
     [actor.id],
   )
@@ -344,7 +344,7 @@ export async function createChatMessageHandler(context: RouteContext): Promise<R
     const organizacao = await query<{ id: string }>(
       `SELECT id FROM members
         WHERE deleted_at IS NULL
-          AND role IN ('admin', 'coordenador')
+          AND role IN ('admin', 'dirigente')
           AND id <> $1`,
       [actor.id],
     )

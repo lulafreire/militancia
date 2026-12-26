@@ -32,13 +32,13 @@ import {
  * F4 — chat assíncrono do militante com a secretaria.
  *
  * - **Militante**: vê a própria conversa (ou abre o canal, idempotente).
- * - **Organização** (admin/coordenador): caixa de entrada com todas as conversas
+ * - **Organização** (admin/dirigente): caixa de entrada com todas as conversas
  *   e resposta. A permissão real é do servidor (403).
  */
 export function ChatPage() {
   const { t } = useTranslation()
   const viewer = useAuthStore((state) => state.member)
-  const gestor = viewer?.role === 'admin' || viewer?.role === 'coordenador'
+  const gestor = viewer?.role === 'admin' || viewer?.role === 'dirigente'
 
   const threads = useChatThreads()
 

@@ -161,8 +161,8 @@ describe.runIf(Boolean(process.env.DATABASE_URL))('front ↔ API real (B7.6)', (
     memberId = session.member.id
     useAuthStore.getState().setSession(session)
 
-    // Eventos exigem papel admin/coordenador.
-    await query(`UPDATE members SET role = 'coordenador' WHERE id = $1`, [memberId])
+    // Eventos exigem papel admin/dirigente.
+    await query(`UPDATE members SET role = 'dirigente' WHERE id = $1`, [memberId])
   })
 
   it('login devolve a sessão e /auth/me revalida o titular', async () => {

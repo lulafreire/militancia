@@ -1,6 +1,6 @@
 // Tipos de domínio do app (validados pelos schemas zod em core/schemas).
 
-export type MemberRole = 'militante' | 'coordenador' | 'admin'
+export type MemberRole = 'militante' | 'dirigente' | 'admin'
 
 // Precisão de exibição da localização no mapa (privacidade / LGPD).
 export type MapPrecision = 'exact' | 'approx' | 'district'

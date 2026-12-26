@@ -135,7 +135,7 @@ describe('interações do admin (F3)', () => {
     })
 
     it('usa a data informada e grava o snapshot do nome do admin', async () => {
-      actorRole('coordenador')
+      actorRole('dirigente')
       vi.mocked(query).mockResolvedValueOnce([{ id: 'm2' }]) // alvo existe
       vi.mocked(query).mockResolvedValueOnce([]) // INSERT
       vi.mocked(query).mockResolvedValueOnce([]) // audit_log

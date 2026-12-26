@@ -138,8 +138,8 @@ describe('mockDb — CRUD, moderação, papéis e auditoria', () => {
   it('altera o papel do militante e audita a mudança', () => {
     const original = mockDb.getMember('m15')!.role
 
-    const updated = mockDb.updateMemberRole('admin-1', 'm15', 'coordenador')
-    expect(updated.role).toBe('coordenador')
+    const updated = mockDb.updateMemberRole('admin-1', 'm15', 'dirigente')
+    expect(updated.role).toBe('dirigente')
 
     const audit = mockDb.listAuditEntries().find((entry) => entry.action === 'member.role.update')
     expect(audit?.targetId).toBe('m15')

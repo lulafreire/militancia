@@ -17,7 +17,7 @@ import { useDebouncedValue } from '@/core/hooks/useDebouncedValue'
 import type { MemberRole } from '@/core/types/domain'
 import { useAdminMembers, useUpdateMemberRole } from '../hooks/useAdminSummary'
 
-const ROLES: MemberRole[] = ['militante', 'coordenador', 'admin']
+const ROLES: MemberRole[] = ['militante', 'dirigente', 'admin']
 
 /** Gestão de roles dos militantes (P1-03). */
 export function MembersTab() {

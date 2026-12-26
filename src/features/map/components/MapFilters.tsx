@@ -19,7 +19,7 @@ interface MapFiltersProps {
   onLocate: () => void
 }
 
-const ROLE_OPTIONS: MemberRole[] = ['militante', 'coordenador', 'admin']
+const ROLE_OPTIONS: MemberRole[] = ['militante', 'dirigente', 'admin']
 
 export function MapFilters({ cities, locating, onLocate }: MapFiltersProps) {
   const { t } = useTranslation()

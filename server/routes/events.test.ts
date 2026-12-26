@@ -804,8 +804,8 @@ describe('gestão de eventos (organização/admin)', () => {
       expect(clientQuery).not.toHaveBeenCalled()
     })
 
-    it('aceita o coordenador como organização', async () => {
-      actorRole('coordenador')
+    it('aceita o dirigente como organização', async () => {
+      actorRole('dirigente')
       vi.mocked(query).mockResolvedValueOnce([eventListRow()]) // evento da resposta
       vi.mocked(query).mockResolvedValueOnce([]) // contagem de inscritos
       vi.mocked(query).mockResolvedValueOnce([]) // inscritos públicos

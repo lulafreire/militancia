@@ -34,7 +34,7 @@ const exportPayload: PersonalDataExport = {
     id: 'm1',
     name: 'Ana Souza',
     email: 'ana.souza@militancia.org',
-    role: 'coordenador',
+    role: 'dirigente',
     city: 'São Paulo',
     state: 'SP',
     lat: -23.5505,

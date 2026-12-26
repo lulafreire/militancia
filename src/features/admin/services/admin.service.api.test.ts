@@ -32,7 +32,7 @@ const member = {
   id: 'member-1',
   name: 'Ana Souza',
   email: 'ana.souza@militancia.org',
-  role: 'coordenador',
+  role: 'dirigente',
   city: 'Recife',
   state: 'PE',
   lat: -8.0476,
@@ -47,7 +47,7 @@ const member = {
 const memberSummary = {
   id: 'member-1',
   name: 'Ana Souza',
-  role: 'coordenador',
+  role: 'dirigente',
   city: 'Recife',
   state: 'PE',
   mapPrecision: 'district',
@@ -127,10 +127,10 @@ describe('admin.service — caminho da API real', () => {
       },
     })
 
-    const page = await fetchAdminMembers({ page: 2, pageSize: 10, q: '  Ana ', role: 'coordenador' })
+    const page = await fetchAdminMembers({ page: 2, pageSize: 10, q: '  Ana ', role: 'dirigente' })
 
     expect(mocks.get).toHaveBeenCalledWith('/admin/members', {
-      params: { page: 2, pageSize: 10, q: 'Ana', role: 'coordenador' },
+      params: { page: 2, pageSize: 10, q: 'Ana', role: 'dirigente' },
     })
     expect(page.items[0].name).toBe('Ana Souza')
     expect(page.pagination.totalPages).toBe(2)

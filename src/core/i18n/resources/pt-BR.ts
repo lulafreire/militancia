@@ -327,7 +327,7 @@ export const ptBR = {
     notFound: 'Militante não encontrado.',
     roles: {
       militante: 'Militante',
-      coordenador: 'Coordenador(a)',
+      dirigente: 'Dirigente',
       admin: 'Admin',
     },
   },
@@ -510,7 +510,7 @@ export const ptBR = {
       roleUpdated: 'Papel atualizado para {{role}}.',
       roles: {
         militante: 'Militante',
-        coordenador: 'Coordenador(a)',
+        dirigente: 'Dirigente',
         admin: 'Admin',
       },
     },

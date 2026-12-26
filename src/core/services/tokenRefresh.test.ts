@@ -19,7 +19,7 @@ const member: Member = {
   id: 'member-1',
   name: 'Ana Souza',
   email: 'ana.souza@militancia.org',
-  role: 'coordenador',
+  role: 'dirigente',
   city: 'Recife',
   state: 'PE',
   lat: -8.0476,

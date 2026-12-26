@@ -16,7 +16,7 @@ describe('auth.service — modo mock', () => {
     const member = await fetchProfile('m1')
 
     expect(member.id).toBe('m1')
-    expect(member.role).toBe('coordenador')
+    expect(member.role).toBe('dirigente')
   })
 
   it('rejeita perfil inexistente', async () => {

@@ -74,7 +74,7 @@ describe('MapFilters', () => {
   it('limpa todos os filtros aplicados', async () => {
     const user = userEvent.setup()
     useMapFiltersStore.getState().toggleCity('Recife')
-    useMapFiltersStore.getState().toggleRole('coordenador')
+    useMapFiltersStore.getState().toggleRole('dirigente')
     useMapFiltersStore.getState().setPrecision('district')
     useMapFiltersStore.getState().setQuery('ana')
 

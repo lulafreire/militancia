@@ -33,7 +33,7 @@ const adminSummarySchema = z.object({
         id: z.string(),
         name: z.string(),
         email: z.string(),
-        role: z.enum(['militante', 'coordenador', 'admin']),
+        role: z.enum(['militante', 'dirigente', 'admin']),
         city: z.string(),
         state: z.string(),
         avatarUrl: z.string().optional(),

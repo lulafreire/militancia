@@ -21,7 +21,7 @@ function makeEntry(overrides: Partial<AuditEntry> = {}): AuditEntry {
     targetType: 'member',
     targetId: 'member-2',
     createdAt: '2026-11-20T12:00:00.000Z',
-    details: 'Papel alterado para coordenador',
+    details: 'Papel alterado para dirigente',
     ...overrides,
   }
 }
@@ -64,7 +64,7 @@ describe('AuditTab', () => {
     expect(screen.getByText('Elisa Rocha')).toBeInTheDocument()
     expect(screen.getByText('member.role_updated')).toBeInTheDocument()
     expect(screen.getByText('member · member-2')).toBeInTheDocument()
-    expect(screen.getByText('Papel alterado para coordenador')).toBeInTheDocument()
+    expect(screen.getByText('Papel alterado para dirigente')).toBeInTheDocument()
   })
 
   it('usa um traço quando a ação não tem detalhes', () => {

@@ -182,8 +182,8 @@ describe('painel admin no servidor (sprint B6)', () => {
       await expect(response.json()).resolves.toMatchObject({ code: 'session_not_found' })
     })
 
-    it('devolve 403 para-paper insuficiente (militante e coordenador)', async () => {
-      for (const role of ['militante', 'coordenador']) {
+    it('devolve 403 para-paper insuficiente (militante e dirigente)', async () => {
+      for (const role of ['militante', 'dirigente']) {
         vi.mocked(query).mockResolvedValueOnce([actorRow(role)])
 
         const response = await getAdminSummaryHandler(
@@ -358,14 +358,14 @@ describe('painel admin no servidor (sprint B6)', () => {
 
       await listAdminMembersHandler(
         makeContext({
-          url: 'http://localhost/api/admin/members?q=Ana&role=coordenador',
+          url: 'http://localhost/api/admin/members?q=Ana&role=dirigente',
           headers: { authorization: `Bearer ${token(ADMIN.id)}` },
         }),
       )
 
       const listCall = vi.mocked(query).mock.calls[1]
       expect(listCall[0]).toContain('ILIKE')
-      expect(listCall[1]).toEqual(['%Ana%', 'coordenador'])
+      expect(listCall[1]).toEqual(['%Ana%', 'dirigente'])
     })
 
     it('rejeita parâmetros de paginação inválidos com 400', async () => {

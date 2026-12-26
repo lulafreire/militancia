@@ -76,9 +76,9 @@ describe('useAdminSummary', () => {
     const { invalidate, wrapper } = createWrapper()
 
     const { result } = renderHook(() => useUpdateMemberRole(), { wrapper })
-    await result.current.mutateAsync({ memberId: 'member-1', role: 'coordenador' })
+    await result.current.mutateAsync({ memberId: 'member-1', role: 'dirigente' })
 
-    expect(service.updateMemberRole).toHaveBeenCalledWith('member-1', 'coordenador')
+    expect(service.updateMemberRole).toHaveBeenCalledWith('member-1', 'dirigente')
     const invalidated = invalidate.mock.calls.map(([options]) => options?.queryKey)
     expect(invalidated).toContainEqual(adminKeys.all)
     expect(invalidated).toContainEqual(['directory'])
