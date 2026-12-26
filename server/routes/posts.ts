@@ -170,7 +170,11 @@ export async function listPostsHandler(context: RouteContext): Promise<Response>
   // (o escape padrão do LIKE/ILIKE no Postgres é a barra invertida).
   const padrao = termo === '' ? null : `%${termo.replace(/[\\%_]/g, (curinga) => `\\${curinga}`)}%`
 
-  const filtroBusca = padrao === null ? '' : ' AND content ILIKE $3'
+  // A numeração dos placeholders é posicional no Postgres: com busca, o padrão
+  // ILIKE entra como $1 (no WHERE, antes do LIMIT/OFFSET).
+  const filtroBusca = padrao === null ? '' : ' AND content ILIKE $1'
+  const parametrosConsulta = padrao === null ? [pageSize, offset] : [padrao, pageSize, offset]
+  const limiteOffset = padrao === null ? 'LIMIT $1 OFFSET $2' : 'LIMIT $2 OFFSET $3'
 
   const countRows = await query<{ count: string }>(
     `SELECT COUNT(*)::text AS count FROM posts WHERE status = 'published'${filtroBusca}`,
@@ -184,8 +188,8 @@ export async function listPostsHandler(context: RouteContext): Promise<Response>
        FROM posts
       WHERE status = 'published'${filtroBusca}
       ORDER BY created_at DESC, id
-      LIMIT $1 OFFSET $2${padrao === null ? '' : ', $3'}`,
-    padrao === null ? [pageSize, offset] : [pageSize, offset, padrao],
+      ${limiteOffset}`,
+    parametrosConsulta,
   )
 
   const items = await hydratePosts(rows, memberId)
