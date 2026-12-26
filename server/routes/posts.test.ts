@@ -195,14 +195,17 @@ describe('GET /posts', () => {
     const res = await listPostsHandler(ctx)
     expect(res.status).toBe(200)
 
+    // COUNT: o padrão ILIKE é $1 (único parâmetro).
     const [sqlCount, paramsCount] = vi.mocked(query).mock.calls[0]
-    expect(String(sqlCount)).toContain('AND content ILIKE $3')
+    expect(String(sqlCount)).toContain('AND content ILIKE $1')
     expect(paramsCount).toEqual(['%caravana lula%'])
 
+    // SELECT: ILIKE $1 no WHERE e paginação em $2/$3 — sem SQL inválido.
     const [sqlLista, paramsLista] = vi.mocked(query).mock.calls[1]
-    expect(String(sqlLista)).toContain('AND content ILIKE $3')
-    expect(String(sqlLista)).toContain('LIMIT $1 OFFSET $2, $3')
-    expect(paramsLista).toEqual([8, 0, '%caravana lula%'])
+    expect(String(sqlLista)).toContain('AND content ILIKE $1')
+    expect(String(sqlLista)).toContain('LIMIT $2 OFFSET $3')
+    expect(String(sqlLista)).not.toMatch(/OFFSET \$\d+,/)
+    expect(paramsLista).toEqual(['%caravana lula%', 8, 0])
   })
 
   it('escapa os curingas do LIKE (% e _) no termo buscado', async () => {

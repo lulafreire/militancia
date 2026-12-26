@@ -64,9 +64,9 @@ export function FeedPage() {
   return (
     <Box>
       <PageHeader title={t('feed.title')} subtitle={t('app.tagline')} />
-      <PostComposer />
 
-      {/* Busca por palavra-chave no conteúdo das publicações. */}
+      {/* Busca por palavra-chave no conteúdo das publicações — acima do quadro
+          de publicação e com fundo branco para se destacar no fundo da página. */}
       <TextField
         value={termoDigitado}
         onChange={(event) => setTermoDigitado(event.target.value)}
@@ -95,8 +95,10 @@ export function FeedPage() {
               ) : null,
           },
         }}
-        sx={{ mb: 2 }}
+        sx={{ mb: 2, bgcolor: 'background.paper' }}
       />
+
+      <PostComposer />
 
       {feed.isLoading ? <LoadingState variant="content" /> : null}
       {feed.isError ? <ErrorState onRetry={() => void feed.refetch()} /> : null}
