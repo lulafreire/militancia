@@ -160,9 +160,21 @@ export async function listPostsHandler(context: RouteContext): Promise<Response>
     maxPageSize: FEED_MAX_PAGE_SIZE,
   })
 
+  // Busca opcional por palavra-chave (`q`): filtra pelo conteúdo da publicação.
+  const termo = (context.url.searchParams.get('q') ?? '').trim()
+  if (termo.length > 100) {
+    return validationErrorResponse('A busca (`q`) deve ter no máximo 100 caracteres.')
+  }
+
+  // Escapa os curingas do LIKE para que `%`/`_` digitados sejam literais
+  // (o escape padrão do LIKE/ILIKE no Postgres é a barra invertida).
+  const padrao = termo === '' ? null : `%${termo.replace(/[\\%_]/g, (curinga) => `\\${curinga}`)}%`
+
+  const filtroBusca = padrao === null ? '' : ' AND content ILIKE $3'
+
   const countRows = await query<{ count: string }>(
-    `SELECT COUNT(*)::text AS count FROM posts WHERE status = 'published'`,
-    [],
+    `SELECT COUNT(*)::text AS count FROM posts WHERE status = 'published'${filtroBusca}`,
+    padrao === null ? [] : [padrao],
   )
   const total = Number(countRows[0]?.count ?? 0)
 
@@ -170,10 +182,10 @@ export async function listPostsHandler(context: RouteContext): Promise<Response>
     `SELECT id, author_id_snapshot, content, status, likes_count, reports_count,
             edited_at, created_at, updated_at
        FROM posts
-      WHERE status = 'published'
+      WHERE status = 'published'${filtroBusca}
       ORDER BY created_at DESC, id
-      LIMIT $1 OFFSET $2`,
-    [pageSize, offset],
+      LIMIT $1 OFFSET $2${padrao === null ? '' : ', $3'}`,
+    padrao === null ? [pageSize, offset] : [pageSize, offset, padrao],
   )
 
   const items = await hydratePosts(rows, memberId)

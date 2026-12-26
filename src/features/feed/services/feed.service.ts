@@ -11,6 +11,8 @@ const reportSchema = contentReportSchema
 export interface FeedPageQuery {
   page?: number
   pageSize?: number
+  /** Palavra-chave: filtra publicações pelo conteúdo (case-insensitive). */
+  q?: string
 }
 
 export const DEFAULT_FEED_PAGE_SIZE = 8
@@ -20,15 +22,17 @@ export async function fetchFeedPage(
   memberId: string,
   query: FeedPageQuery = {},
 ): Promise<PaginatedItems<Post>> {
+  const termo = (query.q ?? '').trim()
   if (appConfig.useMocks) {
     const mockDb = await loadMockDb()
     await delay(180)
-    return mockDb.listPostsPage(memberId, query)
+    return mockDb.listPostsPage(memberId, { ...query, q: termo })
   }
   const { data } = await apiClient.get('/posts', {
     params: {
       page: query.page ?? 1,
       pageSize: query.pageSize ?? DEFAULT_FEED_PAGE_SIZE,
+      ...(termo !== '' ? { q: termo } : {}),
     },
   })
   return feedPageSchema.parse(data)

@@ -25,6 +25,22 @@ describe('mockDb — CRUD, moderação, papéis e auditoria', () => {
     expect(result.pagination.pageSize).toBe(10)
   })
 
+  it('busca por palavra-chave filtra o conteúdo sem diferenciar maiúsculas', () => {
+    const criada = mockDb.createPost('m1', { content: 'Caravana para a posse — Participe!' })
+
+    const achou = mockDb.listPostsPage('m1', { q: 'caravana' })
+    expect(achou.items.map((p) => p.id)).toContain(criada.id)
+    expect(achou.pagination.total).toBe(
+      mockDb
+        .listPosts('m1')
+        .filter((p) => p.content.toLocaleLowerCase('pt-BR').includes('caravana')).length,
+    )
+
+    const naoAchou = mockDb.listPostsPage('m1', { q: 'palavra-inexistente-xyz' })
+    expect(naoAchou.items).toHaveLength(0)
+    expect(naoAchou.pagination.total).toBe(0)
+  })
+
   it('edita a publicação do autor e bloqueia os demais', () => {
     const created = mockDb.createPost('m11', { content: 'Publicação original' })
 
