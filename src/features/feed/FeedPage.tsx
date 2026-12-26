@@ -1,23 +1,34 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
+import InputAdornment from '@mui/material/InputAdornment'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import CloseIcon from '@mui/icons-material/Close'
+import SearchIcon from '@mui/icons-material/Search'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/core/components/PageHeader'
 import { LoadingState } from '@/core/components/LoadingState'
 import { ErrorState } from '@/core/components/ErrorState'
+import { useDebouncedValue } from '@/core/hooks/useDebouncedValue'
 import { useMemberSummaries } from '@/features/directory/hooks/useDirectory'
 import { useAuthStore } from '@/core/stores/auth.store'
+import { DEFAULT_FEED_PAGE_SIZE } from './services/feed.service'
 import { PostCard } from './components/PostCard'
 import { PostComposer } from './components/PostComposer'
 import { flattenFeedPages, useFeed } from './hooks/useFeed'
 
 export function FeedPage() {
   const { t } = useTranslation()
-  const feed = useFeed()
+  const [termoDigitado, setTermoDigitado] = useState('')
+  // Busca por palavra-chave: só dispara com 2+ caracteres (após o debounce);
+  // abaixo disso o feed volta ao estado normal (sem filtro).
+  const termo = useDebouncedValue(termoDigitado.trim(), 350)
+  const buscaAtiva = termo.length >= 2 ? termo : ''
+  const feed = useFeed(DEFAULT_FEED_PAGE_SIZE, buscaAtiva)
   const directory = useMemberSummaries()
   const currentMemberId = useAuthStore((state) => state.member?.id)
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
@@ -55,13 +66,49 @@ export function FeedPage() {
       <PageHeader title={t('feed.title')} subtitle={t('app.tagline')} />
       <PostComposer />
 
+      {/* Busca por palavra-chave no conteúdo das publicações. */}
+      <TextField
+        value={termoDigitado}
+        onChange={(event) => setTermoDigitado(event.target.value)}
+        placeholder={t('feed.searchPlaceholder')}
+        size="small"
+        fullWidth
+        slotProps={{
+          htmlInput: { 'aria-label': t('feed.searchLabel') },
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" />
+              </InputAdornment>
+            ),
+            endAdornment:
+              termoDigitado !== '' ? (
+                <InputAdornment position="end">
+                  <Button
+                    aria-label={t('feed.searchClear')}
+                    onClick={() => setTermoDigitado('')}
+                    sx={{ minWidth: 0, p: 0.5 }}
+                  >
+                    <CloseIcon fontSize="small" />
+                  </Button>
+                </InputAdornment>
+              ) : null,
+          },
+        }}
+        sx={{ mb: 2 }}
+      />
+
       {feed.isLoading ? <LoadingState variant="content" /> : null}
       {feed.isError ? <ErrorState onRetry={() => void feed.refetch()} /> : null}
 
       {feed.data ? (
         posts.length === 0 ? (
           <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
-            <Typography color="text.secondary">{t('feed.empty')}</Typography>
+            <Typography color="text.secondary">
+              {buscaAtiva !== ''
+                ? t('feed.searchEmpty', { termo: buscaAtiva })
+                : t('feed.empty')}
+            </Typography>
           </Paper>
         ) : (
           <Stack spacing={2}>

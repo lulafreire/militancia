@@ -163,6 +163,90 @@ describe('GET /posts', () => {
     expect(vi.mocked(query).mock.calls[1][0]).toContain("status = 'published'")
   })
 
+  it('sem `q`, o SQL não tem filtro de busca', async () => {
+    vi.mocked(query).mockResolvedValueOnce([{ count: '0' }])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+
+    const ctx = makeContext({ headers: { authorization: 'Bearer ' + token('m1') } })
+    await listPostsHandler(ctx)
+
+    for (const [sql] of vi.mocked(query).mock.calls) {
+      expect(String(sql)).not.toContain('ILIKE')
+    }
+    // COUNT e SELECT recebem apenas os parâmetros de paginação.
+    expect(vi.mocked(query).mock.calls[0][1]).toEqual([])
+    expect(vi.mocked(query).mock.calls[1][1]).toEqual([8, 0])
+  })
+
+  it('com `q`, filtra pelo conteúdo com ILIKE na contagem e na listagem', async () => {
+    vi.mocked(query).mockResolvedValueOnce([{ count: '0' }])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+
+    const ctx = makeContext({
+      url: 'http://localhost/api/posts?q=' + encodeURIComponent('caravana lula'),
+      headers: { authorization: 'Bearer ' + token('m1') },
+    })
+    const res = await listPostsHandler(ctx)
+    expect(res.status).toBe(200)
+
+    const [sqlCount, paramsCount] = vi.mocked(query).mock.calls[0]
+    expect(String(sqlCount)).toContain('AND content ILIKE $3')
+    expect(paramsCount).toEqual(['%caravana lula%'])
+
+    const [sqlLista, paramsLista] = vi.mocked(query).mock.calls[1]
+    expect(String(sqlLista)).toContain('AND content ILIKE $3')
+    expect(String(sqlLista)).toContain('LIMIT $1 OFFSET $2, $3')
+    expect(paramsLista).toEqual([8, 0, '%caravana lula%'])
+  })
+
+  it('escapa os curingas do LIKE (% e _) no termo buscado', async () => {
+    vi.mocked(query).mockResolvedValueOnce([{ count: '0' }])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+
+    const ctx = makeContext({
+      url: 'http://localhost/api/posts?q=' + encodeURIComponent('100% _pronto'),
+      headers: { authorization: 'Bearer ' + token('m1') },
+    })
+    await listPostsHandler(ctx)
+
+    expect(vi.mocked(query).mock.calls[0][1]).toEqual(['%100\\% \\_pronto%'])
+  })
+
+  it('q com espaços nas bordas é aparado; vazio equivale a sem busca', async () => {
+    vi.mocked(query).mockResolvedValueOnce([{ count: '0' }])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+    vi.mocked(query).mockResolvedValueOnce([])
+
+    const ctx = makeContext({
+      url: 'http://localhost/api/posts?q=' + encodeURIComponent('   '),
+      headers: { authorization: 'Bearer ' + token('m1') },
+    })
+    await listPostsHandler(ctx)
+
+    expect(String(vi.mocked(query).mock.calls[0][0])).not.toContain('ILIKE')
+  })
+
+  it('q acima de 100 caracteres responde 400', async () => {
+    const ctx = makeContext({
+      url: 'http://localhost/api/posts?q=' + encodeURIComponent('a'.repeat(101)),
+      headers: { authorization: 'Bearer ' + token('m1') },
+    })
+    const res = await listPostsHandler(ctx)
+    expect(res.status).toBe(400)
+    await expect(res.json()).resolves.toMatchObject({ code: 'validation_error' })
+  })
+
   it('monta as fotos, os comentários e a curtida do observador', async () => {
     vi.mocked(query).mockResolvedValueOnce([{ count: '1' }])
     vi.mocked(query).mockResolvedValueOnce([postRow()])

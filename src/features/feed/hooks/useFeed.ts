@@ -20,12 +20,14 @@ export const feedKeys = {
   list: (memberId: string) => ['feed', memberId] as const,
 }
 
-/** Feed paginado com scroll infinito. */
-export function useFeed(pageSize: number = DEFAULT_FEED_PAGE_SIZE) {
+/** Feed paginado com scroll infinito e busca opcional por palavra-chave. */
+export function useFeed(pageSize: number = DEFAULT_FEED_PAGE_SIZE, busca: string = '') {
   const memberId = useAuthStore((state) => state.member?.id)
+  const termo = busca.trim()
   return useInfiniteQuery({
-    queryKey: [...feedKeys.list(memberId ?? 'anonymous'), { pageSize }],
-    queryFn: ({ pageParam }) => fetchFeedPage(memberId ?? '', { page: pageParam, pageSize }),
+    queryKey: [...feedKeys.list(memberId ?? 'anonymous'), { pageSize, q: termo }],
+    queryFn: ({ pageParam }) =>
+      fetchFeedPage(memberId ?? '', { page: pageParam, pageSize, q: termo }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
       const { page, totalPages } = lastPage.pagination

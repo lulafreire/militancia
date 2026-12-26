@@ -117,7 +117,7 @@ describe('useFeed — hook de feed paginado', () => {
     const { result } = renderHook(() => useFeed(5), { wrapper: createWrapper(client) })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(fetchFeedPage).toHaveBeenCalledWith('member-1', { page: 1, pageSize: 5 })
+    expect(fetchFeedPage).toHaveBeenCalledWith('member-1', { page: 1, pageSize: 5, q: '' })
     expect(flattenFeedPages(result.current.data)).toHaveLength(1)
   })
 
@@ -135,7 +135,7 @@ describe('useFeed — hook de feed paginado', () => {
     })
 
     await waitFor(() => expect(flattenFeedPages(result.current.data)).toHaveLength(2))
-    expect(fetchFeedPage).toHaveBeenLastCalledWith('member-1', { page: 2, pageSize: 8 })
+    expect(fetchFeedPage).toHaveBeenLastCalledWith('member-1', { page: 2, pageSize: 8, q: '' })
   })
 
   it('não busca o feed sem sessão iniciada', async () => {

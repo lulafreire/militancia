@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Militância Conectada API",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "summary": "Contrato HTTP da API do Militância Conectada.",
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
@@ -845,7 +845,7 @@
       "get": {
         "operationId": "listPosts",
         "tags": ["posts"],
-        "summary": "Lista o feed de publicações (paginado).",
+        "summary": "Lista o feed de publicações (paginado, com busca opcional por palavra-chave).",
         "parameters": [
           {
             "name": "page",
@@ -858,6 +858,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 8 }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Palavra-chave: filtra publicações cujo conteúdo contenha o termo (case-insensitive). Máximo de 100 caracteres; curingas % e _ são literais.",
+            "schema": { "type": "string", "maxLength": 100 }
           }
         ],
         "responses": {

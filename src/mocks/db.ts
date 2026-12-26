@@ -204,6 +204,8 @@ function buildDaySeries(
 export interface PostsPageQuery {
   page?: number
   pageSize?: number
+  /** Palavra-chave: filtra publicações pelo conteúdo (case-insensitive). */
+  q?: string
 }
 
 export interface EventsPageQuery {
@@ -440,7 +442,12 @@ export const mockDb = {
   ): { items: Post[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } } {
     const page = normalizePositiveInteger(query.page, 1)
     const pageSize = normalizePositiveInteger(query.pageSize, 10, 50)
-    const all = mockDb.listPosts(viewerId)
+    const termo = (query.q ?? '').trim().toLocaleLowerCase('pt-BR')
+    const todas = mockDb.listPosts(viewerId)
+    const all =
+      termo === ''
+        ? todas
+        : todas.filter((publicacao) => publicacao.content.toLocaleLowerCase('pt-BR').includes(termo))
     const start = (page - 1) * pageSize
     return {
       items: all.slice(start, start + pageSize),

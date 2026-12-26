@@ -164,6 +164,60 @@ describe('FeedPage', () => {
     expect(await screen.findByText('Sem publicações ainda. Seja o primeiro!')).toBeInTheDocument()
   })
 
+  it('busca por palavra-chave consulta o feed com o termo (após o debounce)', async () => {
+    const user = userEvent.setup()
+    fetchFeedPage.mockResolvedValue(makePage([makePost()], 1, 1))
+
+    renderFeed()
+    await screen.findByText('Conteúdo da publicação')
+
+    await user.type(screen.getByRole('textbox', { name: 'Buscar publicações' }), 'caravana')
+
+    await waitFor(
+      () =>
+        expect(fetchFeedPage).toHaveBeenCalledWith(
+          'member-1',
+          expect.objectContaining({ q: 'caravana', page: 1, pageSize: 8 }),
+        ),
+      { timeout: 2000 },
+    )
+  })
+
+  it('mostra mensagem específica quando a busca não encontra nada', async () => {
+    const user = userEvent.setup()
+    fetchFeedPage.mockResolvedValue(makePage([], 1, 1))
+
+    renderFeed()
+    await screen.findByText('Sem publicações ainda. Seja o primeiro!')
+
+    await user.type(screen.getByRole('textbox', { name: 'Buscar publicações' }), 'xyz')
+
+    expect(
+      await screen.findByText('Nenhuma publicação encontrada para “xyz”.', {}, { timeout: 2000 }),
+    ).toBeInTheDocument()
+  })
+
+  it('o botão de limpar restaura o feed sem filtro', async () => {
+    const user = userEvent.setup()
+    fetchFeedPage.mockResolvedValue(makePage([makePost()], 1, 1))
+
+    renderFeed()
+    await screen.findByText('Conteúdo da publicação')
+
+    await user.type(screen.getByRole('textbox', { name: 'Buscar publicações' }), 'caravana')
+    await waitFor(
+      () => expect(fetchFeedPage).toHaveBeenCalledWith('member-1', expect.objectContaining({ q: 'caravana' })),
+      { timeout: 2000 },
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Limpar busca' }))
+
+    await waitFor(
+      () => expect(fetchFeedPage).toHaveBeenCalledWith('member-1', expect.objectContaining({ q: '' })),
+      { timeout: 2000 },
+    )
+  })
+
   it('mostra as publicações com o nome do autor do diretório', async () => {
     fetchFeedPage.mockResolvedValue(makePage([makePost()], 1, 1))
 
@@ -196,7 +250,7 @@ describe('FeedPage', () => {
     await user.click(screen.getByRole('button', { name: 'Carregar mais publicações' }))
 
     expect(await screen.findByText('Segunda publicação')).toBeInTheDocument()
-    expect(fetchFeedPage).toHaveBeenLastCalledWith('member-1', { page: 2, pageSize: 8 })
+    expect(fetchFeedPage).toHaveBeenLastCalledWith('member-1', { page: 2, pageSize: 8, q: '' })
   })
 
   it('desabilita o botão enquanto carrega mais publicações', async () => {
@@ -236,7 +290,7 @@ describe('FeedPage', () => {
     triggerIntersection(true)
 
     expect(await screen.findByText('Publicação da segunda página')).toBeInTheDocument()
-    expect(fetchFeedPage).toHaveBeenLastCalledWith('member-1', { page: 2, pageSize: 8 })
+    expect(fetchFeedPage).toHaveBeenLastCalledWith('member-1', { page: 2, pageSize: 8, q: '' })
   })
 
   it('não busca mais páginas quando o sentinel não está visível', async () => {
