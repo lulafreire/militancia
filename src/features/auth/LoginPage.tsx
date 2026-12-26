@@ -17,7 +17,7 @@ import { useAuthStore } from '@/core/stores/auth.store'
 import { LanguageSelector } from '@/core/components/LanguageSelector'
 
 const DEMO_ACCOUNTS = [
-  { label: 'Ana (coordenador)', email: 'ana.souza@militancia.org' },
+  { label: 'Ana (dirigente)', email: 'ana.souza@militancia.org' },
   { label: 'Elisa (admin)', email: 'elisa.rocha@militancia.org' },
   { label: 'Diego (onboarding)', email: 'diego.ferreira@militancia.org' },
 ]

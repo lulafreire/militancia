@@ -33,7 +33,7 @@ export function MemberProfilePage() {
   const profile = useMemberProfile(memberId)
   const viewer = useAuthStore((state) => state.member)
   // F3 — seção de interações apenas para a organização (a permissão real é do servidor).
-  const souGestor = viewer?.role === 'admin' || viewer?.role === 'coordenador'
+  const souGestor = viewer?.role === 'admin' || viewer?.role === 'dirigente'
 
   if (profile.isLoading) return <LoadingState variant="detail" />
   if (profile.isError || !profile.data) {

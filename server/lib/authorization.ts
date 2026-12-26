@@ -45,7 +45,7 @@ interface ActorRow {
 }
 
 /** Papéis reconhecidos pelo contrato (`MemberRole`). */
-export const MEMBER_ROLES: readonly MemberRole[] = ['militante', 'coordenador', 'admin']
+export const MEMBER_ROLES: readonly MemberRole[] = ['militante', 'dirigente', 'admin']
 
 /** Extrai o token de acesso do cabeçalho `Authorization: Bearer ...`. */
 export function bearerToken(context: RouteContext): string | null {
@@ -124,7 +124,7 @@ export async function requireAdmin(context: RouteContext): Promise<AdminAuthoriz
 }
 
 /**
- * Exige uma sessão válida **e** papel de organização (`admin` ou `coordenador`).
+ * Exige uma sessão válida **e** papel de organização (`admin` ou `dirigente`).
  *
  * A gestão de eventos (criar, editar, cancelar e listar inscritos) é do grupo de
  * organização: o contrato descreve essas operações como "organização/admin" e prevê
@@ -132,5 +132,5 @@ export async function requireAdmin(context: RouteContext): Promise<AdminAuthoriz
  * presença, comenta, curte), mas não mexe nos eventos da campanha.
  */
 export async function requireOrganizer(context: RouteContext): Promise<Authorization> {
-  return requireRoles(context, ['admin', 'coordenador'])
+  return requireRoles(context, ['admin', 'dirigente'])
 }

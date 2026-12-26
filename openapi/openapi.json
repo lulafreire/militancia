@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Militância Conectada API",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "summary": "Contrato HTTP da API do Militância Conectada.",
     "description": "Contrato versionado da API consumida pelo front (src/features/*/services e src/core/services).\n\nRegras:\n- Todas as respostas de erro usam o formato `{ \"message\": string, \"code\"?: string }`.\n- O access token é enviado em `Authorization: Bearer <token>`; o refresh token deve vir em cookie httpOnly/Secure.\n- A privacidade do mapa é aplicada pelo backend antes de serializar coordenadas (nunca devolver a coordenada exata fora do modo `exact`).\n- O contrato é validado por teste (`src/core/api/openapi.contract.test.ts`), que confere que todo endpoint usado pelo front existe aqui.",
     "contact": {
@@ -707,7 +707,7 @@
         "operationId": "listChatThreads",
         "tags": ["chat"],
         "summary": "Lista as conversas (F4).",
-        "description": "O militante vê a própria conversa; a organização (admin/coordenador) vê todas, com o nome do militante e a última mensagem.",
+        "description": "O militante vê a própria conversa; a organização (admin/dirigente) vê todas, com o nome do militante e a última mensagem.",
         "responses": {
           "200": {
             "description": "Conversas, mais ativas primeiro.",
@@ -1734,7 +1734,7 @@
       },
       "MemberRole": {
         "type": "string",
-        "enum": ["militante", "coordenador", "admin"]
+        "enum": ["militante", "dirigente", "admin"]
       },
       "MapPrecision": {
         "type": "string",

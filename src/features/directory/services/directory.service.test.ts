@@ -43,7 +43,7 @@ describe('directory.service — modo mock', () => {
     expect(member).toMatchObject({
       id: 'm1',
       name: 'Ana Souza',
-      role: 'coordenador',
+      role: 'dirigente',
       city: 'São Paulo',
       state: 'SP',
     })

@@ -6,7 +6,7 @@ administrativo.
 Front-end em **React 18 + Vite + TypeScript**, com **mocks locais** para rodar sem backend.
 
 > **Rodar em 1 minuto:** `npm install` e `npm run dev` (sem API configurada, o app usa mocks
-> automaticamente). Abra `http://localhost:5173`, use o chip **Ana (coordenador)** e clique
+> automaticamente). Abra `http://localhost:5173`, use o chip **Ana (dirigente)** e clique
 > **Entrar**.
 >
 > 📋 **Backlog e análise de pendências:** [`PENDENCIAS.md`](./PENDENCIAS.md)
@@ -59,7 +59,7 @@ Contas de demonstração (qualquer senha com 6+ caracteres):
 
 | Conta                           | Papel       | Observação                  |
 | ------------------------------- | ----------- | --------------------------- |
-| `ana.souza@militancia.org`      | coordenador | fluxo completo, feed e mapa |
+| `ana.souza@militancia.org`      | dirigente | fluxo completo, feed e mapa |
 | `elisa.rocha@militancia.org`    | admin       | libera o painel `/admin`    |
 | `diego.ferreira@militancia.org` | militante   | onboarding incompleto       |
 

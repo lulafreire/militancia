@@ -64,13 +64,13 @@ describe('admin.service — modo mock', () => {
   })
 
   it('altera o papel do militante no banco em memória', async () => {
-    const updated = await updateMemberRole('m2', 'coordenador')
+    const updated = await updateMemberRole('m2', 'dirigente')
 
-    expect(updated.role).toBe('coordenador')
+    expect(updated.role).toBe('dirigente')
     expect(updated.id).toBe('m2')
 
     const mockDb = await loadMockDb()
-    expect(mockDb.getMember('m2')?.role).toBe('coordenador')
+    expect(mockDb.getMember('m2')?.role).toBe('dirigente')
   })
 
   it('lista as denúncias registradas', async () => {

@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe('autorização por papel (sprint B6)', () => {
   it('expõe os papéis do contrato', () => {
-    expect(MEMBER_ROLES).toEqual(['militante', 'coordenador', 'admin'])
+    expect(MEMBER_ROLES).toEqual(['militante', 'dirigente', 'admin'])
   })
 
   describe('bearerToken', () => {
@@ -90,7 +90,7 @@ describe('autorização por papel (sprint B6)', () => {
     })
 
     it('devolve 403 para papel insuficiente', async () => {
-      vi.mocked(query).mockResolvedValueOnce([{ id: 'm1', name: 'Ana', role: 'coordenador' }])
+      vi.mocked(query).mockResolvedValueOnce([{ id: 'm1', name: 'Ana', role: 'dirigente' }])
 
       const result = await requireAdmin(
         makeContext({ authorization: `Bearer ${createAccessToken('m1')}` }),
@@ -156,8 +156,8 @@ describe('autorização por papel (sprint B6)', () => {
       expect(result.actor.role).toBe('admin')
     })
 
-    it('aceita o coordenador (organização)', async () => {
-      vi.mocked(query).mockResolvedValueOnce([{ id: 'm2', name: 'Bruno', role: 'coordenador' }])
+    it('aceita o dirigente (organização)', async () => {
+      vi.mocked(query).mockResolvedValueOnce([{ id: 'm2', name: 'Bruno', role: 'dirigente' }])
 
       const result = await requireOrganizer(
         makeContext({ authorization: `Bearer ${createAccessToken('m2')}` }),
@@ -165,7 +165,7 @@ describe('autorização por papel (sprint B6)', () => {
 
       expect(result.ok).toBe(true)
       if (!result.ok) return
-      expect(result.actor.role).toBe('coordenador')
+      expect(result.actor.role).toBe('dirigente')
     })
 
     it('devolve 403 para o militante comum', async () => {

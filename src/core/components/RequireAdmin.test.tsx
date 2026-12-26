@@ -52,7 +52,7 @@ describe('RequireAdmin', () => {
     expect(screen.queryByText('Acesso restrito a administradores.')).not.toBeInTheDocument()
   })
 
-  it('bloqueia o acesso de militantes e coordenadores', () => {
+  it('bloqueia o acesso de militantes e dirigentees', () => {
     useAuthStore.getState().setSession({ token: 'token-1', member })
 
     renderRequireAdmin()

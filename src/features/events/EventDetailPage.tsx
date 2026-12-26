@@ -114,7 +114,7 @@ export function EventDetailPage() {
   const checkInOpen = isCheckInOpen(event)
   const nowMs = Date.now()
   const isCancelled = event.status === 'cancelled'
-  const canManage = member?.role === 'admin' || member?.role === 'coordenador'
+  const canManage = member?.role === 'admin' || member?.role === 'dirigente'
 
   const handleConfirmRsvp = () => {
     confirmRsvp.mutate(event.id, {

@@ -145,7 +145,7 @@ describe('chat militante ↔ secretaria (F4)', () => {
       expect(body.memberId).toBe('m2')
       expect(body.status).toBe('open')
 
-      // F5 — cada admin/coordenador recebe a notificação de chat aberto.
+      // F5 — cada admin/dirigente recebe a notificação de chat aberto.
       const avisos = notificacoes()
       expect(avisos).toHaveLength(2)
       expect(avisos.every((a) => a.tipo === 'chat')).toBe(true)

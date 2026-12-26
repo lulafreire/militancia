@@ -325,7 +325,7 @@ export const en: typeof ptBR = {
     notFound: 'Member not found.',
     roles: {
       militante: 'Member',
-      coordenador: 'Coordinator',
+      dirigente: 'Leader',
       admin: 'Admin',
     },
   },
@@ -505,7 +505,7 @@ export const en: typeof ptBR = {
       roleUpdated: 'Role updated to {{role}}.',
       roles: {
         militante: 'Member',
-        coordenador: 'Coordinator',
+        dirigente: 'Leader',
         admin: 'Admin',
       },
     },

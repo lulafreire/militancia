@@ -215,11 +215,11 @@ describe('MemberProfilePage', () => {
   })
 
   it('traduz o papel do militante no chip de perfil', async () => {
-    fetchMemberProfile.mockResolvedValue({ ...memberProfile, role: 'coordenador' })
+    fetchMemberProfile.mockResolvedValue({ ...memberProfile, role: 'dirigente' })
 
     renderMemberProfile()
 
-    expect(await screen.findByText('Coordenador(a)')).toBeInTheDocument()
+    expect(await screen.findByText('Dirigente')).toBeInTheDocument()
   })
 
   it('traduz o papel de administrador no chip de perfil', async () => {

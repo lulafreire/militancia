@@ -74,10 +74,10 @@ describe('MembersTab', () => {
     )
 
     await user.click(screen.getByRole('combobox', { name: 'Papel' }))
-    await user.click(await screen.findByRole('option', { name: 'Coordenador(a)' }))
+    await user.click(await screen.findByRole('option', { name: 'Dirigente' }))
 
     await waitFor(() =>
-      expect(hooks.useAdminMembers).toHaveBeenLastCalledWith({ q: 'Elisa', role: 'coordenador' }),
+      expect(hooks.useAdminMembers).toHaveBeenLastCalledWith({ q: 'Elisa', role: 'dirigente' }),
     )
   })
 
@@ -123,14 +123,14 @@ describe('MembersTab', () => {
 
     render(<MembersTab />)
     await user.click(screen.getByRole('combobox', { name: 'Alterar papel' }))
-    await user.click(await screen.findByRole('option', { name: 'Coordenador(a)' }))
+    await user.click(await screen.findByRole('option', { name: 'Dirigente' }))
 
     expect(hooks.updateMutate).toHaveBeenCalledTimes(1)
     expect(hooks.updateMutate.mock.calls[0][0]).toEqual({
       memberId: 'member-1',
-      role: 'coordenador',
+      role: 'dirigente',
     })
-    expect(screen.getByText('Papel atualizado para Coordenador(a).')).toBeInTheDocument()
+    expect(screen.getByText('Papel atualizado para Dirigente.')).toBeInTheDocument()
   })
 
   it('exibe a mensagem de erro quando a alteração de papel falha', async () => {

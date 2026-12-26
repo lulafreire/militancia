@@ -250,8 +250,8 @@ export async function listAdminMembersHandler(context: RouteContext): Promise<Re
 
   const role = context.url.searchParams.get('role')
   if (role) {
-    if (!['militante', 'coordenador', 'admin'].includes(role)) {
-      return validationErrorResponse('Papel inválido. Use `militante`, `coordenador` ou `admin`.')
+    if (!['militante', 'dirigente', 'admin'].includes(role)) {
+      return validationErrorResponse('Papel inválido. Use `militante`, `dirigente` ou `admin`.')
     }
     conditions.push(`role = $${paramIndex}`)
     values.push(role)
@@ -302,8 +302,8 @@ export async function updateMemberRoleHandler(context: RouteContext): Promise<Re
 
   const body = context.body as Record<string, unknown> | undefined
   const role = body?.role
-  if (typeof role !== 'string' || !['militante', 'coordenador', 'admin'].includes(role)) {
-    return validationErrorResponse('Papel inválido. Use `militante`, `coordenador` ou `admin`.')
+  if (typeof role !== 'string' || !['militante', 'dirigente', 'admin'].includes(role)) {
+    return validationErrorResponse('Papel inválido. Use `militante`, `dirigente` ou `admin`.')
   }
 
   const current = await query<MemberRow>(

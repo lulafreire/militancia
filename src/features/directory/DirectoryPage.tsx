@@ -93,7 +93,7 @@ export function DirectoryPage() {
           >
             <MenuItem value="all">{t('directory.allRoles')}</MenuItem>
             <MenuItem value="militante">{t('directory.roles.militante')}</MenuItem>
-            <MenuItem value="coordenador">{t('directory.roles.coordenador')}</MenuItem>
+            <MenuItem value="dirigente">{t('directory.roles.dirigente')}</MenuItem>
             <MenuItem value="admin">{t('directory.roles.admin')}</MenuItem>
           </TextField>
         </Stack>

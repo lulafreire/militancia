@@ -3,7 +3,7 @@ import { z } from 'zod'
 // Schemas de validação (fonte de verdade dos contratos de dados).
 // Usados em formulários, respostas de API e nos testes.
 
-export const memberRoleSchema = z.enum(['militante', 'coordenador', 'admin'])
+export const memberRoleSchema = z.enum(['militante', 'dirigente', 'admin'])
 export const mapPrecisionSchema = z.enum(['exact', 'approx', 'district'])
 
 /** F2 — áreas de interesse (mesmo catálogo da migration 007 e do servidor). */
