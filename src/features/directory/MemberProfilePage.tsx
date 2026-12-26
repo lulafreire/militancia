@@ -90,7 +90,9 @@ export function MemberProfilePage() {
               variant={member.role === 'militante' ? 'outlined' : 'filled'}
             />
             <EngagementChip points={member.engagementPoints} />
-            {member.mapPrecision !== 'exact' ? (
+            {/* Hierarquia: o rótulo de privacidade da localização é da organização
+                (o servidor omite o campo na visualização do militante). */}
+            {souGestor && member.mapPrecision && member.mapPrecision !== 'exact' ? (
               <Chip
                 size="small"
                 variant="outlined"
@@ -126,13 +128,16 @@ export function MemberProfilePage() {
             </Stack>
           ) : null}
 
-          <Button
-            variant="outlined"
-            startIcon={<MapIcon />}
-            onClick={() => navigate(`/mapa?militante=${member.id}`)}
-          >
-            {t('directory.viewOnMap')}
-          </Button>
+          {/* Hierarquia: apenas admin/dirigente navegam à localização. */}
+          {souGestor ? (
+            <Button
+              variant="outlined"
+              startIcon={<MapIcon />}
+              onClick={() => navigate(`/mapa?militante=${member.id}`)}
+            >
+              {t('directory.viewOnMap')}
+            </Button>
+          ) : null}
         </Stack>
       </Paper>
 

@@ -332,6 +332,7 @@ export const ptBR = {
     },
   },
   map: {
+    accessDenied: 'O mapa de militantes é uma ferramenta da organização (admin e dirigente). Se você precisa dessa visualização, fale com a secretaria.',
     title: 'Mapa da militância',
     privacyNote: 'Localizações aproximadas conforme a precisão escolhida por cada militante.',
     filters: 'Filtros',

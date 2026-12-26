@@ -275,7 +275,10 @@ describe('rotas de membros', () => {
   })
 
   describe('GET /members/map', () => {
-    it('retorna membros com mascaramento aplicado', async () => {
+    it('retorna membros com mascaramento aplicado (dirigente)', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm1', name: 'Ana', role: 'dirigente' },
+      ]) // papel do ator
       vi.mocked(query).mockResolvedValueOnce([memberRow()])
 
       const ctx = makeContext({
@@ -289,7 +292,25 @@ describe('rotas de membros', () => {
       expect(body[0].coordinatesObfuscated).toBe(true)
     })
 
+    it('devolve 403 para o militante (sem acesso à localização)', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm1', name: 'Ana', role: 'militante' },
+      ]) // papel do ator
+
+      const ctx = makeContext({
+        headers: { authorization: 'Bearer ' + token('m1') },
+      })
+      const res = await getMapMembersHandler(ctx)
+      const body = (await res.json()) as { code: string }
+
+      expect(res.status).toBe(403)
+      expect(body.code).toBe('forbidden')
+    })
+
     it('filtra por cidade', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm1', name: 'Ana', role: 'dirigente' },
+      ]) // papel do ator
       vi.mocked(query).mockResolvedValueOnce([])
 
       const ctx = makeContext({
@@ -298,13 +319,17 @@ describe('rotas de membros', () => {
       })
       await getMapMembersHandler(ctx)
 
-      expect(vi.mocked(query).mock.calls[0][1]).toContain('Rio de Janeiro')
+      expect(vi.mocked(query).mock.calls[1][1]).toContain('Rio de Janeiro')
     })
   })
 
   describe('GET /members/:memberId', () => {
     it('retorna o perfil público', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm1', name: 'Ana', role: 'dirigente' },
+      ]) // papel do visualizador
       vi.mocked(query).mockResolvedValueOnce([memberRow()])
+      vi.mocked(query).mockResolvedValueOnce([]) // interesses
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
@@ -332,12 +357,16 @@ describe('rotas de membros', () => {
 
     it('inclui avatarUrl, bio e contact quando existem', async () => {
       vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm1', name: 'Ana', role: 'dirigente' },
+      ]) // papel do visualizador
+      vi.mocked(query).mockResolvedValueOnce([
         memberRow({
           avatar_url: 'https://exemplo.com/foto.png',
           bio: 'Bio da Ana.',
           contact: '@ana',
         }),
       ])
+      vi.mocked(query).mockResolvedValueOnce([]) // interesses
 
       const ctx = makeContext({
         headers: { authorization: 'Bearer ' + token('m1') },
@@ -357,6 +386,9 @@ describe('rotas de membros', () => {
     })
 
     it('retorna 404 quando não encontrado', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm1', name: 'Ana', role: 'dirigente' },
+      ]) // papel do visualizador
       vi.mocked(query).mockResolvedValueOnce([])
 
       const ctx = makeContext({
@@ -368,6 +400,42 @@ describe('rotas de membros', () => {
 
       expect(res.status).toBe(404)
       expect(body.code).toBe('member_not_found')
+    })
+
+    it('hierarquia — militante NÃO recebe mapPrecision (perfil reduzido)', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm2', name: 'Bruno', role: 'militante' },
+      ]) // papel do visualizador
+      vi.mocked(query).mockResolvedValueOnce([memberRow()])
+      vi.mocked(query).mockResolvedValueOnce([]) // interesses
+
+      const ctx = makeContext({
+        headers: { authorization: 'Bearer ' + token('m2') },
+        params: { memberId: 'm1' },
+      })
+      const res = await getMemberHandler(ctx)
+      const body = (await res.json()) as { mapPrecision?: string }
+
+      expect(res.status).toBe(200)
+      expect(body.mapPrecision).toBeUndefined()
+    })
+
+    it('hierarquia — dirigente recebe mapPrecision (perfil completo)', async () => {
+      vi.mocked(query).mockResolvedValueOnce([
+        { id: 'm2', name: 'Bruno', role: 'dirigente' },
+      ]) // papel do visualizador
+      vi.mocked(query).mockResolvedValueOnce([memberRow()])
+      vi.mocked(query).mockResolvedValueOnce([]) // interesses
+
+      const ctx = makeContext({
+        headers: { authorization: 'Bearer ' + token('m2') },
+        params: { memberId: 'm1' },
+      })
+      const res = await getMemberHandler(ctx)
+      const body = (await res.json()) as { mapPrecision?: string }
+
+      expect(res.status).toBe(200)
+      expect(body.mapPrecision).toBe('district')
     })
   })
 

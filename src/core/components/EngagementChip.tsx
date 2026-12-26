@@ -9,14 +9,16 @@ interface EngagementChipProps {
 }
 
 /**
- * E4 — o nível (bronze/prata/ouro) é informação de gestão: visível apenas
- * para administradores. Para os demais papéis o chip não é renderizado.
+ * E4 — o nível (bronze/prata/ouro) é informação de gestão: visível para
+ * **admin e dirigente** (hierarquia decidida pelo titular). Para o militante
+ * o chip não é renderizado.
  */
 export function EngagementChip({ points, showPoints = true }: EngagementChipProps) {
-  const isAdmin = useAuthStore((state) => state.member?.role === 'admin')
+  const papel = useAuthStore((state) => state.member?.role)
+  const gestor = papel === 'admin' || papel === 'dirigente'
   const level = getEngagementLevel(points)
 
-  if (!isAdmin) return null
+  if (!gestor) return null
 
   return (
     <Chip
