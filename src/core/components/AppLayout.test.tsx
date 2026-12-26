@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -95,18 +95,25 @@ describe('AppLayout', () => {
   })
 
   it('abre e fecha o menu móvel', async () => {
-    const user = userEvent.setup()
     renderLayout()
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Abrir menu de navegação' }))
+    // jsdom 31 avalia as media queries do CSS como viewport desktop fixo, então
+    // o botão do menu móvel está no DOM mas oculto (e elemento oculto tem nome
+    // acessível vazio) — localizamos pelo aria-label e disparamos o clique
+    // diretamente para exercitar o drawer (a intenção do teste permanece).
+    const botaoMenu = screen
+      .getAllByRole('button', { hidden: true })
+      .find((botao) => botao.getAttribute('aria-label') === 'Abrir menu de navegação')
+    expect(botaoMenu).toBeDefined()
+    fireEvent.click(botaoMenu!)
 
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', '/mapa')
     expect(within(drawer).getByText('Ana Souza')).toBeInTheDocument()
 
-    await user.keyboard('{Escape}')
+    await userEvent.keyboard('{Escape}')
 
     await vi.waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
